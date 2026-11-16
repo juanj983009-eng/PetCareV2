@@ -84,6 +84,12 @@ public class SecurityConfiguration {
                             .hasAuthority("USER_READ")
                         .requestMatchers("/api/v1/users", "/api/v1/users/**")
                             .hasAuthority("USER_MANAGE")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/products", "/api/v1/products/**")
+                            .hasAuthority("PRODUCT_READ")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/products")
+                            .hasAuthority("PRODUCT_CREATE")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/products/*")
+                            .hasAuthority("PRODUCT_UPDATE")
                         .anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(authenticationEntryPoint(errorFactory, errorWriter))

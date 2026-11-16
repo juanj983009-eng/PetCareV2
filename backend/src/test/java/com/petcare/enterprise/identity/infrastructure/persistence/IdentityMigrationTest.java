@@ -50,7 +50,7 @@ class IdentityMigrationTest extends PostgreSqlIntegrationTest {
             while (result.next()) {
                 versions.add(result.getString(1));
             }
-            assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19");
+            assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20");
         }
     }
 
@@ -119,6 +119,50 @@ class IdentityMigrationTest extends PostgreSqlIntegrationTest {
         assertThatThrownBy(() -> executeUpdate("TRUNCATE authentication_events"))
                 .isInstanceOf(SQLException.class)
                 .hasMessageContaining("append-only");
+    }
+
+    @Test
+    void provisionsCatalogPermissionsToSystemRolesAccordingToV20() throws SQLException {
+        UUID tenantId = insertTenant("catalog-perms");
+        try (Connection connection = connection(); Statement statement = connection.createStatement()) {
+            statement.execute("SELECT ensure_tenant_system_roles('%s')".formatted(tenantId));
+        }
+
+        assertThat(catalogPermissions(tenantId, "ADMINISTRADOR"))
+                .containsExactly("PRODUCT_CREATE", "PRODUCT_READ", "PRODUCT_UPDATE");
+        assertThat(catalogPermissions(tenantId, "ALMACEN"))
+                .containsExactly("PRODUCT_CREATE", "PRODUCT_READ", "PRODUCT_UPDATE");
+        assertThat(catalogPermissions(tenantId, "VETERINARIO"))
+                .containsExactly("PRODUCT_READ");
+        assertThat(catalogPermissions(tenantId, "RECEPCIONISTA"))
+                .isEmpty();
+
+        assertThat(catalogPermissions(tenantId, "VETERINARIO"))
+                .doesNotContain("PRODUCT_CREATE", "PRODUCT_UPDATE");
+        assertThat(catalogPermissions(tenantId, "RECEPCIONISTA"))
+                .doesNotContain("PRODUCT_CREATE", "PRODUCT_UPDATE");
+    }
+
+    private static List<String> catalogPermissions(UUID tenantId, String roleName) throws SQLException {
+        try (Connection connection = connection();
+                PreparedStatement statement = connection.prepareStatement("""
+                        SELECT p.code
+                        FROM role_permissions rp
+                        JOIN roles r ON r.tenant_id = rp.tenant_id AND r.id = rp.role_id
+                        JOIN permissions p ON p.id = rp.permission_id
+                        WHERE rp.tenant_id = ? AND upper(r.name) = ? AND p.code LIKE 'PRODUCT_%'
+                        ORDER BY p.code
+                        """)) {
+            statement.setObject(1, tenantId);
+            statement.setString(2, roleName.toUpperCase());
+            try (ResultSet result = statement.executeQuery()) {
+                List<String> list = new ArrayList<>();
+                while (result.next()) {
+                    list.add(result.getString(1));
+                }
+                return list;
+            }
+        }
     }
 
     private static UUID insertTenant(String prefix) throws SQLException {

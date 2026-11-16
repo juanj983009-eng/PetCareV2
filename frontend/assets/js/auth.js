@@ -8,6 +8,7 @@ import { createOwnersController } from "./owners-controller.js?v=owners-list-all
 import { createPatientsController } from "./patients-controller.js?v=patients-metrics-7";
 import { createAppointmentsController } from "./appointments-controller.js";
 import { createConsultationEvaluationController } from "./consultation-evaluation-controller.js?v=images-20261026-01";
+import { createProductsController } from "./products-controller.js";
 
 const homeOverview = createHomeOverview({ document, client: apiClient });
 
@@ -18,6 +19,7 @@ const usersController = createUsersController({
 });
 const rolesController = createRolesController({ document, client: apiClient });
 const ownersController = createOwnersController({ document, client: apiClient });
+const productsController = createProductsController({ document, client: apiClient });
 let appointmentsController = null;
 const consultationEvaluationController = createConsultationEvaluationController({
   document,
@@ -56,6 +58,7 @@ const authController = createAuthController({
       patientsController.sessionReady(identity);
       appointmentsController.sessionReady(identity);
       consultationEvaluationController.sessionReady(identity);
+      productsController.sessionReady(identity);
     },
     ended: () => {
       usersController.sessionEnded();
@@ -65,6 +68,7 @@ const authController = createAuthController({
       patientsController.sessionEnded();
       appointmentsController.sessionEnded();
       consultationEvaluationController.sessionEnded();
+      productsController.sessionEnded();
     }
   }
 });

@@ -151,6 +151,10 @@
                 <svg class="pc-icon pc-nav-icon me-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                 <span>Roles y permisos</span>
               </button>
+              <button id="products-nav-button" class="btn btn-outline-primary" type="button" hidden>
+                <svg class="pc-icon pc-nav-icon me-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 10v10M3 7l9 5 9-5M8 4l9 5"/></svg>
+                <span>Inventario</span>
+              </button>
             </div>
           </div>
 
@@ -1599,6 +1603,137 @@
                   </div>
                 </dialog>
               </section>
+
+              <!-- Subvista: Catálogo de Productos / Inventario (HU-027) -->
+              <section id="products-view" aria-labelledby="products-title" hidden>
+                <div class="pc-product-page-heading pc-directory-role-hero d-flex flex-column flex-lg-row justify-content-between gap-3 mb-4">
+                  <div>
+                    <button id="products-back-button" class="btn btn-link px-0 mb-1" type="button">← Volver al dashboard</button>
+                    <h2 id="products-title" class="pc-module-title" tabindex="-1">Catálogo de productos</h2>
+                    <p class="text-secondary mb-0">Gestiona medicamentos, insumos y productos para tu clínica.</p>
+                  </div>
+                  <div class="pc-product-hero-actions d-flex flex-wrap gap-2 align-self-lg-end">
+                    <button id="new-product-button" class="btn btn-primary" type="button" hidden>
+                      <span aria-hidden="true">＋</span> Nuevo producto
+                    </button>
+                  </div>
+                </div>
+
+                <div id="product-notice" class="alert alert-success mt-3" role="status" tabindex="-1" hidden></div>
+
+                <!-- Barra de búsqueda y filtros -->
+                <form id="product-search-form" class="row g-2 align-items-end mb-4 pc-product-search-bar" novalidate>
+                  <div class="col-12 col-md-4">
+                    <label class="form-label small fw-semibold" for="product-search-query">Buscar por término</label>
+                    <input id="product-search-query" class="form-control" type="search" placeholder="Buscar por SKU, nombre o categoría…" aria-label="Buscar producto">
+                  </div>
+                  <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold" for="product-type-filter">Tipo</label>
+                    <select id="product-type-filter" class="form-select">
+                      <option value="">Todos los tipos</option>
+                      <option value="MEDICAMENTO">Medicamento</option>
+                      <option value="INSUMO">Insumo</option>
+                      <option value="PRODUCTO">Producto</option>
+                    </select>
+                  </div>
+                  <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold" for="product-active-filter">Estado</label>
+                    <select id="product-active-filter" class="form-select">
+                      <option value="">Todos los estados</option>
+                      <option value="true">Activos</option>
+                      <option value="false">Inactivos</option>
+                    </select>
+                  </div>
+                  <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold" for="product-sort">Ordenar por</label>
+                    <select id="product-sort" class="form-select">
+                      <option value="name">Nombre</option>
+                      <option value="sku">SKU</option>
+                      <option value="category">Categoría</option>
+                      <option value="createdAt">Fecha creación</option>
+                    </select>
+                  </div>
+                  <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold" for="product-direction">Dirección</label>
+                    <select id="product-direction" class="form-select">
+                      <option value="asc">Ascendente</option>
+                      <option value="desc">Descendente</option>
+                    </select>
+                  </div>
+                  <div class="col-12 d-flex flex-wrap gap-2 mt-2">
+                    <button id="product-search-submit" class="btn btn-primary" type="submit">Buscar productos</button>
+                    <button id="clear-product-filters" class="btn btn-outline-secondary" type="button">Limpiar filtros</button>
+                  </div>
+                </form>
+
+                <!-- Estados de consulta -->
+                <div id="products-initial" class="pc-empty-state py-4 px-3 mb-3 text-center" role="status" hidden>
+                  <h3 class="h5 mb-1">Catálogo de productos e inventario</h3>
+                  <p class="text-secondary mb-0">Usa el buscador para filtrar o ver los productos de tu clínica.</p>
+                </div>
+
+                <div id="products-forbidden" class="alert alert-warning" role="alert" hidden>
+                  <strong>▲ Permiso insuficiente:</strong> Tu rol actual no cuenta con la autoridad <code>PRODUCT_READ</code> para consultar productos.
+                </div>
+
+                <div id="products-loading" class="text-center py-5" role="status" hidden>
+                  <div class="spinner-border text-primary" aria-hidden="true"></div>
+                  <p class="mt-2 mb-0">Cargando catálogo…</p>
+                </div>
+
+                <div id="products-empty" class="text-center pc-empty-state py-5 px-3" role="status" hidden>
+                  <h3 class="h5">No se encontraron productos</h3>
+                  <p class="text-secondary mb-0">Ajusta los términos de búsqueda o los filtros seleccionados.</p>
+                </div>
+
+                <div id="products-error" class="alert alert-danger" role="alert" hidden>
+                  <p class="fw-semibold mb-1">● No fue posible consultar los productos</p>
+                  <p id="products-error-message" class="mb-0"></p>
+                  <p id="products-error-correlation" class="pc-correlation-id mt-2 mb-0" hidden></p>
+                  <button id="retry-products" class="btn btn-outline-danger mt-3" type="button">Reintentar búsqueda</button>
+                </div>
+
+                <div id="products-content" hidden>
+                  <div class="pc-patient-results-band mb-3">
+                    <div>
+                      <span class="pc-module-kicker">INVENTARIO Y FARMACIA</span>
+                      <h3 class="h5 mb-0">Productos de la clínica</h3>
+                    </div>
+                    <span id="products-result-count" class="badge bg-light text-dark border" role="status" aria-live="polite"></span>
+                  </div>
+
+                  <!-- Tabla en pantallas grandes -->
+                  <div class="table-responsive d-none d-md-block border rounded bg-white">
+                    <table class="table table-hover align-middle mb-0">
+                      <caption class="visually-hidden">Catálogo de productos de la clínica autenticada</caption>
+                      <thead class="table-light">
+                        <tr>
+                          <th>SKU</th>
+                          <th>Producto</th>
+                          <th>Categoría</th>
+                          <th>Tipo</th>
+                          <th>Unidad</th>
+                          <th>Controles</th>
+                          <th>Estado</th>
+                          <th class="text-end">Acciones</th>
+                        </tr>
+                      </thead>
+                      <tbody id="products-table-body"></tbody>
+                    </table>
+                  </div>
+
+                  <!-- Tarjetas en pantallas pequeñas -->
+                  <div id="products-cards" class="d-grid gap-2 d-md-none"></div>
+                </div>
+
+                <nav id="products-pagination" class="d-flex flex-column flex-sm-row align-items-center justify-content-between gap-2 mt-4" aria-label="Paginación de productos" hidden>
+                  <p id="products-page-status" class="small text-secondary mb-0" role="status" aria-live="polite">Sin resultados</p>
+                  <div class="btn-group">
+                    <button id="products-previous-page" class="btn btn-outline-secondary" type="button" aria-label="Página anterior" disabled>‹ Anterior</button>
+                    <button id="products-next-page" class="btn btn-outline-secondary" type="button" aria-label="Página siguiente" disabled>Siguiente ›</button>
+                  </div>
+                </nav>
+              </section>
             </div>
           </div>
         </section>
@@ -2003,6 +2138,72 @@
           <button id="cancel-user-roles" class="btn btn-outline-secondary" type="button">Cancelar</button>
           <button id="save-user-roles" class="btn btn-primary" type="button">Guardar roles</button>
         </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL: REGISTRO Y EDICIÓN DE PRODUCTO (HU-027) -->
+  <dialog id="product-editor-dialog" class="petcare-dialog" aria-labelledby="product-editor-title">
+    <div class="card border-0">
+      <div class="pc-folio-header">
+        <h2 id="product-editor-title" class="h4 mb-0">Nuevo producto</h2>
+      </div>
+      <div class="card-body p-4">
+        <div id="product-form-error" class="alert alert-danger" role="alert" hidden></div>
+        <div id="product-form-validation" class="alert alert-danger" role="alert" tabindex="-1" hidden></div>
+        <form id="product-editor-form" class="row g-3" novalidate>
+          <input id="product-id" type="hidden">
+          <div class="col-md-4">
+            <label class="form-label" for="product-sku">SKU <span class="text-danger">*</span></label>
+            <input id="product-sku" class="form-control" required maxlength="80" placeholder="ej. MED-AMOX-500" aria-describedby="product-sku-feedback">
+            <div id="product-sku-feedback" class="invalid-feedback">Ingresa el SKU.</div>
+          </div>
+          <div class="col-md-8">
+            <label class="form-label" for="product-name">Nombre del producto <span class="text-danger">*</span></label>
+            <input id="product-name" class="form-control" required maxlength="180" placeholder="ej. Amoxicilina 500mg" aria-describedby="product-name-feedback">
+            <div id="product-name-feedback" class="invalid-feedback">Ingresa el nombre del producto.</div>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label" for="product-category">Categoría <span class="text-danger">*</span></label>
+            <input id="product-category" class="form-control" required maxlength="80" placeholder="ej. Antibióticos" aria-describedby="product-category-feedback">
+            <div id="product-category-feedback" class="invalid-feedback">Ingresa la categoría.</div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="product-type">Tipo <span class="text-danger">*</span></label>
+            <select id="product-type" class="form-select" required aria-describedby="product-type-feedback">
+              <option value="MEDICAMENTO">Medicamento</option>
+              <option value="INSUMO">Insumo</option>
+              <option value="PRODUCTO">Producto</option>
+            </select>
+            <div id="product-type-feedback" class="invalid-feedback">Selecciona el tipo.</div>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label" for="product-unit">Unidad de medida <span class="text-danger">*</span></label>
+            <input id="product-unit" class="form-control" required maxlength="30" placeholder="ej. Frasco, Caja" aria-describedby="product-unit-feedback">
+            <div id="product-unit-feedback" class="invalid-feedback">Ingresa la unidad.</div>
+          </div>
+
+          <div class="col-12 border-top pt-3">
+            <label class="form-label d-block fw-semibold mb-2">Controles de inventario y dispensación</label>
+            <div class="form-check mb-2">
+              <input id="product-requires-batch" class="form-check-input" type="checkbox">
+              <label class="form-check-label" for="product-requires-batch">Requiere control de lote y vencimiento</label>
+            </div>
+            <div class="form-check mb-2">
+              <input id="product-requires-prescription" class="form-check-input" type="checkbox">
+              <label class="form-check-label" for="product-requires-prescription">Requiere receta médica para dispensar</label>
+            </div>
+            <div class="form-check">
+              <input id="product-active" class="form-check-input" type="checkbox" checked>
+              <label class="form-check-label" for="product-active">Producto activo en catálogo</label>
+            </div>
+          </div>
+
+          <div class="col-12 d-flex flex-column-reverse flex-sm-row justify-content-end gap-2 pt-3 border-top">
+            <button id="cancel-product-button" class="btn btn-outline-secondary" type="button">Cancelar</button>
+            <button id="save-product-button" class="btn btn-primary" type="submit">Registrar producto</button>
+          </div>
+        </form>
       </div>
     </div>
   </dialog>

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>HU-027 — Pruebas de catálogo de productos</title>
+</head>
+<body>
+  <main>
+    <h1>HU-027 — Pruebas de catálogo de productos</h1>
+    <p id="test-summary">Ejecutando…</p>
+    <ol id="test-results"></ol>
+
+    <section id="dashboard-home">
+      <button id="products-nav-button" hidden>Inventario</button>
+    </section>
+
+    <div id="product-notice" hidden></div>
+
+    <section id="products-view" hidden>
+      <button id="products-back-button">← Volver al dashboard</button>
+      <h2 id="products-title" tabindex="-1">Catálogo de productos</h2>
+      <button id="new-product-button" hidden>Nuevo producto</button>
+
+      <form id="product-search-form">
+        <input id="product-search-query" type="search">
+        <select id="product-type-filter">
+          <option value="">Todos</option>
+          <option value="MEDICAMENTO">Medicamento</option>
+          <option value="INSUMO">Insumo</option>
+          <option value="PRODUCTO">Producto</option>
+        </select>
+        <select id="product-active-filter">
+          <option value="">Todos</option>
+          <option value="true">Activos</option>
+          <option value="false">Inactivos</option>
+        </select>
+        <select id="product-sort">
+          <option value="name">Nombre</option>
+          <option value="sku">SKU</option>
+        </select>
+        <select id="product-direction">
+          <option value="asc">Ascendente</option>
+          <option value="desc">Descendente</option>
+        </select>
+        <button id="product-search-submit" type="submit">Buscar</button>
+        <button id="clear-product-filters" type="button">Limpiar</button>
+      </form>
+
+      <div id="products-initial" hidden></div>
+      <div id="products-forbidden" hidden></div>
+      <div id="products-loading" hidden></div>
+      <div id="products-empty" hidden></div>
+      <div id="products-error" hidden>
+        <p id="products-error-message"></p>
+        <p id="products-error-correlation" hidden></p>
+        <button id="retry-products">Reintentar</button>
+      </div>
+
+      <div id="products-content" hidden>
+        <span id="products-result-count"></span>
+        <table>
+          <tbody id="products-table-body"></tbody>
+        </table>
+        <div id="products-cards"></div>
+      </div>
+
+      <nav id="products-pagination" hidden>
+        <p id="products-page-status"></p>
+        <button id="products-previous-page" disabled>‹</button>
+        <button id="products-next-page" disabled>›</button>
+      </nav>
+    </section>
+
+    <dialog id="product-editor-dialog">
+      <h2 id="product-editor-title"></h2>
+      <div id="product-form-error" hidden></div>
+      <div id="product-form-validation" hidden></div>
+      <form id="product-editor-form">
+        <input id="product-id" type="hidden">
+        <input id="product-sku" required maxlength="80">
+        <input id="product-name" required maxlength="180">
+        <input id="product-category" required maxlength="80">
+        <select id="product-type" required>
+          <option value="MEDICAMENTO">Medicamento</option>
+          <option value="INSUMO">Insumo</option>
+          <option value="PRODUCTO">Producto</option>
+        </select>
+        <input id="product-unit" required maxlength="30">
+        <input id="product-requires-batch" type="checkbox">
+        <input id="product-requires-prescription" type="checkbox">
+        <input id="product-active" type="checkbox">
+        <button id="cancel-product-button" type="button">Cancelar</button>
+        <button id="save-product-button" type="submit">Guardar</button>
+      </form>
+    </dialog>
+  </main>
+  <script type="module" src="./products.test.js"></script>
+</body>
+</html>

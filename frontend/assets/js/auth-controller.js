@@ -26,7 +26,8 @@ export function createAuthController({ document, window, client, errors, lifecyc
     [optional.rolesNavButton, optional.rolesView],
     [optional.ownersNavButton, optional.ownersView],
     [optional.patientsNavButton, optional.patientsView],
-    [optional.appointmentsNavButton, optional.appointmentsView]
+    [optional.appointmentsNavButton, optional.appointmentsView],
+    [optional.productsNavButton, optional.productsView]
   ]) {
     button?.addEventListener("click", () => activateModuleNav(button, view));
   }
@@ -35,7 +36,8 @@ export function createAuthController({ document, window, client, errors, lifecyc
     optional.rolesBackButton,
     optional.ownersBackButton,
     optional.patientsBackButton,
-    optional.appointmentsBackButton
+    optional.appointmentsBackButton,
+    optional.productsBackButton
   ]) {
     backBtn?.addEventListener("click", () => markActiveNav(optional.dashboardNavButton));
   }
@@ -394,6 +396,7 @@ export function createAuthController({ document, window, client, errors, lifecyc
     if (optional.patientProfileView) optional.patientProfileView.hidden = true;
     if (optional.appointmentsView) optional.appointmentsView.hidden = true;
     if (optional.consultationEvaluationView) optional.consultationEvaluationView.hidden = true;
+    if (optional.productsView) optional.productsView.hidden = true;
     if (optional.dashboardHome) optional.dashboardHome.hidden = false;
     markActiveNav(optional.dashboardNavButton);
     closeMobileNav();
@@ -407,7 +410,8 @@ export function createAuthController({ document, window, client, errors, lifecyc
       optional.patientsView,
       optional.patientProfileView,
       optional.appointmentsView,
-      optional.consultationEvaluationView
+      optional.consultationEvaluationView,
+      optional.productsView
     ]) {
       if (view && view !== targetView) {
         view.hidden = true;
@@ -424,7 +428,8 @@ export function createAuthController({ document, window, client, errors, lifecyc
       optional.rolesNavButton,
       optional.ownersNavButton,
       optional.patientsNavButton,
-      optional.appointmentsNavButton
+      optional.appointmentsNavButton,
+      optional.productsNavButton
     ]) {
       if (!button) continue;
       if (button === activeButton) {
@@ -504,11 +509,13 @@ function findOptionalElements(document) {
     ownersNavButton: document.querySelector("#owners-nav-button"),
     patientsNavButton: document.querySelector("#patients-nav-button"),
     appointmentsNavButton: document.querySelector("#appointments-nav-button"),
+    productsNavButton: document.querySelector("#products-nav-button"),
     usersBackButton: document.querySelector("#users-back-button"),
     rolesBackButton: document.querySelector("#roles-back-button"),
     ownersBackButton: document.querySelector("#owners-back-button"),
     patientsBackButton: document.querySelector("#patients-back-button"),
     appointmentsBackButton: document.querySelector("#appointments-back-button"),
+    productsBackButton: document.querySelector("#products-back-button"),
     dashboardHome: document.querySelector("#dashboard-home"),
     usersView: document.querySelector("#users-view"),
     rolesView: document.querySelector("#roles-view"),
@@ -517,6 +524,7 @@ function findOptionalElements(document) {
     patientProfileView: document.querySelector("#patient-profile-view"),
     appointmentsView: document.querySelector("#appointments-view"),
     consultationEvaluationView: document.querySelector("#consultation-evaluation-view"),
+    productsView: document.querySelector("#products-view"),
     homeActionAppointments: document.querySelector("#home-action-appointments"),
     homeActionPatients: document.querySelector("#home-action-patients"),
     homeActionOwners: document.querySelector("#home-action-owners"),

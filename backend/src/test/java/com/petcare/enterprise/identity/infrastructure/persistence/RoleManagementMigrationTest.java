@@ -5,10 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.petcare.enterprise.test.PostgreSqlIntegrationTest;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -44,6 +46,43 @@ class RoleManagementMigrationTest extends PostgreSqlIntegrationTest {
                     SELECT code FROM permissions WHERE code IN ('ROLE_READ', 'ROLE_MANAGE') ORDER BY code
                     """)) {
                 assertThat(values(permissions)).containsExactly("ROLE_MANAGE", "ROLE_READ");
+            }
+        }
+    }
+
+    @Test
+    void provisionsCatalogPermissionsToSystemRolesAccordingToV20() throws Exception {
+        UUID tenantId = UUID.fromString("80000000-0000-4000-8000-000000000001");
+
+        assertThat(catalogPermissions(tenantId, "ADMINISTRADOR"))
+                .containsExactly("PRODUCT_CREATE", "PRODUCT_READ", "PRODUCT_UPDATE");
+        assertThat(catalogPermissions(tenantId, "ALMACEN"))
+                .containsExactly("PRODUCT_CREATE", "PRODUCT_READ", "PRODUCT_UPDATE");
+        assertThat(catalogPermissions(tenantId, "VETERINARIO"))
+                .containsExactly("PRODUCT_READ");
+        assertThat(catalogPermissions(tenantId, "RECEPCIONISTA"))
+                .isEmpty();
+
+        assertThat(catalogPermissions(tenantId, "VETERINARIO"))
+                .doesNotContain("PRODUCT_CREATE", "PRODUCT_UPDATE");
+        assertThat(catalogPermissions(tenantId, "RECEPCIONISTA"))
+                .doesNotContain("PRODUCT_CREATE", "PRODUCT_UPDATE");
+    }
+
+    private static List<String> catalogPermissions(UUID tenantId, String roleName) throws Exception {
+        try (Connection connection = connection();
+                PreparedStatement statement = connection.prepareStatement("""
+                        SELECT p.code
+                        FROM role_permissions rp
+                        JOIN roles r ON r.tenant_id = rp.tenant_id AND r.id = rp.role_id
+                        JOIN permissions p ON p.id = rp.permission_id
+                        WHERE rp.tenant_id = ? AND upper(r.name) = ? AND p.code LIKE 'PRODUCT_%'
+                        ORDER BY p.code
+                        """)) {
+            statement.setObject(1, tenantId);
+            statement.setString(2, roleName.toUpperCase());
+            try (ResultSet result = statement.executeQuery()) {
+                return values(result);
             }
         }
     }
