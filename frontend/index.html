@@ -1604,13 +1604,13 @@
                 </dialog>
               </section>
 
-              <!-- Subvista: Catálogo de Productos / Inventario (HU-027) -->
+              <!-- Subvista: Catálogo de Productos / Inventario (HU-027 / HU-028) -->
               <section id="products-view" aria-labelledby="products-title" hidden>
-                <div class="pc-product-page-heading pc-directory-role-hero d-flex flex-column flex-lg-row justify-content-between gap-3 mb-4">
+                <div class="pc-product-page-heading pc-directory-role-hero d-flex flex-column flex-lg-row justify-content-between gap-3 mb-3">
                   <div>
                     <button id="products-back-button" class="btn btn-link px-0 mb-1" type="button">← Volver al dashboard</button>
-                    <h2 id="products-title" class="pc-module-title" tabindex="-1">Catálogo de productos</h2>
-                    <p class="text-secondary mb-0">Gestiona medicamentos, insumos y productos para tu clínica.</p>
+                    <h2 id="products-title" class="pc-module-title" tabindex="-1">Inventario</h2>
+                    <p class="text-secondary mb-0">Gestiona existencias por sucursal, medicamentos, insumos y catálogo clínico.</p>
                   </div>
                   <div class="pc-product-hero-actions d-flex flex-wrap gap-2 align-self-lg-end">
                     <button id="new-product-button" class="btn btn-primary" type="button" hidden>
@@ -1619,10 +1619,180 @@
                   </div>
                 </div>
 
-                <div id="product-notice" class="alert alert-success mt-3" role="status" tabindex="-1" hidden></div>
+                <div id="product-notice" class="alert alert-success mt-2 mb-3" role="status" tabindex="-1" hidden></div>
 
-                <!-- Barra de búsqueda y filtros -->
-                <form id="product-search-form" class="row g-2 align-items-end mb-4 pc-product-search-bar" novalidate>
+                <!-- Pestañas de inventario -->
+                <ul class="nav nav-tabs mb-4" id="inventory-tabs" role="tablist">
+                  <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="tab-branch-stocks" data-bs-toggle="tab" data-bs-target="#pane-branch-stocks" type="button" role="tab" aria-controls="pane-branch-stocks" aria-selected="true">
+                      Existencias por sucursal
+                    </button>
+                  </li>
+                  <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="tab-products-catalog" data-bs-toggle="tab" data-bs-target="#pane-products-catalog" type="button" role="tab" aria-controls="pane-products-catalog" aria-selected="false">
+                      Catálogo de productos
+                    </button>
+                  </li>
+                </ul>
+
+                <div class="tab-content" id="inventory-tab-content">
+                  <!-- PANE 1: Existencias por sucursal (HU-028) -->
+                  <div class="tab-pane fade show active" id="pane-branch-stocks" role="tabpanel" aria-labelledby="tab-branch-stocks">
+                    <!-- Filtros de existencias -->
+                    <form id="stock-search-form" class="row g-2 align-items-end mb-4 pc-stock-search-bar" novalidate>
+                      <div class="col-12 col-md-4">
+                        <label class="form-label small fw-semibold" for="stock-branch-filter">Sucursal <span class="text-danger">*</span></label>
+                        <select id="stock-branch-filter" class="form-select" required aria-label="Seleccionar sucursal">
+                          <option value="">Selecciona una sucursal…</option>
+                        </select>
+                      </div>
+                      <div class="col-12 col-md-3">
+                        <label class="form-label small fw-semibold" for="stock-search-query">Buscar producto</label>
+                        <input id="stock-search-query" class="form-control" type="search" placeholder="SKU, nombre o categoría…" aria-label="Buscar producto en existencias">
+                      </div>
+                      <div class="col-6 col-md-3">
+                        <label class="form-label small fw-semibold" for="stock-status-filter">Estado de existencias</label>
+                        <select id="stock-status-filter" class="form-select" aria-label="Filtrar por estado">
+                          <option value="">Todos los estados</option>
+                          <option value="NORMAL">Stock normal</option>
+                          <option value="BAJO">Stock bajo</option>
+                          <option value="CRITICO">Stock crítico</option>
+                          <option value="AGOTADO">Agotado (saldo cero)</option>
+                          <option value="SIN_EXISTENCIAS">Sin existencias registradas</option>
+                          <option value="PROXIMO_A_VENCER">Próximo a vencer (≤ 30 días)</option>
+                          <option value="VENCIDO">Lote vencido</option>
+                        </select>
+                      </div>
+                      <div class="col-6 col-md-2 d-flex flex-wrap gap-2">
+                        <button id="stock-search-submit" class="btn btn-primary flex-grow-1" type="submit">Consultar</button>
+                        <button id="clear-stock-filters" class="btn btn-outline-secondary" type="button">Limpiar</button>
+                      </div>
+                    </form>
+
+                    <!-- Indicadores KPI de existencias -->
+                    <div id="stocks-summary" class="row g-2 mb-4" hidden>
+                      <div class="col-6 col-md-3 col-xl">
+                        <div class="card border-0 bg-light p-3 h-100 text-center">
+                          <span class="small text-secondary fw-semibold">Total productos</span>
+                          <span id="stock-kpi-total" class="fs-4 fw-bold text-dark">0</span>
+                        </div>
+                      </div>
+                      <div class="col-6 col-md-3 col-xl">
+                        <div class="card border-0 bg-light p-3 h-100 text-center">
+                          <span class="small text-success fw-semibold">Stock normal</span>
+                          <span id="stock-kpi-normal" class="fs-4 fw-bold text-success">0</span>
+                        </div>
+                      </div>
+                      <div class="col-6 col-md-3 col-xl">
+                        <div class="card border-0 bg-light p-3 h-100 text-center">
+                          <span class="small text-warning fw-semibold">Stock bajo</span>
+                          <span id="stock-kpi-low" class="fs-4 fw-bold text-warning">0</span>
+                        </div>
+                      </div>
+                      <div class="col-6 col-md-3 col-xl">
+                        <div class="card border-0 bg-light p-3 h-100 text-center">
+                          <span class="small text-danger fw-semibold">Stock crítico</span>
+                          <span id="stock-kpi-critical" class="fs-4 fw-bold text-danger">0</span>
+                        </div>
+                      </div>
+                      <div class="col-6 col-md-3 col-xl">
+                        <div class="card border-0 bg-light p-3 h-100 text-center">
+                          <span class="small text-secondary fw-semibold">Agotado (0)</span>
+                          <span id="stock-kpi-out" class="fs-4 fw-bold text-secondary">0</span>
+                        </div>
+                      </div>
+                      <div class="col-6 col-md-3 col-xl">
+                        <div class="card border-0 bg-light p-3 h-100 text-center">
+                          <span class="small text-muted fw-semibold">Sin existencias</span>
+                          <span id="stock-kpi-without" class="fs-4 fw-bold text-muted">0</span>
+                        </div>
+                      </div>
+                      <div class="col-6 col-md-3 col-xl">
+                        <div class="card border-0 bg-light p-3 h-100 text-center">
+                          <span class="small text-warning fw-semibold">Próx. a vencer</span>
+                          <span id="stock-kpi-near-expiry" class="fs-4 fw-bold text-warning">0</span>
+                        </div>
+                      </div>
+                      <div class="col-6 col-md-3 col-xl">
+                        <div class="card border-0 bg-light p-3 h-100 text-center">
+                          <span class="small text-danger fw-semibold">Vencidos</span>
+                          <span id="stock-kpi-expired" class="fs-4 fw-bold text-danger">0</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Estados de consulta de existencias -->
+                    <div id="stocks-initial" class="pc-empty-state py-4 px-3 mb-3 text-center" role="status">
+                      <h3 class="h5 mb-1">Existencias por sucursal</h3>
+                      <p class="text-secondary mb-0">Selecciona una sucursal para consultar el inventario, saldos y lotes.</p>
+                    </div>
+
+                    <div id="stocks-forbidden" class="alert alert-warning" role="alert" hidden>
+                      <strong>▲ Permiso insuficiente:</strong> Tu rol actual no cuenta con la autoridad <code>INVENTORY_READ</code> para consultar existencias o no tienes asignación a esta sucursal.
+                    </div>
+
+                    <div id="stocks-loading" class="text-center py-5" role="status" hidden>
+                      <div class="spinner-border text-primary" aria-hidden="true"></div>
+                      <p class="mt-2 mb-0">Consultando existencias de la sucursal…</p>
+                    </div>
+
+                    <div id="stocks-empty" class="text-center pc-empty-state py-5 px-3" role="status" hidden>
+                      <h3 class="h5">No se encontraron productos en esta sucursal</h3>
+                      <p class="text-secondary mb-0">Ajusta los términos de búsqueda o los filtros seleccionados.</p>
+                    </div>
+
+                    <div id="stocks-error" class="alert alert-danger" role="alert" hidden>
+                      <p class="fw-semibold mb-1">● No fue posible consultar las existencias</p>
+                      <p id="stocks-error-message" class="mb-0"></p>
+                      <p id="stocks-error-correlation" class="pc-correlation-id mt-2 mb-0" hidden></p>
+                      <button id="retry-stocks" class="btn btn-outline-danger mt-3" type="button">Reintentar consulta</button>
+                    </div>
+
+                    <div id="stocks-content" hidden>
+                      <div class="pc-patient-results-band mb-3">
+                        <div>
+                          <span class="pc-module-kicker">CONTROL DE EXISTENCIAS</span>
+                          <h3 class="h5 mb-0" id="stocks-branch-heading">Existencias de la sucursal</h3>
+                        </div>
+                        <span id="stocks-result-count" class="badge bg-light text-dark border" role="status" aria-live="polite"></span>
+                      </div>
+
+                      <!-- Tabla en pantallas grandes -->
+                      <div class="table-responsive d-none d-md-block border rounded bg-white">
+                        <table class="table table-hover align-middle mb-0">
+                          <caption class="visually-hidden">Existencias por sucursal y próximos vencimientos</caption>
+                          <thead class="table-light">
+                            <tr>
+                              <th>Producto</th>
+                              <th>Categoría / Tipo</th>
+                              <th>Stock actual</th>
+                              <th>Stock mínimo</th>
+                              <th>Próximo vencimiento</th>
+                              <th>Estado stock</th>
+                              <th>Vencimiento</th>
+                            </tr>
+                          </thead>
+                          <tbody id="stocks-table-body"></tbody>
+                        </table>
+                      </div>
+
+                      <!-- Tarjetas en pantallas pequeñas -->
+                      <div id="stocks-cards" class="d-grid gap-2 d-md-none"></div>
+                    </div>
+
+                    <nav id="stocks-pagination" class="d-flex flex-column flex-sm-row align-items-center justify-content-between gap-2 mt-4" aria-label="Paginación de existencias" hidden>
+                      <p id="stocks-page-status" class="small text-secondary mb-0" role="status" aria-live="polite">Sin resultados</p>
+                      <div class="btn-group">
+                        <button id="stocks-previous-page" class="btn btn-outline-secondary" type="button" aria-label="Página anterior" disabled>‹ Anterior</button>
+                        <button id="stocks-next-page" class="btn btn-outline-secondary" type="button" aria-label="Página siguiente" disabled>Siguiente ›</button>
+                      </div>
+                    </nav>
+                  </div>
+
+                  <!-- PANE 2: Catálogo de productos (HU-027) -->
+                  <div class="tab-pane fade" id="pane-products-catalog" role="tabpanel" aria-labelledby="tab-products-catalog">
+                    <!-- Barra de búsqueda y filtros -->
+                    <form id="product-search-form" class="row g-2 align-items-end mb-4 pc-product-search-bar" novalidate>
                   <div class="col-12 col-md-4">
                     <label class="form-label small fw-semibold" for="product-search-query">Buscar por término</label>
                     <input id="product-search-query" class="form-control" type="search" placeholder="Buscar por SKU, nombre o categoría…" aria-label="Buscar producto">
@@ -1726,13 +1896,15 @@
                   <div id="products-cards" class="d-grid gap-2 d-md-none"></div>
                 </div>
 
-                <nav id="products-pagination" class="d-flex flex-column flex-sm-row align-items-center justify-content-between gap-2 mt-4" aria-label="Paginación de productos" hidden>
-                  <p id="products-page-status" class="small text-secondary mb-0" role="status" aria-live="polite">Sin resultados</p>
-                  <div class="btn-group">
-                    <button id="products-previous-page" class="btn btn-outline-secondary" type="button" aria-label="Página anterior" disabled>‹ Anterior</button>
-                    <button id="products-next-page" class="btn btn-outline-secondary" type="button" aria-label="Página siguiente" disabled>Siguiente ›</button>
+                    <nav id="products-pagination" class="d-flex flex-column flex-sm-row align-items-center justify-content-between gap-2 mt-4" aria-label="Paginación de productos" hidden>
+                      <p id="products-page-status" class="small text-secondary mb-0" role="status" aria-live="polite">Sin resultados</p>
+                      <div class="btn-group">
+                        <button id="products-previous-page" class="btn btn-outline-secondary" type="button" aria-label="Página anterior" disabled>‹ Anterior</button>
+                        <button id="products-next-page" class="btn btn-outline-secondary" type="button" aria-label="Página siguiente" disabled>Siguiente ›</button>
+                      </div>
+                    </nav>
                   </div>
-                </nav>
+                </div>
               </section>
             </div>
           </div>

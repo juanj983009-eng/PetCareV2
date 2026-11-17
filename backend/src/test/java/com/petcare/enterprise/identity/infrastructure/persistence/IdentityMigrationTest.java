@@ -50,7 +50,7 @@ class IdentityMigrationTest extends PostgreSqlIntegrationTest {
             while (result.next()) {
                 versions.add(result.getString(1));
             }
-            assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20");
+            assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21");
         }
     }
 
@@ -163,6 +163,100 @@ class IdentityMigrationTest extends PostgreSqlIntegrationTest {
                 return list;
             }
         }
+    }
+
+    @Test
+    void v21AssignsInventoryReadToSystemRoles() throws SQLException {
+        UUID tenantId = insertTenant("inv-roles");
+        try (Connection connection = connection(); Statement statement = connection.createStatement()) {
+            statement.execute("SELECT ensure_tenant_system_roles('%s')".formatted(tenantId));
+        }
+
+        assertThat(inventoryPermissions(tenantId, "ADMINISTRADOR")).containsExactly("INVENTORY_READ");
+        assertThat(inventoryPermissions(tenantId, "ALMACEN")).containsExactly("INVENTORY_READ");
+        assertThat(inventoryPermissions(tenantId, "VETERINARIO")).containsExactly("INVENTORY_READ");
+        assertThat(inventoryPermissions(tenantId, "RECEPCIONISTA")).isEmpty();
+    }
+
+    @Test
+    void v21EnforcesTenantIntegrityBetweenBranchProductAndBatch() throws SQLException {
+        UUID tenantA = insertTenant("v21-a");
+        UUID tenantB = insertTenant("v21-b");
+        UUID branchA = insertBranch(tenantA);
+        UUID branchB = insertBranch(tenantB);
+        UUID productA = insertProduct(tenantA, "SKU-V21-A");
+
+        // Falla: sucursal B no pertenece a tenant A
+        assertThatThrownBy(() -> executeUpdate("""
+                INSERT INTO branch_inventories (id, tenant_id, branch_id, product_id, current_stock, minimum_stock)
+                VALUES ('%s', '%s', '%s', '%s', 10, 5)
+                """.formatted(UUID.randomUUID(), tenantA, branchB, productA)))
+                .isInstanceOf(SQLException.class);
+
+        // Falla: producto A no pertenece a tenant B
+        assertThatThrownBy(() -> executeUpdate("""
+                INSERT INTO branch_inventories (id, tenant_id, branch_id, product_id, current_stock, minimum_stock)
+                VALUES ('%s', '%s', '%s', '%s', 10, 5)
+                """.formatted(UUID.randomUUID(), tenantB, branchB, productA)))
+                .isInstanceOf(SQLException.class);
+
+        // Éxito: misma clínica (tenant A) para sucursal y producto
+        UUID inventoryId = UUID.randomUUID();
+        executeUpdate("""
+                INSERT INTO branch_inventories (id, tenant_id, branch_id, product_id, current_stock, minimum_stock)
+                VALUES ('%s', '%s', '%s', '%s', 10, 5)
+                """.formatted(inventoryId, tenantA, branchA, productA));
+
+        // Falla en lote: lote intenta registrarse bajo tenant B cuando producto/sucursal son de tenant A
+        assertThatThrownBy(() -> executeUpdate("""
+                INSERT INTO product_batches (
+                    id, tenant_id, branch_id, product_id, batch_number,
+                    entry_date, expiration_date, initial_quantity, available_quantity, status
+                ) VALUES (
+                    '%s', '%s', '%s', '%s', 'LOTE-ERR-01',
+                    CURRENT_DATE, CURRENT_DATE + INTERVAL '180 days', 10, 10, 'ACTIVO'
+                )
+                """.formatted(UUID.randomUUID(), tenantB, branchA, productA)))
+                .isInstanceOf(SQLException.class);
+    }
+
+    private static List<String> inventoryPermissions(UUID tenantId, String roleName) throws SQLException {
+        try (Connection connection = connection();
+                PreparedStatement statement = connection.prepareStatement("""
+                        SELECT p.code
+                        FROM role_permissions rp
+                        JOIN roles r ON r.tenant_id = rp.tenant_id AND r.id = rp.role_id
+                        JOIN permissions p ON p.id = rp.permission_id
+                        WHERE rp.tenant_id = ? AND upper(r.name) = ? AND p.code = 'INVENTORY_READ'
+                        ORDER BY p.code
+                        """)) {
+            statement.setObject(1, tenantId);
+            statement.setString(2, roleName.toUpperCase());
+            try (ResultSet result = statement.executeQuery()) {
+                List<String> list = new ArrayList<>();
+                while (result.next()) {
+                    list.add(result.getString(1));
+                }
+                return list;
+            }
+        }
+    }
+
+    private static UUID insertProduct(UUID tenantId, String sku) throws SQLException {
+        UUID id = UUID.randomUUID();
+        try (Connection connection = connection();
+                PreparedStatement statement = connection.prepareStatement("""
+                        INSERT INTO products (
+                            id, tenant_id, sku, name, category, type, unit_of_measure,
+                            requires_batch, requires_prescription, active, created_at, updated_at
+                        ) VALUES (?, ?, ?, 'Producto Prueba', 'General', 'PRODUCTO', 'Unidad', true, false, true, now(), now())
+                        """)) {
+            statement.setObject(1, id);
+            statement.setObject(2, tenantId);
+            statement.setString(3, sku);
+            statement.executeUpdate();
+        }
+        return id;
     }
 
     private static UUID insertTenant(String prefix) throws SQLException {

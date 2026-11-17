@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>HU-028 — Pruebas de Existencias por Sucursal</title>
+  <style>
+    body { font-family: sans-serif; padding: 1rem; }
+    .pass { color: green; }
+    .fail { color: red; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>HU-028 — Pruebas de Existencias por Sucursal</h1>
+    <p id="test-summary">Ejecutando…</p>
+    <ol id="test-results"></ol>
+
+    <section id="dashboard-home">
+      <button id="products-nav-button" hidden>Inventario</button>
+    </section>
+
+    <div id="product-notice" hidden></div>
+
+    <section id="products-view" hidden>
+      <button id="products-back-button">← Volver al dashboard</button>
+      <h2 id="products-title" tabindex="-1">Inventario</h2>
+      <button id="new-product-button" hidden>Nuevo producto</button>
+
+      <ul id="inventory-tabs">
+        <li><button id="tab-branch-stocks" class="active">Existencias por sucursal</button></li>
+        <li><button id="tab-products-catalog">Catálogo de productos</button></li>
+      </ul>
+
+      <div id="pane-branch-stocks">
+        <form id="stock-search-form">
+          <select id="stock-branch-filter" required>
+            <option value="">Selecciona una sucursal…</option>
+          </select>
+          <input id="stock-search-query" type="search">
+          <select id="stock-status-filter">
+            <option value="">Todos los estados</option>
+            <option value="NORMAL">Stock normal</option>
+            <option value="BAJO">Stock bajo</option>
+            <option value="CRITICO">Stock crítico</option>
+            <option value="AGOTADO">Agotado (saldo cero)</option>
+            <option value="SIN_EXISTENCIAS">Sin existencias registradas</option>
+            <option value="PROXIMO_A_VENCER">Próximo a vencer (≤ 30 días)</option>
+            <option value="VENCIDO">Lote vencido</option>
+          </select>
+          <button id="stock-search-submit" type="submit">Consultar</button>
+          <button id="clear-stock-filters" type="button">Limpiar</button>
+        </form>
+
+        <div id="stocks-summary" hidden>
+          <span id="stock-kpi-total">0</span>
+          <span id="stock-kpi-normal">0</span>
+          <span id="stock-kpi-low">0</span>
+          <span id="stock-kpi-critical">0</span>
+          <span id="stock-kpi-out">0</span>
+          <span id="stock-kpi-without">0</span>
+          <span id="stock-kpi-near-expiry">0</span>
+          <span id="stock-kpi-expired">0</span>
+        </div>
+
+        <div id="stocks-initial"></div>
+        <div id="stocks-forbidden" hidden>
+          <strong>▲ Permiso insuficiente:</strong> Tu rol actual no cuenta con la autoridad <code>INVENTORY_READ</code> para consultar existencias o no tienes asignación a esta sucursal.
+        </div>
+        <div id="stocks-loading" hidden></div>
+        <div id="stocks-empty" hidden></div>
+        <div id="stocks-error" hidden>
+          <p id="stocks-error-message"></p>
+          <p id="stocks-error-correlation" hidden></p>
+          <button id="retry-stocks">Reintentar</button>
+        </div>
+
+        <div id="stocks-content" hidden>
+          <span id="stocks-result-count"></span>
+          <table>
+            <tbody id="stocks-table-body"></tbody>
+          </table>
+          <div id="stocks-cards"></div>
+        </div>
+
+        <nav id="stocks-pagination" hidden>
+          <p id="stocks-page-status"></p>
+          <button id="stocks-previous-page" disabled>‹</button>
+          <button id="stocks-next-page" disabled>›</button>
+        </nav>
+      </div>
+
+      <div id="pane-products-catalog" hidden>
+        <form id="product-search-form">
+          <input id="product-search-query" type="search">
+          <select id="product-type-filter"><option value="">Todos</option></select>
+          <select id="product-active-filter"><option value="">Todos</option></select>
+          <select id="product-sort"><option value="name">Nombre</option></select>
+          <select id="product-direction"><option value="asc">Asc</option></select>
+          <button id="product-search-submit" type="submit">Buscar</button>
+          <button id="clear-product-filters" type="button">Limpiar</button>
+        </form>
+        <div id="products-initial" hidden></div>
+        <div id="products-forbidden" hidden></div>
+        <div id="products-loading" hidden></div>
+        <div id="products-empty" hidden></div>
+        <div id="products-error" hidden></div>
+        <div id="products-content" hidden>
+          <span id="products-result-count"></span>
+          <table><tbody id="products-table-body"></tbody></table>
+          <div id="products-cards"></div>
+        </div>
+        <nav id="products-pagination" hidden>
+          <p id="products-page-status"></p>
+          <button id="products-previous-page" disabled>‹</button>
+          <button id="products-next-page" disabled>›</button>
+        </nav>
+      </div>
+    </section>
+
+    <dialog id="product-editor-dialog">
+      <h2 id="product-editor-title"></h2>
+      <div id="product-form-error" hidden></div>
+      <div id="product-form-validation" hidden></div>
+      <form id="product-editor-form">
+        <input id="product-id" type="hidden">
+        <input id="product-sku" required maxlength="80">
+        <input id="product-name" required maxlength="180">
+        <input id="product-category" required maxlength="80">
+        <select id="product-type" required><option value="MEDICAMENTO">Medicamento</option></select>
+        <input id="product-unit" required maxlength="30">
+        <input id="product-requires-batch" type="checkbox">
+        <input id="product-requires-prescription" type="checkbox">
+        <input id="product-active" type="checkbox">
+        <button id="cancel-product-button" type="button">Cancelar</button>
+        <button id="save-product-button" type="submit">Guardar</button>
+      </form>
+    </dialog>
+  </main>
+  <script type="module" src="./branch-inventory.test.js"></script>
+</body>
+</html>

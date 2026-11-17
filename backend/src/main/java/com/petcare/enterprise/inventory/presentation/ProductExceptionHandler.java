@@ -1,5 +1,7 @@
 package com.petcare.enterprise.inventory.presentation;
 
+import com.petcare.enterprise.inventory.application.BranchAccessDeniedException;
+import com.petcare.enterprise.inventory.application.BranchNotFoundException;
 import com.petcare.enterprise.inventory.application.ProductNotFoundException;
 import com.petcare.enterprise.inventory.application.ProductSkuAlreadyExistsException;
 import com.petcare.enterprise.shared.infrastructure.web.error.ApiErrorCode;
@@ -33,5 +35,21 @@ public class ProductExceptionHandler {
                 HttpStatus.NOT_FOUND,
                 ApiErrorCode.RESOURCE_NOT_FOUND,
                 exception.getMessage() != null ? exception.getMessage() : "No se encontró el producto solicitado.");
+    }
+
+    @ExceptionHandler(BranchNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleBranchNotFound(BranchNotFoundException exception) {
+        return errors.response(
+                HttpStatus.NOT_FOUND,
+                ApiErrorCode.RESOURCE_NOT_FOUND,
+                exception.getMessage() != null ? exception.getMessage() : "La sucursal solicitada no existe o no pertenece a la clínica.");
+    }
+
+    @ExceptionHandler(BranchAccessDeniedException.class)
+    public ResponseEntity<ApiErrorResponse> handleBranchAccessDenied(BranchAccessDeniedException exception) {
+        return errors.response(
+                HttpStatus.FORBIDDEN,
+                ApiErrorCode.ACCESS_DENIED,
+                exception.getMessage() != null ? exception.getMessage() : "No cuenta con acceso a la sucursal indicada.");
     }
 }

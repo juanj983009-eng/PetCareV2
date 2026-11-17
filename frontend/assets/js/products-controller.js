@@ -3,12 +3,17 @@ import { ApiRequestError } from "./api-client.js";
 const PRODUCT_READ = "PRODUCT_READ";
 const PRODUCT_CREATE = "PRODUCT_CREATE";
 const PRODUCT_UPDATE = "PRODUCT_UPDATE";
+const INVENTORY_READ = "INVENTORY_READ";
 
 export function createProductsController({ document, client }) {
   const e = elements(document);
   let permitted = false;
+  let hasProductRead = false;
+  let hasInventoryRead = false;
   let canCreate = false;
   let canUpdate = false;
+
+  // Catalog state
   let page = 0;
   let totalPages = 0;
   let loading = false;
@@ -20,8 +25,22 @@ export function createProductsController({ document, client }) {
   let editTrigger = null;
   const productsById = new Map();
 
+  // Branch Stocks state (HU-028)
+  let stockPage = 0;
+  let stockTotalPages = 0;
+  let stockLoading = false;
+  let branchLoading = false;
+  let branchesLoaded = false;
+  let activeStockSearchId = 0;
+  let currentActiveTab = "branch-stocks"; // "branch-stocks" | "products-catalog"
+
+  // Event Listeners - Navigation & Tabs
   e.open?.addEventListener("click", open);
   e.back?.addEventListener("click", home);
+  e.tabBranchStocks?.addEventListener("click", () => switchTab("branch-stocks"));
+  e.tabProductsCatalog?.addEventListener("click", () => switchTab("products-catalog"));
+
+  // Event Listeners - Products Catalog
   e.form?.addEventListener("submit", submit);
   e.clear?.addEventListener("click", clearSearch);
   e.retry?.addEventListener("click", () => search(page));
@@ -33,28 +52,65 @@ export function createProductsController({ document, client }) {
   e.rows?.addEventListener("click", handleEditAction);
   e.cards?.addEventListener("click", handleEditAction);
 
+  // Event Listeners - Branch Stocks (HU-028)
+  e.stockForm?.addEventListener("submit", submitStockSearch);
+  e.stockBranchFilter?.addEventListener("change", () => searchStocks(0));
+  e.stockStatusFilter?.addEventListener("change", () => searchStocks(0));
+  e.clearStockFilters?.addEventListener("click", clearStockSearch);
+  e.retryStocks?.addEventListener("click", handleRetryStocks);
+  e.stockPrevious?.addEventListener("click", () => searchStocks(stockPage - 1));
+  e.stockNext?.addEventListener("click", () => searchStocks(stockPage + 1));
+
   return Object.freeze({
     sessionReady,
     sessionEnded,
     open,
-    openEditProductById: (productId) => openEditProduct(productId, null)
+    openEditProductById: (productId) => openEditProduct(productId, null),
+    switchTab,
+    searchStocks: (p) => searchStocks(p),
+    loadBranches
   });
 
   function sessionReady(identity) {
     sessionEpoch += 1;
     activeSearchId += 1;
     activeSubmitId += 1;
+    activeStockSearchId += 1;
     loading = false;
+    stockLoading = false;
+    branchLoading = false;
+    branchesLoaded = false;
     submitting = false;
 
     const authorities = new Set(identity?.authorities ?? []);
-    permitted = authorities.has(PRODUCT_READ);
+    hasProductRead = authorities.has(PRODUCT_READ);
+    hasInventoryRead = authorities.has(INVENTORY_READ);
     canCreate = authorities.has(PRODUCT_CREATE);
     canUpdate = authorities.has(PRODUCT_UPDATE);
+    permitted = hasProductRead || hasInventoryRead;
 
     if (e.open) e.open.hidden = !permitted;
     if (e.newProduct) e.newProduct.hidden = !canCreate;
     if (e.save) e.save.disabled = false;
+
+    // Configure tabs according to permissions
+    if (e.tabBranchStocks) {
+      e.tabBranchStocks.hidden = !hasInventoryRead;
+      if (!hasInventoryRead) e.tabBranchStocks.parentElement?.setAttribute("hidden", "true");
+      else e.tabBranchStocks.parentElement?.removeAttribute("hidden");
+    }
+    if (e.tabProductsCatalog) {
+      e.tabProductsCatalog.hidden = !hasProductRead;
+      if (!hasProductRead) e.tabProductsCatalog.parentElement?.setAttribute("hidden", "true");
+      else e.tabProductsCatalog.parentElement?.removeAttribute("hidden");
+    }
+
+    if (hasInventoryRead && e.paneBranchStocks) {
+      currentActiveTab = "branch-stocks";
+    } else if (hasProductRead) {
+      currentActiveTab = "products-catalog";
+    }
+
     home();
   }
 
@@ -62,16 +118,24 @@ export function createProductsController({ document, client }) {
     sessionEpoch += 1;
     activeSearchId += 1;
     activeSubmitId += 1;
+    activeStockSearchId += 1;
     permitted = false;
+    hasProductRead = false;
+    hasInventoryRead = false;
     canCreate = false;
     canUpdate = false;
     editingProductId = null;
     editTrigger = null;
     productsById.clear();
     loading = false;
+    stockLoading = false;
+    branchLoading = false;
+    branchesLoaded = false;
     submitting = false;
     page = 0;
     totalPages = 0;
+    stockPage = 0;
+    stockTotalPages = 0;
 
     if (e.open) e.open.hidden = true;
     if (e.newProduct) e.newProduct.hidden = true;
@@ -79,13 +143,26 @@ export function createProductsController({ document, client }) {
     if (e.home) e.home.hidden = false;
     if (e.notice) e.notice.hidden = true;
     if (e.save) e.save.disabled = false;
+
+    // Reset catalog inputs and content
     if (e.rows) e.rows.replaceChildren();
     if (e.cards) e.cards.replaceChildren();
     if (e.searchQuery) e.searchQuery.value = "";
     if (e.typeFilter) e.typeFilter.value = "";
     if (e.activeFilter) e.activeFilter.value = "";
 
+    // Reset stock inputs and content
+    if (e.stockBranchFilter) {
+      e.stockBranchFilter.innerHTML = '<option value="">Selecciona una sucursal…</option>';
+    }
+    if (e.stockSearchQuery) e.stockSearchQuery.value = "";
+    if (e.stockStatusFilter) e.stockStatusFilter.value = "";
+    if (e.stocksRows) e.stocksRows.replaceChildren();
+    if (e.stocksCards) e.stocksCards.replaceChildren();
+    if (e.stocksSummary) e.stocksSummary.hidden = true;
+
     state("initial");
+    stockState("initial");
     closeEditor({ restoreFocus: false });
   }
 
@@ -94,8 +171,16 @@ export function createProductsController({ document, client }) {
     if (e.home) e.home.hidden = true;
     if (e.view) e.view.hidden = false;
     if (e.title) e.title.focus({ preventScroll: true });
-    if (e.searchQuery) e.searchQuery.focus({ preventScroll: true });
-    search(0);
+
+    if (e.paneBranchStocks || e.paneProductsCatalog) {
+      switchTab(currentActiveTab);
+    } else {
+      // Direct catalog view when no tabs are defined (e.g. in products.test.html)
+      if (hasProductRead) {
+        if (e.searchQuery) e.searchQuery.focus({ preventScroll: true });
+        search(0);
+      }
+    }
   }
 
   function home() {
@@ -103,6 +188,376 @@ export function createProductsController({ document, client }) {
     if (e.home) e.home.hidden = false;
     if (e.notice) e.notice.hidden = true;
   }
+
+  function switchTab(targetTab) {
+    currentActiveTab = targetTab;
+    if (targetTab === "branch-stocks" && e.paneBranchStocks) {
+      if (e.tabBranchStocks) {
+        e.tabBranchStocks.classList.add("active");
+        e.tabBranchStocks.setAttribute("aria-selected", "true");
+      }
+      if (e.tabProductsCatalog) {
+        e.tabProductsCatalog.classList.remove("active");
+        e.tabProductsCatalog.setAttribute("aria-selected", "false");
+      }
+      e.paneBranchStocks.classList.add("show", "active");
+      e.paneBranchStocks.hidden = false;
+      if (e.paneProductsCatalog) {
+        e.paneProductsCatalog.classList.remove("show", "active");
+        e.paneProductsCatalog.hidden = true;
+      }
+      if (e.newProduct) e.newProduct.hidden = true;
+      if (!branchesLoaded && !branchLoading && hasInventoryRead) {
+        loadBranches();
+      }
+    } else {
+      if (e.tabProductsCatalog) {
+        e.tabProductsCatalog.classList.add("active");
+        e.tabProductsCatalog.setAttribute("aria-selected", "true");
+      }
+      if (e.tabBranchStocks) {
+        e.tabBranchStocks.classList.remove("active");
+        e.tabBranchStocks.setAttribute("aria-selected", "false");
+      }
+      if (e.paneProductsCatalog) {
+        e.paneProductsCatalog.classList.add("show", "active");
+        e.paneProductsCatalog.hidden = false;
+      }
+      if (e.paneBranchStocks) {
+        e.paneBranchStocks.classList.remove("show", "active");
+        e.paneBranchStocks.hidden = true;
+      }
+      if (e.newProduct) e.newProduct.hidden = !canCreate;
+      if (hasProductRead && page === 0 && (!e.rows || e.rows.children.length === 0)) {
+        search(0);
+      }
+    }
+  }
+
+  // ==========================================
+  // BRANCH STOCKS (HU-028)
+  // ==========================================
+
+  async function loadBranches() {
+    if (!hasInventoryRead || branchLoading) return;
+    const currentSession = sessionEpoch;
+    branchLoading = true;
+    stockState("loading");
+
+    try {
+      const branches = await client.requestJson("/api/v1/inventory/branches");
+      if (currentSession !== sessionEpoch || !hasInventoryRead) return;
+
+      branchesLoaded = true;
+      branchLoading = false;
+      if (e.stockBranchFilter) {
+        e.stockBranchFilter.innerHTML = '<option value="">Selecciona una sucursal…</option>';
+        for (const branch of branches) {
+          const opt = document.createElement("option");
+          opt.value = branch.id;
+          opt.textContent = branch.name;
+          e.stockBranchFilter.appendChild(opt);
+        }
+
+        if (branches.length > 0) {
+          e.stockBranchFilter.value = branches[0].id;
+          searchStocks(0);
+        } else {
+          stockState("empty");
+        }
+      }
+    } catch (error) {
+      branchLoading = false;
+      if (currentSession !== sessionEpoch) return;
+      showStockError(error);
+    }
+  }
+
+  function handleRetryStocks() {
+    if (!branchesLoaded) {
+      loadBranches();
+    } else {
+      searchStocks(stockPage);
+    }
+  }
+
+  function submitStockSearch(event) {
+    event.preventDefault();
+    searchStocks(0);
+  }
+
+  function clearStockSearch() {
+    if (e.stockSearchQuery) e.stockSearchQuery.value = "";
+    if (e.stockStatusFilter) e.stockStatusFilter.value = "";
+    searchStocks(0);
+  }
+
+  async function searchStocks(targetPage) {
+    if (!hasInventoryRead) return;
+    const branchId = e.stockBranchFilter?.value;
+    if (!branchId) {
+      stockState("initial");
+      return;
+    }
+
+    const currentSession = sessionEpoch;
+    const currentSearchId = ++activeStockSearchId;
+    const requestedBranchId = branchId;
+    const requestedQuery = e.stockSearchQuery?.value.trim() ?? "";
+    const requestedStatus = e.stockStatusFilter?.value ?? "";
+
+    stockLoading = true;
+    stockState("loading");
+
+    const params = new URLSearchParams();
+    params.set("branchId", branchId);
+    if (requestedQuery) params.set("query", requestedQuery);
+    if (requestedStatus) params.set("status", requestedStatus);
+    params.set("page", String(Math.max(0, targetPage)));
+    params.set("size", "20");
+
+    try {
+      const response = await client.requestJson(`/api/v1/inventory/stocks?${params.toString()}`);
+      // Strictly enforce that this response matches the current session, the latest searchId,
+      // and that the user hasn't switched branches in the meantime
+      if (currentSession !== sessionEpoch || currentSearchId !== activeStockSearchId || !hasInventoryRead) {
+        return;
+      }
+      if (e.stockBranchFilter && e.stockBranchFilter.value !== requestedBranchId) {
+        return;
+      }
+
+      stockPage = response.page ?? 0;
+      stockTotalPages = response.totalPages ?? 0;
+      renderStocks(response);
+    } catch (error) {
+      if (currentSession !== sessionEpoch || currentSearchId !== activeStockSearchId || !hasInventoryRead) {
+        return;
+      }
+      showStockError(error);
+    } finally {
+      if (currentSession === sessionEpoch && currentSearchId === activeStockSearchId) {
+        stockLoading = false;
+      }
+    }
+  }
+
+  function renderStocks(response) {
+    const items = response.content ?? [];
+    const summary = response.summary;
+
+    // Render KPI Summary
+    if (summary && e.stocksSummary) {
+      e.stocksSummary.hidden = false;
+      if (e.stockKpiTotal) e.stockKpiTotal.textContent = String(summary.totalProducts ?? 0);
+      if (e.stockKpiNormal) e.stockKpiNormal.textContent = String(summary.normalStock ?? 0);
+      if (e.stockKpiLow) e.stockKpiLow.textContent = String(summary.lowStock ?? 0);
+      if (e.stockKpiCritical) e.stockKpiCritical.textContent = String(summary.criticalStock ?? 0);
+      if (e.stockKpiOut) e.stockKpiOut.textContent = String(summary.outOfStock ?? 0);
+      if (e.stockKpiWithout) e.stockKpiWithout.textContent = String(summary.withoutInventory ?? 0);
+      if (e.stockKpiNearExpiry) e.stockKpiNearExpiry.textContent = String(summary.nearExpiry ?? 0);
+      if (e.stockKpiExpired) e.stockKpiExpired.textContent = String(summary.expired ?? 0);
+    }
+
+    if (items.length === 0) {
+      stockState("empty");
+      return;
+    }
+
+    stockState("content");
+
+    if (e.stocksBranchHeading && e.stockBranchFilter) {
+      const selectedOption = e.stockBranchFilter.options[e.stockBranchFilter.selectedIndex];
+      const branchName = selectedOption ? selectedOption.textContent : "la sucursal";
+      e.stocksBranchHeading.textContent = `Existencias en ${branchName}`;
+    }
+
+    if (e.stocksResultCount) {
+      const total = response.totalElements ?? items.length;
+      e.stocksResultCount.textContent = `${total} ${total === 1 ? "producto" : "productos"}`;
+    }
+
+    // Render desktop table rows
+    if (e.stocksRows) {
+      e.stocksRows.replaceChildren();
+      for (const item of items) {
+        const tr = document.createElement("tr");
+
+        const stockDisplay = formatStockQuantity(item);
+        const minStockDisplay = formatMinStockQuantity(item);
+        const expDisplay = formatExpiration(item);
+        const stockBadge = formatStockStatusBadge(item.stockStatus);
+        const expBadge = formatExpirationBadge(item.expirationStatus);
+
+        tr.innerHTML = `
+          <td>
+            <div class="fw-semibold">${escapeHtml(item.name)}</div>
+            <div class="small text-secondary font-monospace">${escapeHtml(item.sku)}</div>
+          </td>
+          <td>
+            <div>${escapeHtml(item.category)}</div>
+            ${renderTypeBadge(item.type)}
+          </td>
+          <td>${stockDisplay}</td>
+          <td>${minStockDisplay}</td>
+          <td>${expDisplay}</td>
+          <td>${stockBadge}</td>
+          <td>${expBadge}</td>
+        `;
+        e.stocksRows.appendChild(tr);
+      }
+    }
+
+    // Render mobile cards
+    if (e.stocksCards) {
+      e.stocksCards.replaceChildren();
+      for (const item of items) {
+        const card = document.createElement("div");
+        card.className = "card border p-3 bg-white";
+        card.innerHTML = `
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+            <div>
+              <h4 class="h6 mb-0">${escapeHtml(item.name)}</h4>
+              <span class="small text-secondary font-monospace">${escapeHtml(item.sku)}</span>
+            </div>
+            ${formatStockStatusBadge(item.stockStatus)}
+          </div>
+          <div class="d-flex flex-wrap gap-2 mb-2">
+            ${renderTypeBadge(item.type)}
+            <span class="badge bg-light text-secondary border">${escapeHtml(item.category)}</span>
+            ${formatExpirationBadge(item.expirationStatus)}
+          </div>
+          <div class="row g-2 small border-top pt-2">
+            <div class="col-6">
+              <span class="text-secondary d-block">Stock actual:</span>
+              ${formatStockQuantity(item)}
+            </div>
+            <div class="col-6">
+              <span class="text-secondary d-block">Stock mínimo:</span>
+              ${formatMinStockQuantity(item)}
+            </div>
+            <div class="col-12 mt-1">
+              <span class="text-secondary">Próximo vencimiento:</span> ${formatExpiration(item)}
+            </div>
+          </div>
+        `;
+        e.stocksCards.appendChild(card);
+      }
+    }
+
+    // Pagination
+    if (e.stocksPagination) {
+      e.stocksPagination.hidden = response.totalPages <= 1;
+      if (e.stockPageStatus) {
+        e.stockPageStatus.textContent = `Página ${response.page + 1} de ${Math.max(1, response.totalPages)} (${response.totalElements} existencias)`;
+      }
+      if (e.stockPrevious) {
+        e.stockPrevious.disabled = response.page <= 0;
+      }
+      if (e.stockNext) {
+        e.stockNext.disabled = response.page + 1 >= response.totalPages;
+      }
+    }
+  }
+
+  function formatStockQuantity(item) {
+    if (!item.hasInventoryRecord) {
+      return '<span class="text-muted fst-italic">Sin existencias registradas</span>';
+    }
+    const val = item.currentStock != null ? Number(item.currentStock).toFixed(2) : "0.00";
+    if (item.currentStock <= 0) {
+      return `<span class="fw-bold text-secondary">${val} ${escapeHtml(item.unitOfMeasure)}</span>`;
+    }
+    if (item.stockStatus === "CRITICO") {
+      return `<span class="fw-bold text-danger">${val} ${escapeHtml(item.unitOfMeasure)}</span>`;
+    }
+    if (item.stockStatus === "BAJO") {
+      return `<span class="fw-bold text-warning">${val} ${escapeHtml(item.unitOfMeasure)}</span>`;
+    }
+    return `<span class="fw-semibold text-dark">${val} ${escapeHtml(item.unitOfMeasure)}</span>`;
+  }
+
+  function formatMinStockQuantity(item) {
+    if (!item.hasInventoryRecord || item.minimumStock == null) {
+      return '<span class="text-muted">—</span>';
+    }
+    return `<span>${Number(item.minimumStock).toFixed(2)} ${escapeHtml(item.unitOfMeasure)}</span>`;
+  }
+
+  function formatExpiration(item) {
+    if (!item.requiresBatch) {
+      return '<span class="text-muted">No aplica</span>';
+    }
+    if (!item.applicableExpirationDate) {
+      return '<span class="text-muted fst-italic">Sin lotes activos</span>';
+    }
+    return `<span class="font-monospace">${escapeHtml(item.applicableExpirationDate)}</span>`;
+  }
+
+  function formatStockStatusBadge(status) {
+    switch (status) {
+      case "NORMAL":
+        return '<span class="badge bg-success-subtle text-success border border-success-subtle">Normal</span>';
+      case "BAJO":
+        return '<span class="badge bg-warning-subtle text-warning border border-warning-subtle">Stock bajo</span>';
+      case "CRITICO":
+        return '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Stock crítico</span>';
+      case "AGOTADO":
+        return '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Agotado (saldo 0)</span>';
+      case "SIN_EXISTENCIAS":
+        return '<span class="badge bg-light text-muted border">Sin existencias registradas</span>';
+      default:
+        return `<span class="badge bg-light text-secondary border">${escapeHtml(status)}</span>`;
+    }
+  }
+
+  function formatExpirationBadge(status) {
+    switch (status) {
+      case "VIGENTE":
+        return '<span class="badge bg-success-subtle text-success border border-success-subtle">Vigente</span>';
+      case "PROXIMO_A_VENCER":
+        return '<span class="badge bg-warning-subtle text-warning border border-warning-subtle">Próximo a vencer (≤ 30 d)</span>';
+      case "VENCIDO":
+        return '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Lote vencido</span>';
+      case "NO_APLICA":
+        return '<span class="badge bg-light text-muted border">No aplica</span>';
+      default:
+        return `<span class="badge bg-light text-secondary border">${escapeHtml(status)}</span>`;
+    }
+  }
+
+  function stockState(name) {
+    if (e.stocksInitial) e.stocksInitial.hidden = name !== "initial";
+    if (e.stocksForbidden) e.stocksForbidden.hidden = name !== "forbidden";
+    if (e.stocksLoading) e.stocksLoading.hidden = name !== "loading";
+    if (e.stocksEmpty) e.stocksEmpty.hidden = name !== "empty";
+    if (e.stocksError) e.stocksError.hidden = name !== "error";
+    if (e.stocksContent) e.stocksContent.hidden = name !== "content";
+    if (e.stocksPagination) e.stocksPagination.hidden = name !== "content";
+  }
+
+  function showStockError(error) {
+    if (error instanceof ApiRequestError && (error.status === 403 || error.code === "FORBIDDEN")) {
+      stockState("forbidden");
+      return;
+    }
+    stockState("error");
+    if (e.stocksErrorMessage) {
+      e.stocksErrorMessage.textContent = error.message || "No fue posible cargar las existencias.";
+    }
+    if (e.stocksErrorCorrelation) {
+      if (error.correlationId) {
+        e.stocksErrorCorrelation.textContent = `ID de correlación: ${error.correlationId}`;
+        e.stocksErrorCorrelation.hidden = false;
+      } else {
+        e.stocksErrorCorrelation.hidden = true;
+      }
+    }
+  }
+
+  // ==========================================
+  // PRODUCTS CATALOG (HU-027)
+  // ==========================================
 
   function submit(event) {
     event.preventDefault();
@@ -121,7 +576,7 @@ export function createProductsController({ document, client }) {
   }
 
   async function search(targetPage, { keepNotice = false } = {}) {
-    if (!permitted || loading) return;
+    if (!hasProductRead) return;
     const currentSession = sessionEpoch;
     const currentSearchId = ++activeSearchId;
     loading = true;
@@ -145,13 +600,13 @@ export function createProductsController({ document, client }) {
 
     try {
       const response = await client.requestJson(`/api/v1/products?${params.toString()}`);
-      if (currentSession !== sessionEpoch || currentSearchId !== activeSearchId || !permitted) return;
+      if (currentSession !== sessionEpoch || currentSearchId !== activeSearchId || !hasProductRead) return;
 
       page = response.page ?? 0;
       totalPages = response.totalPages ?? 0;
       renderProducts(response);
     } catch (error) {
-      if (currentSession !== sessionEpoch || currentSearchId !== activeSearchId || !permitted) return;
+      if (currentSession !== sessionEpoch || currentSearchId !== activeSearchId || !hasProductRead) return;
       showError(error);
     } finally {
       if (currentSession === sessionEpoch && currentSearchId === activeSearchId) {
@@ -161,143 +616,114 @@ export function createProductsController({ document, client }) {
   }
 
   function renderProducts(response) {
-    const list = response?.content ?? [];
+    const items = response.content ?? [];
     productsById.clear();
-    for (const item of list) {
-      productsById.set(String(item.id), item);
+    for (const item of items) {
+      productsById.set(item.id, item);
     }
 
-    if (e.resultCount) {
-      const total = response.totalElements ?? 0;
-      e.resultCount.textContent = total === 1 ? "1 producto encontrado" : `${total} productos encontrados`;
-    }
-
-    if (list.length === 0) {
+    if (items.length === 0) {
       state("empty");
-      updatePagination(0, 0, 0);
       return;
     }
 
-    renderTableRows(list);
-    renderMobileCards(list);
-    updatePagination(response.page, response.totalPages, response.totalElements);
     state("content");
-  }
 
-  function renderTableRows(list) {
-    if (!e.rows) return;
-    e.rows.replaceChildren();
+    if (e.resultCount) {
+      const total = response.totalElements ?? items.length;
+      e.resultCount.textContent = `${total} ${total === 1 ? "producto" : "productos"}`;
+    }
 
-    for (const product of list) {
-      const tr = document.createElement("tr");
-
-      const tdSku = document.createElement("td");
-      tdSku.innerHTML = `<span class="badge bg-light text-dark border font-monospace">${escapeHtml(product.sku)}</span>`;
-
-      const tdName = document.createElement("td");
-      tdName.innerHTML = `<strong>${escapeHtml(product.name)}</strong>`;
-
-      const tdCategory = document.createElement("td");
-      tdCategory.textContent = product.category ?? "";
-
-      const tdType = document.createElement("td");
-      tdType.innerHTML = renderTypeBadge(product.type);
-
-      const tdUnit = document.createElement("td");
-      tdUnit.textContent = product.unitOfMeasure ?? "";
-
-      const tdControls = document.createElement("td");
-      const badges = [];
-      if (product.requiresBatch) {
-        badges.push('<span class="badge bg-secondary-subtle text-secondary me-1">Lote</span>');
+    if (e.rows) {
+      e.rows.replaceChildren();
+      for (const item of items) {
+        const tr = document.createElement("tr");
+        const canEditThis = canUpdate;
+        tr.innerHTML = `
+          <td><span class="badge bg-light text-dark border font-monospace">${escapeHtml(item.sku)}</span></td>
+          <td>
+            <strong>${escapeHtml(item.name)}</strong>
+          </td>
+          <td>${escapeHtml(item.category)}</td>
+          <td>${renderTypeBadge(item.type)}</td>
+          <td>${escapeHtml(item.unitOfMeasure)}</td>
+          <td>
+            ${renderControlBadges(item)}
+          </td>
+          <td>
+            ${item.active
+              ? '<span class="badge bg-success-subtle text-success">Activo</span>'
+              : '<span class="badge bg-danger-subtle text-danger">Inactivo</span>'}
+          </td>
+          <td class="text-end">
+            ${canEditThis ? `<button class="btn btn-sm btn-outline-primary" type="button" data-action="edit" data-product-id="${item.id}">Editar</button>` : ""}
+          </td>
+        `;
+        e.rows.appendChild(tr);
       }
-      if (product.requiresPrescription) {
-        badges.push('<span class="badge bg-warning-subtle text-warning-emphasis">Receta</span>');
-      }
-      if (badges.length === 0) {
-        badges.push('<span class="text-muted small">—</span>');
-      }
-      tdControls.innerHTML = badges.join("");
+    }
 
-      const tdStatus = document.createElement("td");
-      tdStatus.innerHTML = product.active
-        ? '<span class="badge bg-success-subtle text-success">Activo</span>'
-        : '<span class="badge bg-danger-subtle text-danger">Inactivo</span>';
-
-      const tdActions = document.createElement("td");
-      tdActions.classList.add("text-end");
-      if (canUpdate) {
-        const editBtn = document.createElement("button");
-        editBtn.type = "button";
-        editBtn.className = "btn btn-sm btn-outline-primary";
-        editBtn.dataset.productId = product.id;
-        editBtn.dataset.action = "edit";
-        editBtn.textContent = "Editar";
-        tdActions.append(editBtn);
-      } else {
-        tdActions.innerHTML = '<span class="text-muted small">—</span>';
+    if (e.cards) {
+      e.cards.replaceChildren();
+      for (const item of items) {
+        const card = document.createElement("div");
+        card.className = "card border p-3 bg-white";
+        const canEditThis = canUpdate;
+        card.innerHTML = `
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <div>
+              <span class="badge bg-light text-dark border font-monospace me-2">${escapeHtml(item.sku)}</span>
+              <strong class="d-block mt-1">${escapeHtml(item.name)}</strong>
+            </div>
+            ${item.active
+              ? '<span class="badge bg-success-subtle text-success">Activo</span>'
+              : '<span class="badge bg-danger-subtle text-danger">Inactivo</span>'}
+          </div>
+          <div class="small text-secondary mb-3">
+            <div><strong>Categoría:</strong> ${escapeHtml(item.category ?? "")}</div>
+            <div><strong>Tipo:</strong> ${renderTypeBadge(item.type)} | <strong>Unidad:</strong> ${escapeHtml(item.unitOfMeasure ?? "")}</div>
+            <div class="mt-1">
+              ${item.requiresBatch ? '<span class="badge bg-secondary-subtle text-secondary me-1">Lote</span>' : ""}
+              ${item.requiresPrescription ? '<span class="badge bg-warning-subtle text-warning-emphasis">Receta</span>' : ""}
+            </div>
+          </div>
+          <div class="d-flex justify-content-end align-items-center mt-2 pt-2 border-top">
+            ${canEditThis ? `<button class="btn btn-sm btn-outline-primary" type="button" data-action="edit" data-product-id="${item.id}">Editar</button>` : ""}
+          </div>
+        `;
+        e.cards.appendChild(card);
       }
+    }
 
-      tr.append(tdSku, tdName, tdCategory, tdType, tdUnit, tdControls, tdStatus, tdActions);
-      e.rows.append(tr);
+    if (e.pagination) {
+      e.pagination.hidden = response.totalPages <= 1;
+      if (e.pageStatus) {
+        e.pageStatus.textContent = `Página ${response.page + 1} de ${Math.max(1, response.totalPages)} (${response.totalElements} productos)`;
+      }
+      if (e.previous) {
+        e.previous.disabled = response.page <= 0;
+      }
+      if (e.next) {
+        e.next.disabled = response.page + 1 >= response.totalPages;
+      }
     }
   }
 
-  function renderMobileCards(list) {
-    if (!e.cards) return;
-    e.cards.replaceChildren();
-
-    for (const product of list) {
-      const card = document.createElement("div");
-      card.className = "card border shadow-sm p-3 mb-2";
-
-      const header = document.createElement("div");
-      header.className = "d-flex justify-content-between align-items-start mb-2";
-      header.innerHTML = `
-        <div>
-          <span class="badge bg-light text-dark border font-monospace me-2">${escapeHtml(product.sku)}</span>
-          <strong class="d-block mt-1">${escapeHtml(product.name)}</strong>
-        </div>
-        ${product.active
-          ? '<span class="badge bg-success-subtle text-success">Activo</span>'
-          : '<span class="badge bg-danger-subtle text-danger">Inactivo</span>'}
-      `;
-
-      const details = document.createElement("div");
-      details.className = "small text-secondary mb-3";
-      details.innerHTML = `
-        <div><strong>Categoría:</strong> ${escapeHtml(product.category ?? "")}</div>
-        <div><strong>Tipo:</strong> ${renderTypeBadge(product.type)} | <strong>Unidad:</strong> ${escapeHtml(product.unitOfMeasure ?? "")}</div>
-        <div class="mt-1">
-          ${product.requiresBatch ? '<span class="badge bg-secondary-subtle text-secondary me-1">Lote</span>' : ""}
-          ${product.requiresPrescription ? '<span class="badge bg-warning-subtle text-warning-emphasis">Receta</span>' : ""}
-        </div>
-      `;
-
-      card.append(header, details);
-
-      if (canUpdate) {
-        const actions = document.createElement("div");
-        actions.className = "text-end border-top pt-2";
-        const editBtn = document.createElement("button");
-        editBtn.type = "button";
-        editBtn.className = "btn btn-sm btn-outline-primary";
-        editBtn.dataset.productId = product.id;
-        editBtn.dataset.action = "edit";
-        editBtn.textContent = "Editar producto";
-        actions.append(editBtn);
-        card.append(actions);
-      }
-
-      e.cards.append(card);
+  function renderControlBadges(product) {
+    const badges = [];
+    if (product.requiresBatch) {
+      badges.push('<span class="badge bg-secondary-subtle text-secondary me-1">Lote</span>');
     }
+    if (product.requiresPrescription) {
+      badges.push('<span class="badge bg-warning-subtle text-warning-emphasis">Receta</span>');
+    }
+    if (badges.length === 0) {
+      badges.push('<span class="text-muted small">—</span>');
+    }
+    return badges.join("");
   }
 
   function renderTypeBadge(type) {
-    return switchTypeBadge(type);
-  }
-
-  function switchTypeBadge(type) {
     switch (type) {
       case "MEDICAMENTO":
         return '<span class="badge bg-primary-subtle text-primary">Medicamento</span>';
@@ -310,38 +736,28 @@ export function createProductsController({ document, client }) {
     }
   }
 
-  function updatePagination(currentPage, pages, totalElements) {
-    if (e.pageStatus) {
-      if (totalElements === 0) {
-        e.pageStatus.textContent = "Sin resultados";
-      } else {
-        e.pageStatus.textContent = `Página ${currentPage + 1} de ${Math.max(1, pages)} (${totalElements} registros)`;
-      }
-    }
-    if (e.previous) e.previous.disabled = currentPage <= 0;
-    if (e.next) e.next.disabled = currentPage >= pages - 1;
-  }
-
-  function state(kind) {
-    if (e.initial) e.initial.hidden = kind !== "initial";
-    if (e.loading) e.loading.hidden = kind !== "loading";
-    if (e.empty) e.empty.hidden = kind !== "empty";
-    if (e.error) e.error.hidden = kind !== "error";
-    if (e.forbidden) e.forbidden.hidden = kind !== "forbidden";
-    if (e.content) e.content.hidden = kind !== "content";
-    if (e.pagination) e.pagination.hidden = kind !== "content";
+  function state(name) {
+    if (e.initial) e.initial.hidden = name !== "initial";
+    if (e.forbidden) e.forbidden.hidden = name !== "forbidden";
+    if (e.loading) e.loading.hidden = name !== "loading";
+    if (e.empty) e.empty.hidden = name !== "empty";
+    if (e.error) e.error.hidden = name !== "error";
+    if (e.content) e.content.hidden = name !== "content";
+    if (e.pagination) e.pagination.hidden = name !== "content";
   }
 
   function showError(error) {
+    if (error instanceof ApiRequestError && (error.status === 403 || error.code === "FORBIDDEN")) {
+      state("forbidden");
+      return;
+    }
     state("error");
     if (e.errorMessage) {
-      e.errorMessage.textContent = error instanceof ApiRequestError
-        ? error.message
-        : "Ocurrió un error inesperado al consultar el catálogo.";
+      e.errorMessage.textContent = error.message || "No fue posible realizar la consulta.";
     }
     if (e.errorCorrelation) {
-      if (error instanceof ApiRequestError && error.correlationId) {
-        e.errorCorrelation.textContent = `Código de seguimiento: ${error.correlationId}`;
+      if (error.correlationId) {
+        e.errorCorrelation.textContent = `ID de correlación: ${error.correlationId}`;
         e.errorCorrelation.hidden = false;
       } else {
         e.errorCorrelation.hidden = true;
@@ -349,134 +765,146 @@ export function createProductsController({ document, client }) {
     }
   }
 
-  function handleEditAction(event) {
-    const btn = event.target.closest("button[data-action='edit']");
-    if (!btn) return;
-    const productId = btn.dataset.productId;
-    if (productId) {
-      openEditProduct(productId, btn);
-    }
-  }
+  // ==========================================
+  // PRODUCT MODAL EDITOR (CREATE / UPDATE)
+  // ==========================================
 
   function openCreateEditor() {
     if (!canCreate) return;
     editingProductId = null;
     editTrigger = e.newProduct;
-    if (e.editor) e.editor.reset();
-    resetEditorValidation();
+    resetEditorForm();
     if (e.dialogTitle) e.dialogTitle.textContent = "Nuevo producto";
-    if (e.save) e.save.textContent = "Registrar producto";
-    if (e.active) e.active.checked = true;
-    if (e.dialog) e.dialog.showModal();
-    if (e.sku) e.sku.focus();
+    if (e.save) e.save.textContent = "Guardar";
+    showDialog();
   }
 
-  function openEditProduct(productId, trigger) {
-    if (!canUpdate) return;
-    const product = productsById.get(String(productId));
-    if (!product) return;
-    editingProductId = String(product.id);
-    editTrigger = trigger ?? null;
-    if (e.editor) e.editor.reset();
-    resetEditorValidation();
-    if (e.dialogTitle) e.dialogTitle.textContent = "Editar producto";
-    if (e.save) e.save.textContent = "Guardar cambios";
+  function handleEditAction(event) {
+    const button = event.target.closest("button[data-action='edit']");
+    if (!button) return;
+    const productId = button.getAttribute("data-product-id");
+    if (productId) openEditProduct(productId, button);
+  }
 
-    if (e.sku) e.sku.value = product.sku ?? "";
-    if (e.name) e.name.value = product.name ?? "";
-    if (e.category) e.category.value = product.category ?? "";
-    if (e.type) e.type.value = product.type ?? "MEDICAMENTO";
-    if (e.unit) e.unit.value = product.unitOfMeasure ?? "";
+  async function openEditProduct(productId, triggerElement) {
+    if (!canUpdate) return;
+    editingProductId = productId;
+    editTrigger = triggerElement;
+    resetEditorForm();
+    if (e.dialogTitle) e.dialogTitle.textContent = "Editar producto";
+    if (e.save) e.save.textContent = "Guardar";
+
+    let product = productsById.get(productId);
+    if (!product) {
+      try {
+        product = await client.requestJson(`/api/v1/products/${productId}`);
+      } catch (err) {
+        showNotice("No fue posible cargar el producto para editar.", "danger");
+        return;
+      }
+    }
+
+    if (e.id) e.id.value = product.id;
+    if (e.sku) e.sku.value = product.sku;
+    if (e.name) e.name.value = product.name;
+    if (e.category) e.category.value = product.category;
+    if (e.type) e.type.value = product.type;
+    if (e.unit) e.unit.value = product.unitOfMeasure;
     if (e.requiresBatch) e.requiresBatch.checked = Boolean(product.requiresBatch);
     if (e.requiresPrescription) e.requiresPrescription.checked = Boolean(product.requiresPrescription);
     if (e.active) e.active.checked = Boolean(product.active);
 
-    if (e.dialog) e.dialog.showModal();
-    if (e.name) e.name.focus();
+    showDialog();
+  }
+
+  function resetEditorForm() {
+    if (e.editor) e.editor.reset();
+    if (e.id) e.id.value = "";
+    if (e.active) e.active.checked = true;
+    if (e.formError) {
+      e.formError.hidden = true;
+      e.formError.replaceChildren();
+    }
+    if (e.validation) {
+      e.validation.hidden = true;
+      e.validation.textContent = "";
+    }
+    clearFieldErrors();
+  }
+
+  function showDialog() {
+    if (e.dialog && typeof e.dialog.showModal === "function") {
+      e.dialog.showModal();
+    }
+    e.sku?.focus({ preventScroll: true });
   }
 
   function closeEditor({ restoreFocus = false } = {}) {
-    if (e.dialog?.open) e.dialog.close();
-    const target = editTrigger;
+    if (e.dialog && e.dialog.open) {
+      e.dialog.close();
+    }
+    if (restoreFocus && editTrigger && typeof editTrigger.focus === "function") {
+      editTrigger.focus({ preventScroll: true });
+    }
     editingProductId = null;
     editTrigger = null;
-    if (restoreFocus && target && typeof target.focus === "function") {
-      target.focus({ preventScroll: true });
-    }
-  }
-
-  function resetEditorValidation() {
-    if (e.formError) e.formError.hidden = true;
-    if (e.validation) e.validation.hidden = true;
-    if (e.editor) e.editor.classList.remove("was-validated");
-    if (e.editor) {
-      for (const input of e.editor.querySelectorAll("input, select")) {
-        input.removeAttribute("aria-invalid");
-      }
-    }
   }
 
   async function submitEditor(event) {
     event.preventDefault();
-    const isEditing = editingProductId !== null;
-    if (submitting || (isEditing ? !canUpdate : !canCreate)) return;
+    const isEdit = Boolean(editingProductId);
+    if (submitting || (isEdit ? !canUpdate : !canCreate)) return;
 
-    if (e.editor) e.editor.classList.add("was-validated");
-    if (!editorIsValid(isEditing)) return;
+    clearFieldErrors();
+    if (e.formError) e.formError.hidden = true;
+    if (e.validation) e.validation.hidden = true;
+
+    if (!validateForm(isEdit)) return;
 
     const payload = {
-      sku: e.sku?.value.trim() ?? "",
-      name: e.name?.value.trim() ?? "",
-      category: e.category?.value.trim() ?? "",
-      type: e.type?.value ?? "PRODUCTO",
-      unitOfMeasure: e.unit?.value.trim() ?? "",
-      requiresBatch: Boolean(e.requiresBatch?.checked),
-      requiresPrescription: Boolean(e.requiresPrescription?.checked),
-      active: Boolean(e.active?.checked)
+      sku: e.sku.value.trim(),
+      name: e.name.value.trim(),
+      category: e.category.value.trim(),
+      type: e.type.value,
+      unitOfMeasure: e.unit.value.trim(),
+      requiresBatch: e.requiresBatch.checked,
+      requiresPrescription: e.requiresPrescription.checked,
+      active: e.active.checked
     };
 
     const currentSession = sessionEpoch;
     const currentSubmitId = ++activeSubmitId;
     submitting = true;
     if (e.save) e.save.disabled = true;
-    if (e.formError) e.formError.hidden = true;
 
     try {
-      const url = isEditing
-        ? `/api/v1/products/${encodeURIComponent(editingProductId)}`
-        : "/api/v1/products";
-      const method = isEditing ? "PUT" : "POST";
-
-      const saved = await client.requestJson(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-
-      if (currentSession !== sessionEpoch || currentSubmitId !== activeSubmitId || !permitted) {
-        return;
+      let saved;
+      if (isEdit) {
+        saved = await client.requestJson(`/api/v1/products/${editingProductId}`, {
+          method: "PUT",
+          body: JSON.stringify(payload)
+        });
+      } else {
+        saved = await client.requestJson("/api/v1/products", {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
       }
+
+      if (currentSession !== sessionEpoch || currentSubmitId !== activeSubmitId || !permitted) return;
 
       closeEditor({ restoreFocus: false });
       if (e.notice) {
-        e.notice.textContent = isEditing
-          ? `Producto «${saved.name ?? payload.name}» actualizado correctamente.`
-          : `Producto «${saved.name ?? payload.name}» registrado correctamente.`;
+        e.notice.textContent = isEdit
+          ? `Producto «${saved?.name ?? payload.name}» actualizado correctamente.`
+          : `Producto «${saved?.name ?? payload.name}» registrado correctamente.`;
         e.notice.hidden = false;
         e.notice.focus?.({ preventScroll: true });
       }
-
-      await search(isEditing ? page : 0, { keepNotice: true });
+      await search(isEdit ? page : 0, { keepNotice: true });
     } catch (error) {
-      if (currentSession !== sessionEpoch || currentSubmitId !== activeSubmitId || !permitted) {
-        return;
-      }
-      if (e.formError) {
-        e.formError.textContent = error?.message
-          ? error.message
-          : (isEditing ? "No fue posible actualizar el producto." : "No fue posible registrar el producto.");
-        e.formError.hidden = false;
-      }
+      if (currentSession !== sessionEpoch || currentSubmitId !== activeSubmitId || !permitted) return;
+      handleEditorError(error, isEdit);
     } finally {
       if (currentSession === sessionEpoch && currentSubmitId === activeSubmitId) {
         submitting = false;
@@ -485,18 +913,85 @@ export function createProductsController({ document, client }) {
     }
   }
 
-  function editorIsValid(isEditing = false) {
-    if (!e.editor) return true;
-    const invalid = [...e.editor.querySelectorAll("input, select")].filter((el) => !el.checkValidity());
-    for (const el of e.editor.querySelectorAll("input, select")) {
-      if (invalid.includes(el)) el.setAttribute("aria-invalid", "true");
-      else el.removeAttribute("aria-invalid");
+  function handleEditorError(error, isEdit) {
+    if (e.formError) {
+      e.formError.textContent = error?.message
+        ? error.message
+        : (isEdit ? "No fue posible actualizar el producto." : "No fue posible registrar el producto.");
+      e.formError.hidden = false;
     }
-    if (!invalid.length) {
-      if (e.validation) e.validation.hidden = true;
-      return true;
+    if (error instanceof ApiRequestError) {
+      if (error.status === 409 || error.code === "CONFLICT") {
+        setFieldError(e.sku, "Este SKU ya está registrado en tu clínica.");
+        if (e.sku) e.sku.focus();
+      }
+      if (error.fieldErrors && Array.isArray(error.fieldErrors)) {
+        for (const d of error.fieldErrors) {
+          const field = e[d.field];
+          if (field) setFieldError(field, d.message);
+        }
+      }
     }
-    const verb = isEditing ? "guardar los cambios del producto" : "registrar el producto";
+  }
+
+  function showNotice(message, type = "success") {
+    if (!e.notice) return;
+    e.notice.className = `alert alert-${type} mt-3`;
+    e.notice.textContent = message;
+    e.notice.hidden = false;
+    e.notice.focus?.({ preventScroll: true });
+  }
+
+  function setFieldError(input, message) {
+    if (!input) return;
+    input.classList.add("is-invalid");
+    const feedback = input.nextElementSibling;
+    if (feedback && feedback.classList.contains("invalid-feedback")) {
+      feedback.textContent = message;
+    }
+  }
+
+  function clearFieldErrors() {
+    const inputs = [e.sku, e.name, e.category, e.type, e.unit];
+    for (const input of inputs) {
+      if (!input) continue;
+      input.classList.remove("is-invalid");
+    }
+  }
+
+  function validateForm(isEdit) {
+    let valid = true;
+    const invalid = [];
+
+    if (!e.sku?.value.trim()) {
+      setFieldError(e.sku, "Ingresa el SKU.");
+      invalid.push(e.sku);
+      valid = false;
+    }
+    if (!e.name?.value.trim()) {
+      setFieldError(e.name, "Ingresa el nombre del producto.");
+      invalid.push(e.name);
+      valid = false;
+    }
+    if (!e.category?.value.trim()) {
+      setFieldError(e.category, "Ingresa la categoría.");
+      invalid.push(e.category);
+      valid = false;
+    }
+    if (!e.type?.value) {
+      setFieldError(e.type, "Selecciona el tipo.");
+      invalid.push(e.type);
+      valid = false;
+    }
+    if (!e.unit?.value.trim()) {
+      setFieldError(e.unit, "Ingresa la unidad de medida.");
+      invalid.push(e.unit);
+      valid = false;
+    }
+
+    if (valid) return true;
+
+    const verb = isEdit ? "guardar los cambios del producto" : "registrar el producto";
     if (e.validation) {
       e.validation.textContent = `Corrige ${invalid.length === 1 ? "el campo indicado" : "los campos indicados"} antes de ${verb}.`;
       e.validation.hidden = false;
@@ -523,6 +1018,49 @@ function elements(document) {
     back: document.querySelector("#products-back-button"),
     title: document.querySelector("#products-title"),
     newProduct: document.querySelector("#new-product-button"),
+    notice: document.querySelector("#product-notice"),
+
+    // Tabs
+    tabBranchStocks: document.querySelector("#tab-branch-stocks"),
+    tabProductsCatalog: document.querySelector("#tab-products-catalog"),
+    paneBranchStocks: document.querySelector("#pane-branch-stocks"),
+    paneProductsCatalog: document.querySelector("#pane-products-catalog"),
+
+    // Branch Stocks (HU-028)
+    stockForm: document.querySelector("#stock-search-form"),
+    stockBranchFilter: document.querySelector("#stock-branch-filter"),
+    stockSearchQuery: document.querySelector("#stock-search-query"),
+    stockStatusFilter: document.querySelector("#stock-status-filter"),
+    stockSearchSubmit: document.querySelector("#stock-search-submit"),
+    clearStockFilters: document.querySelector("#clear-stock-filters"),
+    stocksSummary: document.querySelector("#stocks-summary"),
+    stockKpiTotal: document.querySelector("#stock-kpi-total"),
+    stockKpiNormal: document.querySelector("#stock-kpi-normal"),
+    stockKpiLow: document.querySelector("#stock-kpi-low"),
+    stockKpiCritical: document.querySelector("#stock-kpi-critical"),
+    stockKpiOut: document.querySelector("#stock-kpi-out"),
+    stockKpiWithout: document.querySelector("#stock-kpi-without"),
+    stockKpiNearExpiry: document.querySelector("#stock-kpi-near-expiry"),
+    stockKpiExpired: document.querySelector("#stock-kpi-expired"),
+    stocksInitial: document.querySelector("#stocks-initial"),
+    stocksForbidden: document.querySelector("#stocks-forbidden"),
+    stocksLoading: document.querySelector("#stocks-loading"),
+    stocksEmpty: document.querySelector("#stocks-empty"),
+    stocksError: document.querySelector("#stocks-error"),
+    stocksErrorMessage: document.querySelector("#stocks-error-message"),
+    stocksErrorCorrelation: document.querySelector("#stocks-error-correlation"),
+    retryStocks: document.querySelector("#retry-stocks"),
+    stocksContent: document.querySelector("#stocks-content"),
+    stocksBranchHeading: document.querySelector("#stocks-branch-heading"),
+    stocksResultCount: document.querySelector("#stocks-result-count"),
+    stocksRows: document.querySelector("#stocks-table-body"),
+    stocksCards: document.querySelector("#stocks-cards"),
+    stocksPagination: document.querySelector("#stocks-pagination"),
+    stockPageStatus: document.querySelector("#stocks-page-status"),
+    stockPrevious: document.querySelector("#stocks-previous-page"),
+    stockNext: document.querySelector("#stocks-next-page"),
+
+    // Products Catalog (HU-027)
     form: document.querySelector("#product-search-form"),
     searchQuery: document.querySelector("#product-search-query"),
     typeFilter: document.querySelector("#product-type-filter"),
@@ -546,7 +1084,6 @@ function elements(document) {
     pageStatus: document.querySelector("#products-page-status"),
     previous: document.querySelector("#products-previous-page"),
     next: document.querySelector("#products-next-page"),
-    notice: document.querySelector("#product-notice"),
     dialog: document.querySelector("#product-editor-dialog"),
     dialogTitle: document.querySelector("#product-editor-title"),
     editor: document.querySelector("#product-editor-form"),

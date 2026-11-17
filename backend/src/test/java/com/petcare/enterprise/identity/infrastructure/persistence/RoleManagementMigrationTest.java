@@ -69,6 +69,34 @@ class RoleManagementMigrationTest extends PostgreSqlIntegrationTest {
                 .doesNotContain("PRODUCT_CREATE", "PRODUCT_UPDATE");
     }
 
+    @Test
+    void provisionsInventoryReadToSystemRolesAccordingToV21() throws Exception {
+        UUID tenantId = UUID.fromString("80000000-0000-4000-8000-000000000001");
+
+        assertThat(inventoryPermissions(tenantId, "ADMINISTRADOR")).containsExactly("INVENTORY_READ");
+        assertThat(inventoryPermissions(tenantId, "ALMACEN")).containsExactly("INVENTORY_READ");
+        assertThat(inventoryPermissions(tenantId, "VETERINARIO")).containsExactly("INVENTORY_READ");
+        assertThat(inventoryPermissions(tenantId, "RECEPCIONISTA")).isEmpty();
+    }
+
+    private static List<String> inventoryPermissions(UUID tenantId, String roleName) throws Exception {
+        try (Connection connection = connection();
+                PreparedStatement statement = connection.prepareStatement("""
+                        SELECT p.code
+                        FROM role_permissions rp
+                        JOIN roles r ON r.tenant_id = rp.tenant_id AND r.id = rp.role_id
+                        JOIN permissions p ON p.id = rp.permission_id
+                        WHERE rp.tenant_id = ? AND upper(r.name) = ? AND p.code = 'INVENTORY_READ'
+                        ORDER BY p.code
+                        """)) {
+            statement.setObject(1, tenantId);
+            statement.setString(2, roleName.toUpperCase());
+            try (ResultSet result = statement.executeQuery()) {
+                return values(result);
+            }
+        }
+    }
+
     private static List<String> catalogPermissions(UUID tenantId, String roleName) throws Exception {
         try (Connection connection = connection();
                 PreparedStatement statement = connection.prepareStatement("""

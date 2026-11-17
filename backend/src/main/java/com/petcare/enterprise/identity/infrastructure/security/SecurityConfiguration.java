@@ -90,6 +90,8 @@ public class SecurityConfiguration {
                             .hasAuthority("PRODUCT_CREATE")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/products/*")
                             .hasAuthority("PRODUCT_UPDATE")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/inventory", "/api/v1/inventory/**")
+                            .hasAuthority("INVENTORY_READ")
                         .anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(authenticationEntryPoint(errorFactory, errorWriter))
