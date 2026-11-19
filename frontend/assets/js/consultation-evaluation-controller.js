@@ -239,6 +239,8 @@ export function createConsultationEvaluationController({
     currentDiagnoses = [];
     editingDiagnosisId = null;
     currentPrescriptions = [];
+    catalogProducts = [];
+    isLoadingProducts = false;
     if (elements.diagnosisAddButton) elements.diagnosisAddButton.hidden = true;
     if (elements.prescriptionAddButton) elements.prescriptionAddButton.hidden = true;
     if (elements.finalizeButton) {
@@ -1037,13 +1039,15 @@ export function createConsultationEvaluationController({
   // HU-030: PRODUCTOS DEL CATÁLOGO PARA DISPENSACIÓN
   // ==========================================
 
-  async function loadCatalogProducts(requestId) {
+  async function loadCatalogProducts(requestId, targetConsultationId = currentConsultationId, targetSessionEpoch = sessionEpoch) {
     if (!client) return;
     isLoadingProducts = true;
     try {
       const response = await client.requestJson("/api/v1/products?active=true&size=100");
-      if (requestId !== activeRequestId) return;
-      if (Array.isArray(response?.items)) {
+      if (requestId !== activeRequestId || targetConsultationId !== currentConsultationId || targetSessionEpoch !== sessionEpoch) return;
+      if (Array.isArray(response?.content)) {
+        catalogProducts = response.content;
+      } else if (Array.isArray(response?.items)) {
         catalogProducts = response.items;
       } else if (Array.isArray(response)) {
         catalogProducts = response;
@@ -1072,10 +1076,10 @@ export function createConsultationEvaluationController({
         });
       }
     } catch {
-      if (requestId !== activeRequestId) return;
+      if (requestId !== activeRequestId || targetConsultationId !== currentConsultationId || targetSessionEpoch !== sessionEpoch) return;
       catalogProducts = [];
     } finally {
-      if (requestId === activeRequestId) {
+      if (requestId === activeRequestId && targetConsultationId === currentConsultationId && targetSessionEpoch === sessionEpoch) {
         isLoadingProducts = false;
       }
     }
@@ -1708,7 +1712,7 @@ export function createConsultationEvaluationController({
   function handleOpenPrescriptionForm() {
     if (isReadOnly || !canUpdate || currentConsultation?.status !== "BORRADOR") return;
     if (catalogProducts.length === 0 && !isLoadingProducts) {
-      loadCatalogProducts(activeRequestId);
+      loadCatalogProducts(activeRequestId, currentConsultationId, sessionEpoch);
     }
     resetPrescriptionAlerts();
     clearPrescriptionValidationErrors();
