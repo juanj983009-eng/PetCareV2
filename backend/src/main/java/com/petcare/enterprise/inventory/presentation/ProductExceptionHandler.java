@@ -4,6 +4,10 @@ import com.petcare.enterprise.inventory.application.BranchAccessDeniedException;
 import com.petcare.enterprise.inventory.application.BranchNotFoundException;
 import com.petcare.enterprise.inventory.application.ProductNotFoundException;
 import com.petcare.enterprise.inventory.application.ProductSkuAlreadyExistsException;
+import com.petcare.enterprise.inventory.domain.BatchRequiredException;
+import com.petcare.enterprise.inventory.domain.IncompatibleBatchException;
+import com.petcare.enterprise.inventory.domain.InvalidInventoryQuantityException;
+import com.petcare.enterprise.inventory.domain.ProductInactiveException;
 import com.petcare.enterprise.shared.infrastructure.web.error.ApiErrorCode;
 import com.petcare.enterprise.shared.infrastructure.web.error.ApiErrorResponse;
 import com.petcare.enterprise.shared.infrastructure.web.error.ApiErrorResponseFactory;
@@ -51,5 +55,37 @@ public class ProductExceptionHandler {
                 HttpStatus.FORBIDDEN,
                 ApiErrorCode.ACCESS_DENIED,
                 exception.getMessage() != null ? exception.getMessage() : "No cuenta con acceso a la sucursal indicada.");
+    }
+
+    @ExceptionHandler(IncompatibleBatchException.class)
+    public ResponseEntity<ApiErrorResponse> handleIncompatibleBatch(IncompatibleBatchException exception) {
+        return errors.response(
+                HttpStatus.CONFLICT,
+                ApiErrorCode.CONFLICT,
+                exception.getMessage() != null ? exception.getMessage() : "Los datos del lote no son compatibles con el lote existente.");
+    }
+
+    @ExceptionHandler(InvalidInventoryQuantityException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidQuantity(InvalidInventoryQuantityException exception) {
+        return errors.response(
+                HttpStatus.BAD_REQUEST,
+                ApiErrorCode.VALIDATION_FAILED,
+                exception.getMessage() != null ? exception.getMessage() : "La cantidad ingresada no es válida.");
+    }
+
+    @ExceptionHandler(BatchRequiredException.class)
+    public ResponseEntity<ApiErrorResponse> handleBatchRequired(BatchRequiredException exception) {
+        return errors.response(
+                HttpStatus.BAD_REQUEST,
+                ApiErrorCode.VALIDATION_FAILED,
+                exception.getMessage() != null ? exception.getMessage() : "El producto requiere lote y fecha de vencimiento.");
+    }
+
+    @ExceptionHandler(ProductInactiveException.class)
+    public ResponseEntity<ApiErrorResponse> handleProductInactive(ProductInactiveException exception) {
+        return errors.response(
+                HttpStatus.BAD_REQUEST,
+                ApiErrorCode.VALIDATION_FAILED,
+                exception.getMessage() != null ? exception.getMessage() : "El producto se encuentra inactivo.");
     }
 }

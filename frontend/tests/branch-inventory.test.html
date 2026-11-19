@@ -24,6 +24,7 @@
     <section id="products-view" hidden>
       <button id="products-back-button">← Volver al dashboard</button>
       <h2 id="products-title" tabindex="-1">Inventario</h2>
+      <button id="new-stock-entry-button" hidden>Registrar entrada</button>
       <button id="new-product-button" hidden>Nuevo producto</button>
 
       <ul id="inventory-tabs">
@@ -133,6 +134,28 @@
         <input id="product-active" type="checkbox">
         <button id="cancel-product-button" type="button">Cancelar</button>
         <button id="save-product-button" type="submit">Guardar</button>
+      </form>
+    </dialog>
+
+    <dialog id="stock-entry-dialog">
+      <h2 id="stock-entry-title">Registrar entrada</h2>
+      <div id="stock-entry-form-error" hidden></div>
+      <form id="stock-entry-form" novalidate>
+        <select id="stock-entry-branch" required>
+          <option value="">Selecciona una sucursal…</option>
+        </select>
+        <select id="stock-entry-product" required>
+          <option value="">Selecciona un producto…</option>
+        </select>
+        <input id="stock-entry-quantity" type="number" step="0.001" min="0.001" max="999999999.999" required>
+        <span id="stock-entry-unit-addon">Unidad</span>
+        <div id="stock-entry-batch-section" hidden>
+          <input id="stock-entry-batch-number" maxlength="100">
+          <input id="stock-entry-expiration" type="date">
+        </div>
+        <input id="stock-entry-notes" maxlength="1000">
+        <button id="cancel-stock-entry-button" type="button">Cancelar</button>
+        <button id="save-stock-entry-button" type="submit">Guardar entrada</button>
       </form>
     </dialog>
   </main>

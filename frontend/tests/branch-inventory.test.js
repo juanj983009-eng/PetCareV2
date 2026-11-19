@@ -25,6 +25,34 @@ const sampleBranches = [
   { id: "22222222-bbbb-4bbb-8bbb-222222222222", name: "Sede Miraflores", timeZone: "America/Lima", active: true }
 ];
 
+
+const sampleActiveProductsResponse = {
+  content: [
+    {
+      id: "11111111-4444-4444-8444-111111111111",
+      sku: "MED-AMOX-500",
+      name: "Amoxicilina 500mg",
+      category: "Antibióticos",
+      type: "MEDICAMENTO",
+      unitOfMeasure: "Frasco",
+      requiresBatch: true,
+      requiresPrescription: true,
+      active: true
+    },
+    {
+      id: "44444444-4444-4444-8444-444444444444",
+      sku: "INS-GASA-EST",
+      name: "Gasas Esterilizadas",
+      category: "Material Quirúrgico",
+      type: "INSUMO",
+      unitOfMeasure: "Caja",
+      requiresBatch: false,
+      requiresPrescription: false,
+      active: true
+    }
+  ]
+};
+
 const sampleStocksResponse = {
   content: [
     {
@@ -158,13 +186,17 @@ const sampleStocksResponse = {
   }
 };
 
+
 class MockInventoryClient {
   constructor() {
     this.calls = [];
     this.branches = [...sampleBranches];
     this.stocksResponse = { ...sampleStocksResponse };
+    this.activeProductsResponse = { ...sampleActiveProductsResponse };
     this.stockRequestHandler = null;
     this.branchesHandler = null;
+    this.productsHandler = null;
+    this.entryHandler = null;
   }
 
   requestJson(input, options = {}) {
@@ -178,6 +210,27 @@ class MockInventoryClient {
         return this.stockRequestHandler(input, options);
       }
       return Promise.resolve(this.stocksResponse);
+    }
+    if (input.startsWith("/api/v1/products")) {
+      if (this.productsHandler) return this.productsHandler(input, options);
+      return Promise.resolve(this.activeProductsResponse);
+    }
+    if (input === "/api/v1/inventory/entries") {
+      if (this.entryHandler) return this.entryHandler(input, options);
+      const body = options.body ? JSON.parse(options.body) : {};
+      return Promise.resolve({
+        id: "77777777-7777-4777-8777-777777777777",
+        tenantId: "00000000-0000-4000-8000-000000000001",
+        branchId: body.branchId,
+        productId: body.productId,
+        productName: "Amoxicilina 500mg",
+        batchId: body.batchNumber ? "88888888-8888-4888-8888-888888888888" : null,
+        batchNumber: body.batchNumber || null,
+        quantity: body.quantity,
+        previousStock: 15.00,
+        newStock: 15.00 + body.quantity,
+        occurredAt: "2026-11-16T12:00:00Z"
+      });
     }
     return Promise.resolve({});
   }
@@ -447,6 +500,431 @@ test("8. Invalida peticiones de existencias al cerrar sesión", async () => {
   const rows = document.querySelectorAll("#stocks-table-body tr");
   assert(rows.length === 0, "No debe renderizar resultados de la sesión anterior invalidada");
 
+  controller.sessionEnded();
+});
+
+
+test("9. Visibilidad del botón 'Registrar entrada' según permiso INVENTORY_ENTRY", async () => {
+  const client = new MockInventoryClient();
+  const controller = createProductsController({ document, client });
+
+  // Solo INVENTORY_READ (sin INVENTORY_ENTRY)
+  controller.sessionReady({
+    authorities: ["INVENTORY_READ"]
+  });
+  const btn = document.querySelector("#new-stock-entry-button");
+  assert(btn.hidden, "El botón 'Registrar entrada' debe permanecer oculto sin INVENTORY_ENTRY");
+
+  // Con INVENTORY_ENTRY
+  controller.sessionReady({
+    authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"]
+  });
+  assert(!btn.hidden, "El botón 'Registrar entrada' debe ser visible con INVENTORY_ENTRY");
+
+  controller.sessionEnded();
+});
+
+test("10. Diálogo de entrada carga sucursales, productos activos y conmuta sección de lote", async () => {
+  const client = new MockInventoryClient();
+  const controller = createProductsController({ document, client });
+  controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+  controller.open();
+
+  await waitFor(() => client.calls.some((c) => c.input === "/api/v1/inventory/branches"));
+
+  // Abrir diálogo de entrada
+  const btn = document.querySelector("#new-stock-entry-button");
+  btn.click();
+
+  // Esperar a que se consulten los productos activos
+  await waitFor(() => client.calls.some((c) => c.input.startsWith("/api/v1/products")));
+
+  const branchSelect = document.querySelector("#stock-entry-branch");
+  const productSelect = document.querySelector("#stock-entry-product");
+  const unitAddon = document.querySelector("#stock-entry-unit-addon");
+  const batchSection = document.querySelector("#stock-entry-batch-section");
+  const batchNumberInput = document.querySelector("#stock-entry-batch-number");
+  const expirationInput = document.querySelector("#stock-entry-expiration");
+
+  assert(branchSelect.options.length === 3, "Debe tener opción placeholder + 2 sucursales");
+  assert(productSelect.options.length === 3, "Debe tener opción placeholder + 2 productos activos");
+
+  // Seleccionar producto con lote (Amoxicilina)
+  productSelect.value = sampleActiveProductsResponse.content[0].id;
+  productSelect.dispatchEvent(new Event("change"));
+
+  assert(unitAddon.textContent === "Frasco", "Debe reflejar la unidad 'Frasco'");
+  assert(!batchSection.hidden, "La sección de lote debe ser visible para producto con lote");
+  assert(batchNumberInput.required, "El número de lote debe ser requerido");
+  assert(expirationInput.required, "La fecha de vencimiento debe ser requerida");
+
+  // Cambiar a producto sin lote (Gasas)
+  productSelect.value = sampleActiveProductsResponse.content[1].id;
+  productSelect.dispatchEvent(new Event("change"));
+
+  assert(unitAddon.textContent === "Caja", "Debe reflejar la unidad 'Caja'");
+  assert(batchSection.hidden, "La sección de lote debe ocultarse para producto sin lote");
+  assert(!batchNumberInput.required, "El número de lote no debe ser requerido");
+  assert(!expirationInput.required, "La fecha de vencimiento no debe ser requerida");
+
+  // Cancelar para cerrar diálogo
+  document.querySelector("#cancel-stock-entry-button").click();
+  controller.sessionEnded();
+});
+
+test("11. Validación de cliente en diálogo de entrada previene envío inválido", async () => {
+  const client = new MockInventoryClient();
+  const controller = createProductsController({ document, client });
+  controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+  controller.open();
+
+  await waitFor(() => client.calls.some((c) => c.input === "/api/v1/inventory/branches"));
+
+  document.querySelector("#new-stock-entry-button").click();
+  await waitFor(() => client.calls.some((c) => c.input.startsWith("/api/v1/products")));
+
+  const form = document.querySelector("#stock-entry-form");
+  const branchSelect = document.querySelector("#stock-entry-branch");
+  const productSelect = document.querySelector("#stock-entry-product");
+  const quantityInput = document.querySelector("#stock-entry-quantity");
+
+  // 1. Envío vacío
+  branchSelect.value = "";
+  productSelect.value = "";
+  quantityInput.value = "";
+  form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+
+  assert(branchSelect.classList.contains("is-invalid"), "Sucursal vacía debe marcarse inválida");
+  assert(productSelect.classList.contains("is-invalid"), "Producto vacío debe marcarse inválido");
+  assert(quantityInput.classList.contains("is-invalid"), "Cantidad vacía debe marcarse inválida");
+  assert(!client.calls.some((c) => c.input === "/api/v1/inventory/entries"), "No debe enviar petición con datos vacíos");
+
+  // 2. Cantidad con más de 3 decimales
+  branchSelect.value = sampleBranches[0].id;
+  productSelect.value = sampleActiveProductsResponse.content[1].id; // sin lote
+  productSelect.dispatchEvent(new Event("change"));
+  quantityInput.value = "10.1234";
+
+  form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  assert(quantityInput.classList.contains("is-invalid"), "Cantidad con >3 decimales debe marcarse inválida");
+  assert(!client.calls.some((c) => c.input === "/api/v1/inventory/entries"), "No debe enviar con cantidad inválida");
+
+  // 3. Cantidad negativa o cero
+  quantityInput.value = "0";
+  form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  assert(quantityInput.classList.contains("is-invalid"), "Cantidad 0 debe marcarse inválida");
+
+  // 4. Producto que requiere lote sin número ni fecha
+  productSelect.value = sampleActiveProductsResponse.content[0].id; // requiere lote
+  productSelect.dispatchEvent(new Event("change"));
+  quantityInput.value = "5";
+
+  form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  const batchNumInput = document.querySelector("#stock-entry-batch-number");
+  const expInput = document.querySelector("#stock-entry-expiration");
+  assert(batchNumInput.classList.contains("is-invalid"), "Lote vacío debe marcarse inválido");
+  assert(expInput.classList.contains("is-invalid"), "Vencimiento vacío debe marcarse inválido");
+  assert(!client.calls.some((c) => c.input === "/api/v1/inventory/entries"), "No debe enviar sin lote si es requerido");
+
+  document.querySelector("#cancel-stock-entry-button").click();
+  controller.sessionEnded();
+});
+
+test("12. Registro de entrada exitoso envía payload correcto, muestra aviso y actualiza existencias", async () => {
+  const client = new MockInventoryClient();
+  const controller = createProductsController({ document, client });
+  controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+  controller.open();
+
+  await waitFor(() => client.calls.some((c) => c.input === "/api/v1/inventory/branches"));
+
+  document.querySelector("#new-stock-entry-button").click();
+  await waitFor(() => client.calls.some((c) => c.input.startsWith("/api/v1/products")));
+
+  const branchSelect = document.querySelector("#stock-entry-branch");
+  const productSelect = document.querySelector("#stock-entry-product");
+  const quantityInput = document.querySelector("#stock-entry-quantity");
+  const batchNumInput = document.querySelector("#stock-entry-batch-number");
+  const expInput = document.querySelector("#stock-entry-expiration");
+  const notesInput = document.querySelector("#stock-entry-notes");
+  const form = document.querySelector("#stock-entry-form");
+
+  branchSelect.value = sampleBranches[0].id;
+  productSelect.value = sampleActiveProductsResponse.content[0].id;
+  productSelect.dispatchEvent(new Event("change"));
+  quantityInput.value = "25.5";
+  batchNumInput.value = "LOTE-2026-X";
+  expInput.value = "2027-12-31";
+  notesInput.value = "Factura F001-9988";
+
+  // Limpiar llamadas previas
+  client.calls = [];
+
+  form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+
+  await waitFor(() => client.calls.some((c) => c.input === "/api/v1/inventory/entries"));
+
+  const entryCall = client.calls.find((c) => c.input === "/api/v1/inventory/entries");
+  assert(entryCall, "Debe realizarse la llamada POST /api/v1/inventory/entries");
+  const payload = JSON.parse(entryCall.options.body);
+  assert(payload.branchId === sampleBranches[0].id, "Payload debe incluir branchId");
+  assert(payload.productId === sampleActiveProductsResponse.content[0].id, "Payload debe incluir productId");
+  assert(payload.quantity === 25.5, "Payload debe incluir quantity numérica");
+  assert(payload.batchNumber === "LOTE-2026-X", "Payload debe incluir batchNumber");
+  assert(payload.expirationDate === "2027-12-31", "Payload debe incluir expirationDate");
+  assert(payload.notes === "Factura F001-9988", "Payload debe incluir notes");
+
+  // Esperar aviso de éxito
+  const notice = document.querySelector("#product-notice");
+  await waitFor(() => !notice.hidden);
+  assert(notice.textContent.includes("Entrada registrada exitosamente"), "Debe mostrar aviso de éxito");
+  assert(notice.textContent.includes("25.5"), "Aviso debe mostrar la cantidad registrada");
+
+  // Verificar que recarga existencias de la sucursal
+  await waitFor(() => client.calls.some((c) => c.input.startsWith("/api/v1/inventory/stocks") && c.input.includes("branchId=" + sampleBranches[0].id)));
+
+  controller.sessionEnded();
+});
+
+test("13. Error 409 por lote incompatible muestra mensaje en el diálogo y mantiene modal", async () => {
+  const client = new MockInventoryClient();
+  client.entryHandler = () => {
+    return Promise.reject(new ApiRequestError({
+      kind: "HTTP",
+      status: 409,
+      code: "CONFLICT",
+      message: "La fecha de vencimiento ingresada no coincide con la fecha del lote existente."
+    }));
+  };
+
+  const controller = createProductsController({ document, client });
+  controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+  controller.open();
+
+  await waitFor(() => client.calls.some((c) => c.input === "/api/v1/inventory/branches"));
+
+  document.querySelector("#new-stock-entry-button").click();
+  await waitFor(() => client.calls.some((c) => c.input.startsWith("/api/v1/products")));
+
+  const branchSelect = document.querySelector("#stock-entry-branch");
+  const productSelect = document.querySelector("#stock-entry-product");
+  const quantityInput = document.querySelector("#stock-entry-quantity");
+  const batchNumInput = document.querySelector("#stock-entry-batch-number");
+  const expInput = document.querySelector("#stock-entry-expiration");
+  const form = document.querySelector("#stock-entry-form");
+
+  branchSelect.value = sampleBranches[0].id;
+  productSelect.value = sampleActiveProductsResponse.content[0].id;
+  productSelect.dispatchEvent(new Event("change"));
+  quantityInput.value = "10";
+  batchNumInput.value = "LOTE-2026-X";
+  expInput.value = "2026-05-01"; // fecha en conflicto
+
+  form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+
+  const formError = document.querySelector("#stock-entry-form-error");
+  await waitFor(() => !formError.hidden);
+
+  assert(!formError.hidden, "El error del formulario de entrada debe mostrarse");
+  assert(formError.textContent.includes("La fecha de vencimiento ingresada no coincide"), "Debe mostrar el mensaje de error de conflicto");
+
+  const dialog = document.querySelector("#stock-entry-dialog");
+  assert(dialog.hasAttribute("open"), "El diálogo debe mantenerse abierto ante error de validación/conflicto");
+
+  document.querySelector("#cancel-stock-entry-button").click();
+  controller.sessionEnded();
+});
+
+test("14. Respuesta tardía de carga de productos activos o guardado de entrada tras cerrar sesión e iniciar nueva no altera opciones, avisos, formularios ni botones", async () => {
+  const client = new MockInventoryClient();
+  let resolveSlowProducts;
+  let resolveSlowEntry;
+  let rejectSlowEntry;
+
+  const controller = createProductsController({ document, client });
+
+  // =========================================================================
+  // PARTE A: Respuesta tardía de carga de productos activos tras cerrar sesión
+  // =========================================================================
+  client.productsHandler = () => new Promise((resolve) => {
+    resolveSlowProducts = resolve;
+  });
+
+  controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+  controller.open();
+  await waitFor(() => document.querySelector("#stock-branch-filter")?.options.length > 1);
+
+  // Abrir diálogo de entrada en Sesión 1 -> Inicia petición lenta de productos
+  document.querySelector("#new-stock-entry-button").click();
+  await waitFor(() => client.calls.some((c) => c.input.startsWith("/api/v1/products")));
+
+  const productSelect = document.querySelector("#stock-entry-product");
+  const dialog = document.querySelector("#stock-entry-dialog");
+
+  // Usuario CIERRA SESIÓN mientras la carga de productos está en vuelo
+  controller.sessionEnded();
+
+  // Usuario INICIA SESIÓN 2
+  controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+  controller.open();
+  await waitFor(() => document.querySelector("#stock-branch-filter")?.options.length > 1);
+
+  // En Sesión 2, los productos se cargan con datos de la sesión actual
+  client.productsHandler = () => Promise.resolve({
+    content: [
+      {
+        id: "22222222-4444-4444-8444-222222222222",
+        sku: "PROD-ACTUAL-S2",
+        name: "Producto Actual S2",
+        unitOfMeasure: "Unidad",
+        requiresBatch: false,
+        active: true
+      }
+    ]
+  });
+
+  document.querySelector("#new-stock-entry-button").click();
+  await waitFor(() => productSelect.options.length === 2 && productSelect.textContent.includes("Producto Actual S2"));
+
+  // Responde tardíamente la petición de productos de la Sesión 1
+  resolveSlowProducts({
+    content: [
+      {
+        id: "stale-prod-s1",
+        sku: "PROD-OBSOLETO-S1",
+        name: "Producto Obsoleto Sesión 1",
+        unitOfMeasure: "Frasco",
+        requiresBatch: false,
+        active: true
+      }
+    ]
+  });
+
+  await new Promise((r) => setTimeout(r, 60));
+
+  // Las opciones NO deben contener el producto obsoleto de la sesión previa
+  assert(!productSelect.textContent.includes("Producto Obsoleto Sesión 1"), "Las opciones no deben ser alteradas por respuesta tardía de productos de sesión anterior");
+  assert(productSelect.textContent.includes("Producto Actual S2"), "Las opciones deben conservar los productos legítimos de la sesión actual");
+
+  // Cerrar diálogo de Sesión 2
+  document.querySelector("#cancel-stock-entry-button").click();
+  controller.sessionEnded();
+
+  // =========================================================================
+  // PARTE B: Respuesta tardía exitosa de guardado de entrada tras cerrar sesión
+  // =========================================================================
+  client.productsHandler = null;
+  client.entryHandler = () => new Promise((resolve) => {
+    resolveSlowEntry = resolve;
+  });
+
+  // SESIÓN 3: Enviar entrada y cerrar sesión antes de recibir respuesta
+  controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+  controller.open();
+  await waitFor(() => document.querySelector("#stock-branch-filter")?.options.length > 1);
+
+  document.querySelector("#new-stock-entry-button").click();
+  await waitFor(() => productSelect.options.length > 1);
+
+  const branchSelect = document.querySelector("#stock-entry-branch");
+  const quantityInput = document.querySelector("#stock-entry-quantity");
+  const saveBtn = document.querySelector("#save-stock-entry-button");
+  const form = document.querySelector("#stock-entry-form");
+  const notice = document.querySelector("#product-notice");
+  const formError = document.querySelector("#stock-entry-form-error");
+
+  // Seleccionar producto sin lote (Gasas)
+  branchSelect.value = sampleBranches[0].id;
+  productSelect.value = sampleActiveProductsResponse.content[1].id;
+  productSelect.dispatchEvent(new Event("change"));
+  quantityInput.value = "15.0";
+
+  client.calls = [];
+  form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+
+  await waitFor(() => client.calls.some((c) => c.input === "/api/v1/inventory/entries"));
+  assert(saveBtn.disabled, "El botón de guardar debe deshabilitarse durante el envío");
+
+  // Usuario CIERRA SESIÓN mientras el guardado está en vuelo
+  controller.sessionEnded();
+  assert(!dialog.hasAttribute("open"), "El diálogo debe cerrarse al terminar sesión");
+  assert(!saveBtn.disabled, "El botón debe rehabilitarse al terminar sesión");
+
+  // Usuario INICIA SESIÓN 4
+  controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+  controller.open();
+  await waitFor(() => document.querySelector("#stock-branch-filter")?.options.length > 1);
+
+  // En Sesión 4, el usuario abre el diálogo para registrar otra cosa
+  document.querySelector("#new-stock-entry-button").click();
+  await waitFor(() => productSelect.options.length > 1);
+
+  assert(dialog.hasAttribute("open"), "El diálogo de la sesión actual debe estar abierto");
+  assert(notice.hidden, "El aviso debe estar oculto en la nueva sesión");
+  assert(formError.hidden, "El error debe estar oculto en la nueva sesión");
+  assert(!saveBtn.disabled, "El botón de guardar debe estar habilitado en la nueva sesión");
+
+  // Responde tardíamente el guardado exitoso de la sesión previa
+  resolveSlowEntry({
+    id: "entry-s3-id",
+    productName: "Gasas Esterilizadas",
+    quantity: 15.0,
+    newCurrentStock: 65.0
+  });
+
+  await new Promise((r) => setTimeout(r, 60));
+
+  // La respuesta exitosa de la sesión anterior NO debe:
+  // 1. Mostrar aviso en la sesión nueva
+  assert(notice.hidden, "El aviso de éxito de la sesión anterior no debe mostrarse en la sesión nueva");
+  // 2. Cerrar el modal que el usuario tiene abierto en la sesión nueva
+  assert(dialog.hasAttribute("open"), "El diálogo de la sesión actual no debe cerrarse por respuesta de sesión anterior");
+  // 3. Alterar el botón de guardar
+  assert(!saveBtn.disabled, "El botón de guardar debe permanecer habilitado");
+
+  // =========================================================================
+  // PARTE C: Respuesta tardía con ERROR de guardado tras cerrar sesión
+  // =========================================================================
+  client.entryHandler = () => new Promise((_, reject) => {
+    rejectSlowEntry = reject;
+  });
+
+  // Enviar en la sesión actual
+  branchSelect.value = sampleBranches[0].id;
+  productSelect.value = sampleActiveProductsResponse.content[1].id;
+  productSelect.dispatchEvent(new Event("change"));
+  quantityInput.value = "20.0";
+
+  client.calls = [];
+  form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => client.calls.some((c) => c.input === "/api/v1/inventory/entries"));
+
+  // Cerrar sesión mientras el envío que va a fallar está en vuelo
+  controller.sessionEnded();
+
+  // Iniciar Sesión 5
+  controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+  controller.open();
+  await waitFor(() => document.querySelector("#stock-branch-filter")?.options.length > 1);
+
+  document.querySelector("#new-stock-entry-button").click();
+  await waitFor(() => productSelect.options.length > 1);
+
+  // La petición que estaba en vuelo ahora falla con error 409
+  rejectSlowEntry(new ApiRequestError({
+    kind: "HTTP",
+    status: 409,
+    code: "CONFLICT",
+    message: "Error de sesión anterior que no debe verse"
+  }));
+
+  await new Promise((r) => setTimeout(r, 60));
+
+  // El error de la sesión anterior NO debe mostrarse en el formulario de la nueva sesión
+  assert(formError.hidden, "El error de guardado de la sesión anterior no debe mostrarse en el formulario de la nueva sesión");
+  assert(!saveBtn.disabled, "El botón de guardar debe permanecer habilitado");
+
+  document.querySelector("#cancel-stock-entry-button").click();
   controller.sessionEnded();
 });
 

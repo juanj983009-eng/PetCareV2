@@ -50,7 +50,7 @@ class IdentityMigrationTest extends PostgreSqlIntegrationTest {
             while (result.next()) {
                 versions.add(result.getString(1));
             }
-            assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21");
+            assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22");
         }
     }
 
@@ -166,14 +166,14 @@ class IdentityMigrationTest extends PostgreSqlIntegrationTest {
     }
 
     @Test
-    void v21AssignsInventoryReadToSystemRoles() throws SQLException {
-        UUID tenantId = insertTenant("inv-roles");
+    void v22AssignsInventoryEntryToSystemRoles() throws SQLException {
+        UUID tenantId = insertTenant("inv-entry-roles");
         try (Connection connection = connection(); Statement statement = connection.createStatement()) {
             statement.execute("SELECT ensure_tenant_system_roles('%s')".formatted(tenantId));
         }
 
-        assertThat(inventoryPermissions(tenantId, "ADMINISTRADOR")).containsExactly("INVENTORY_READ");
-        assertThat(inventoryPermissions(tenantId, "ALMACEN")).containsExactly("INVENTORY_READ");
+        assertThat(inventoryPermissions(tenantId, "ADMINISTRADOR")).containsExactly("INVENTORY_ENTRY", "INVENTORY_READ");
+        assertThat(inventoryPermissions(tenantId, "ALMACEN")).containsExactly("INVENTORY_ENTRY", "INVENTORY_READ");
         assertThat(inventoryPermissions(tenantId, "VETERINARIO")).containsExactly("INVENTORY_READ");
         assertThat(inventoryPermissions(tenantId, "RECEPCIONISTA")).isEmpty();
     }
@@ -227,7 +227,7 @@ class IdentityMigrationTest extends PostgreSqlIntegrationTest {
                         FROM role_permissions rp
                         JOIN roles r ON r.tenant_id = rp.tenant_id AND r.id = rp.role_id
                         JOIN permissions p ON p.id = rp.permission_id
-                        WHERE rp.tenant_id = ? AND upper(r.name) = ? AND p.code = 'INVENTORY_READ'
+                        WHERE rp.tenant_id = ? AND upper(r.name) = ? AND p.code IN ('INVENTORY_READ', 'INVENTORY_ENTRY')
                         ORDER BY p.code
                         """)) {
             statement.setObject(1, tenantId);

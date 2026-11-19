@@ -62,7 +62,7 @@ class IdentityBootstrapEnabledIntegrationTest extends PostgreSqlIntegrationTest 
                 .containsExactly(
                         "APPOINTMENT_CANCEL", "APPOINTMENT_CREATE", "APPOINTMENT_READ", "APPOINTMENT_RESCHEDULE", "APPOINTMENT_STATUS_UPDATE",
                         "DASHBOARD_VIEW",
-                        "INVENTORY_READ",
+                        "INVENTORY_ENTRY", "INVENTORY_READ",
                         "OWNER_CREATE", "OWNER_READ", "OWNER_UPDATE",
                         "PATIENT_CREATE", "PATIENT_READ", "PATIENT_UPDATE",
                         "PRODUCT_CREATE", "PRODUCT_READ", "PRODUCT_UPDATE",

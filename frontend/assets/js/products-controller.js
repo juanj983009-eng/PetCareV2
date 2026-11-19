@@ -4,6 +4,7 @@ const PRODUCT_READ = "PRODUCT_READ";
 const PRODUCT_CREATE = "PRODUCT_CREATE";
 const PRODUCT_UPDATE = "PRODUCT_UPDATE";
 const INVENTORY_READ = "INVENTORY_READ";
+const INVENTORY_ENTRY = "INVENTORY_ENTRY";
 
 export function createProductsController({ document, client }) {
   const e = elements(document);
@@ -12,6 +13,7 @@ export function createProductsController({ document, client }) {
   let hasInventoryRead = false;
   let canCreate = false;
   let canUpdate = false;
+  let canRegisterEntry = false;
 
   // Catalog state
   let page = 0;
@@ -31,8 +33,13 @@ export function createProductsController({ document, client }) {
   let stockLoading = false;
   let branchLoading = false;
   let branchesLoaded = false;
+  let cachedBranches = [];
+  let cachedActiveProducts = [];
   let activeStockSearchId = 0;
+  let activeEntrySubmitId = 0;
+  let activeProductsLoadId = 0;
   let currentActiveTab = "branch-stocks"; // "branch-stocks" | "products-catalog"
+  let entrySubmitting = false;
 
   // Event Listeners - Navigation & Tabs
   e.open?.addEventListener("click", open);
@@ -61,11 +68,18 @@ export function createProductsController({ document, client }) {
   e.stockPrevious?.addEventListener("click", () => searchStocks(stockPage - 1));
   e.stockNext?.addEventListener("click", () => searchStocks(stockPage + 1));
 
+  // Event Listeners - Stock Entry (HU-029)
+  e.newStockEntryButton?.addEventListener("click", openStockEntryModal);
+  e.cancelStockEntryButton?.addEventListener("click", closeStockEntryDialog);
+  e.stockEntryForm?.addEventListener("submit", submitStockEntry);
+  e.stockEntryProduct?.addEventListener("change", handleStockEntryProductChange);
+
   return Object.freeze({
     sessionReady,
     sessionEnded,
     open,
     openEditProductById: (productId) => openEditProduct(productId, null),
+    openStockEntryModal,
     switchTab,
     searchStocks: (p) => searchStocks(p),
     loadBranches
@@ -76,22 +90,30 @@ export function createProductsController({ document, client }) {
     activeSearchId += 1;
     activeSubmitId += 1;
     activeStockSearchId += 1;
+    activeEntrySubmitId += 1;
+    activeProductsLoadId += 1;
     loading = false;
     stockLoading = false;
     branchLoading = false;
     branchesLoaded = false;
+    cachedBranches = [];
+    cachedActiveProducts = [];
     submitting = false;
+    entrySubmitting = false;
 
     const authorities = new Set(identity?.authorities ?? []);
     hasProductRead = authorities.has(PRODUCT_READ);
     hasInventoryRead = authorities.has(INVENTORY_READ);
     canCreate = authorities.has(PRODUCT_CREATE);
     canUpdate = authorities.has(PRODUCT_UPDATE);
+    canRegisterEntry = authorities.has(INVENTORY_ENTRY);
     permitted = hasProductRead || hasInventoryRead;
 
     if (e.open) e.open.hidden = !permitted;
     if (e.newProduct) e.newProduct.hidden = !canCreate;
+    if (e.newStockEntryButton) e.newStockEntryButton.hidden = !canRegisterEntry;
     if (e.save) e.save.disabled = false;
+    if (e.saveStockEntryButton) e.saveStockEntryButton.disabled = false;
 
     // Configure tabs according to permissions
     if (e.tabBranchStocks) {
@@ -119,11 +141,14 @@ export function createProductsController({ document, client }) {
     activeSearchId += 1;
     activeSubmitId += 1;
     activeStockSearchId += 1;
+    activeEntrySubmitId += 1;
+    activeProductsLoadId += 1;
     permitted = false;
     hasProductRead = false;
     hasInventoryRead = false;
     canCreate = false;
     canUpdate = false;
+    canRegisterEntry = false;
     editingProductId = null;
     editTrigger = null;
     productsById.clear();
@@ -131,7 +156,10 @@ export function createProductsController({ document, client }) {
     stockLoading = false;
     branchLoading = false;
     branchesLoaded = false;
+    cachedBranches = [];
+    cachedActiveProducts = [];
     submitting = false;
+    entrySubmitting = false;
     page = 0;
     totalPages = 0;
     stockPage = 0;
@@ -139,10 +167,12 @@ export function createProductsController({ document, client }) {
 
     if (e.open) e.open.hidden = true;
     if (e.newProduct) e.newProduct.hidden = true;
+    if (e.newStockEntryButton) e.newStockEntryButton.hidden = true;
     if (e.view) e.view.hidden = true;
     if (e.home) e.home.hidden = false;
     if (e.notice) e.notice.hidden = true;
     if (e.save) e.save.disabled = false;
+    if (e.saveStockEntryButton) e.saveStockEntryButton.disabled = false;
 
     // Reset catalog inputs and content
     if (e.rows) e.rows.replaceChildren();
@@ -164,6 +194,7 @@ export function createProductsController({ document, client }) {
     state("initial");
     stockState("initial");
     closeEditor({ restoreFocus: false });
+    closeStockEntryDialog();
   }
 
   function open() {
@@ -250,6 +281,7 @@ export function createProductsController({ document, client }) {
 
       branchesLoaded = true;
       branchLoading = false;
+      cachedBranches = branches;
       if (e.stockBranchFilter) {
         e.stockBranchFilter.innerHTML = '<option value="">Selecciona una sucursal…</option>';
         for (const branch of branches) {
@@ -551,6 +583,229 @@ export function createProductsController({ document, client }) {
         e.stocksErrorCorrelation.hidden = false;
       } else {
         e.stocksErrorCorrelation.hidden = true;
+      }
+    }
+  }
+
+  // ==========================================
+  // STOCK ENTRY (HU-029)
+  // ==========================================
+
+  async function loadActiveProductsForEntry() {
+    const currentSession = sessionEpoch;
+    const currentLoadId = ++activeProductsLoadId;
+    try {
+      const response = await client.requestJson("/api/v1/products?active=true&size=100");
+      if (currentSession !== sessionEpoch || currentLoadId !== activeProductsLoadId || !canRegisterEntry) return;
+      cachedActiveProducts = response.content || [];
+      populateStockEntryProducts();
+    } catch (err) {
+      // ignore
+    }
+  }
+
+  function populateStockEntryProducts() {
+    if (!e.stockEntryProduct) return;
+    const currentVal = e.stockEntryProduct.value;
+    e.stockEntryProduct.innerHTML = '<option value="">Selecciona un producto…</option>';
+    for (const p of cachedActiveProducts) {
+      if (!p.active) continue;
+      const opt = document.createElement("option");
+      opt.value = p.id;
+      opt.textContent = `${p.name} (${p.sku})`;
+      opt.dataset.sku = p.sku;
+      opt.dataset.name = p.name;
+      opt.dataset.unit = p.unitOfMeasure || "Unidad";
+      opt.dataset.requiresBatch = p.requiresBatch ? "true" : "false";
+      e.stockEntryProduct.appendChild(opt);
+    }
+    if (currentVal) {
+      e.stockEntryProduct.value = currentVal;
+    }
+    handleStockEntryProductChange();
+  }
+
+  function populateStockEntryBranches() {
+    if (!e.stockEntryBranch) return;
+    const currentVal = e.stockBranchFilter ? e.stockBranchFilter.value : "";
+    e.stockEntryBranch.innerHTML = '<option value="">Selecciona una sucursal…</option>';
+    for (const b of cachedBranches) {
+      const opt = document.createElement("option");
+      opt.value = b.id;
+      opt.textContent = b.name;
+      e.stockEntryBranch.appendChild(opt);
+    }
+    if (currentVal) {
+      e.stockEntryBranch.value = currentVal;
+    }
+  }
+
+  function openStockEntryModal() {
+    if (!canRegisterEntry) return;
+    if (e.stockEntryFormError) e.stockEntryFormError.hidden = true;
+    if (e.stockEntryForm) {
+      e.stockEntryForm.reset();
+      clearStockEntryValidationClasses();
+    }
+    populateStockEntryBranches();
+    if (cachedActiveProducts.length === 0) {
+      loadActiveProductsForEntry();
+    } else {
+      populateStockEntryProducts();
+    }
+    if (e.stockEntryDialog) {
+      if (typeof e.stockEntryDialog.showModal === "function") {
+        e.stockEntryDialog.showModal();
+      } else {
+        e.stockEntryDialog.setAttribute("open", "");
+      }
+    }
+  }
+
+  function closeStockEntryDialog() {
+    if (e.stockEntryDialog) {
+      if (typeof e.stockEntryDialog.close === "function") {
+        e.stockEntryDialog.close();
+      } else {
+        e.stockEntryDialog.removeAttribute("open");
+      }
+    }
+    clearStockEntryValidationClasses();
+    if (e.stockEntryFormError) e.stockEntryFormError.hidden = true;
+  }
+
+  function handleStockEntryProductChange() {
+    const selectedOpt = e.stockEntryProduct?.selectedOptions?.[0];
+    const requiresBatch = selectedOpt?.dataset?.requiresBatch === "true";
+    const unit = selectedOpt?.dataset?.unit || "Unidad";
+
+    if (e.stockEntryUnitAddon) {
+      e.stockEntryUnitAddon.textContent = unit;
+    }
+
+    if (e.stockEntryBatchSection) {
+      e.stockEntryBatchSection.hidden = !requiresBatch;
+    }
+    if (e.stockEntryBatchNumber) {
+      e.stockEntryBatchNumber.required = requiresBatch;
+      if (!requiresBatch) e.stockEntryBatchNumber.value = "";
+    }
+    if (e.stockEntryExpiration) {
+      e.stockEntryExpiration.required = requiresBatch;
+      if (!requiresBatch) e.stockEntryExpiration.value = "";
+    }
+  }
+
+  function clearStockEntryValidationClasses() {
+    if (!e.stockEntryForm) return;
+    const inputs = e.stockEntryForm.querySelectorAll(".is-invalid");
+    for (const el of inputs) {
+      el.classList.remove("is-invalid");
+    }
+  }
+
+  async function submitStockEntry(event) {
+    event.preventDefault();
+    if (!canRegisterEntry || entrySubmitting) return;
+
+    clearStockEntryValidationClasses();
+    if (e.stockEntryFormError) e.stockEntryFormError.hidden = true;
+
+    let valid = true;
+    const branchId = e.stockEntryBranch?.value;
+    if (!branchId) {
+      e.stockEntryBranch?.classList.add("is-invalid");
+      valid = false;
+    }
+
+    const productId = e.stockEntryProduct?.value;
+    if (!productId) {
+      e.stockEntryProduct?.classList.add("is-invalid");
+      valid = false;
+    }
+
+    const qtyStr = e.stockEntryQuantity?.value;
+    const qtyNum = parseFloat(qtyStr);
+    if (!qtyStr || isNaN(qtyNum) || qtyNum <= 0 || qtyNum > 999999999.999) {
+      e.stockEntryQuantity?.classList.add("is-invalid");
+      valid = false;
+    } else {
+      const parts = qtyStr.split(".");
+      if (parts.length > 1 && parts[1].length > 3) {
+        e.stockEntryQuantity?.classList.add("is-invalid");
+        valid = false;
+      }
+    }
+
+    const selectedOpt = e.stockEntryProduct?.selectedOptions?.[0];
+    const requiresBatch = selectedOpt?.dataset?.requiresBatch === "true";
+    const batchNumber = e.stockEntryBatchNumber?.value?.trim() || "";
+    const expirationDate = e.stockEntryExpiration?.value || "";
+
+    if (requiresBatch) {
+      if (!batchNumber) {
+        e.stockEntryBatchNumber?.classList.add("is-invalid");
+        valid = false;
+      }
+      if (!expirationDate) {
+        e.stockEntryExpiration?.classList.add("is-invalid");
+        valid = false;
+      }
+    }
+
+    if (!valid) return;
+
+    const payload = {
+      branchId,
+      productId,
+      quantity: qtyNum,
+      notes: e.stockEntryNotes?.value?.trim() || null
+    };
+
+    if (requiresBatch) {
+      payload.batchNumber = batchNumber;
+      payload.expirationDate = expirationDate;
+    }
+
+    const currentSession = sessionEpoch;
+    const currentSubmitId = ++activeEntrySubmitId;
+    entrySubmitting = true;
+    if (e.saveStockEntryButton) e.saveStockEntryButton.disabled = true;
+
+    try {
+      const response = await client.requestJson("/api/v1/inventory/entries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      if (currentSession !== sessionEpoch || currentSubmitId !== activeEntrySubmitId || !canRegisterEntry) return;
+
+      closeStockEntryDialog();
+
+      // Show success notification
+      if (e.notice) {
+        const prodName = response.productName || selectedOpt?.dataset?.name || "producto";
+        const unit = selectedOpt?.dataset?.unit || "Unidad";
+        e.notice.textContent = `Entrada registrada exitosamente: ${response.quantity} ${unit} de ${prodName}.`;
+        e.notice.hidden = false;
+      }
+
+      // Update branch stocks view
+      if (e.stockBranchFilter && e.stockBranchFilter.value !== branchId) {
+        e.stockBranchFilter.value = branchId;
+      }
+      searchStocks(0);
+    } catch (error) {
+      if (currentSession !== sessionEpoch || currentSubmitId !== activeEntrySubmitId || !canRegisterEntry) return;
+      if (e.stockEntryFormError) {
+        e.stockEntryFormError.textContent = error.message || "No fue posible registrar la entrada.";
+        e.stockEntryFormError.hidden = false;
+      }
+    } finally {
+      if (currentSession === sessionEpoch && currentSubmitId === activeEntrySubmitId) {
+        entrySubmitting = false;
+        if (e.saveStockEntryButton) e.saveStockEntryButton.disabled = false;
       }
     }
   }
@@ -1059,6 +1314,23 @@ function elements(document) {
     stockPageStatus: document.querySelector("#stocks-page-status"),
     stockPrevious: document.querySelector("#stocks-previous-page"),
     stockNext: document.querySelector("#stocks-next-page"),
+
+    // Stock Entry (HU-029)
+    newStockEntryButton: document.querySelector("#new-stock-entry-button"),
+    stockEntryDialog: document.querySelector("#stock-entry-dialog"),
+    stockEntryTitle: document.querySelector("#stock-entry-title"),
+    stockEntryForm: document.querySelector("#stock-entry-form"),
+    stockEntryFormError: document.querySelector("#stock-entry-form-error"),
+    stockEntryBranch: document.querySelector("#stock-entry-branch"),
+    stockEntryProduct: document.querySelector("#stock-entry-product"),
+    stockEntryQuantity: document.querySelector("#stock-entry-quantity"),
+    stockEntryUnitAddon: document.querySelector("#stock-entry-unit-addon"),
+    stockEntryBatchSection: document.querySelector("#stock-entry-batch-section"),
+    stockEntryBatchNumber: document.querySelector("#stock-entry-batch-number"),
+    stockEntryExpiration: document.querySelector("#stock-entry-expiration"),
+    stockEntryNotes: document.querySelector("#stock-entry-notes"),
+    cancelStockEntryButton: document.querySelector("#cancel-stock-entry-button"),
+    saveStockEntryButton: document.querySelector("#save-stock-entry-button"),
 
     // Products Catalog (HU-027)
     form: document.querySelector("#product-search-form"),

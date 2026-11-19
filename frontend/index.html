@@ -1613,6 +1613,9 @@
                     <p class="text-secondary mb-0">Gestiona existencias por sucursal, medicamentos, insumos y catálogo clínico.</p>
                   </div>
                   <div class="pc-product-hero-actions d-flex flex-wrap gap-2 align-self-lg-end">
+                    <button id="new-stock-entry-button" class="btn btn-outline-success" type="button" hidden>
+                      <span aria-hidden="true">＋</span> Registrar entrada
+                    </button>
                     <button id="new-product-button" class="btn btn-primary" type="button" hidden>
                       <span aria-hidden="true">＋</span> Nuevo producto
                     </button>
@@ -2374,6 +2377,69 @@
           <div class="col-12 d-flex flex-column-reverse flex-sm-row justify-content-end gap-2 pt-3 border-top">
             <button id="cancel-product-button" class="btn btn-outline-secondary" type="button">Cancelar</button>
             <button id="save-product-button" class="btn btn-primary" type="submit">Registrar producto</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL: REGISTRAR ENTRADA DE INVENTARIO (HU-029) -->
+  <dialog id="stock-entry-dialog" class="petcare-dialog" aria-labelledby="stock-entry-title">
+    <div class="card border-0">
+      <div class="pc-folio-header">
+        <h2 id="stock-entry-title" class="h4 mb-0">Registrar entrada</h2>
+      </div>
+      <div class="card-body p-4">
+        <div id="stock-entry-form-error" class="alert alert-danger" role="alert" hidden></div>
+        <form id="stock-entry-form" class="row g-3" novalidate>
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="stock-entry-branch">Sucursal <span class="text-danger">*</span></label>
+            <select id="stock-entry-branch" class="form-select" required aria-describedby="stock-entry-branch-feedback">
+              <option value="">Selecciona una sucursal…</option>
+            </select>
+            <div id="stock-entry-branch-feedback" class="invalid-feedback">Selecciona la sucursal.</div>
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="stock-entry-product">Producto <span class="text-danger">*</span></label>
+            <select id="stock-entry-product" class="form-select" required aria-describedby="stock-entry-product-feedback">
+              <option value="">Selecciona un producto…</option>
+            </select>
+            <div id="stock-entry-product-feedback" class="invalid-feedback">Selecciona el producto.</div>
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="stock-entry-quantity">Cantidad <span class="text-danger">*</span></label>
+            <div class="input-group">
+              <input id="stock-entry-quantity" class="form-control" type="number" step="0.001" min="0.001" max="999999999.999" required placeholder="0.000" aria-describedby="stock-entry-quantity-feedback stock-entry-unit-addon">
+              <span id="stock-entry-unit-addon" class="input-group-text text-secondary">Unidad</span>
+            </div>
+            <div id="stock-entry-quantity-feedback" class="invalid-feedback">Ingresa una cantidad mayor a 0 (máx. 3 decimales).</div>
+          </div>
+
+          <!-- Sección de lote (visible si el producto requiere lote) -->
+          <div id="stock-entry-batch-section" class="col-12 border-top pt-3" hidden>
+            <label class="form-label d-block fw-semibold mb-2">Control de lote y vencimiento</label>
+            <div class="row g-3">
+              <div class="col-12 col-md-6">
+                <label class="form-label" for="stock-entry-batch-number">Número de lote <span class="text-danger">*</span></label>
+                <input id="stock-entry-batch-number" class="form-control" maxlength="100" placeholder="ej. LOT-2026-001" aria-describedby="stock-entry-batch-feedback">
+                <div id="stock-entry-batch-feedback" class="invalid-feedback">Ingresa el número de lote.</div>
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label" for="stock-entry-expiration">Fecha de vencimiento <span class="text-danger">*</span></label>
+                <input id="stock-entry-expiration" class="form-control" type="date" aria-describedby="stock-entry-expiration-feedback">
+                <div id="stock-entry-expiration-feedback" class="invalid-feedback">Selecciona la fecha de vencimiento.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-12">
+            <label class="form-label" for="stock-entry-notes">Observaciones / Referencia</label>
+            <input id="stock-entry-notes" class="form-control" maxlength="1000" placeholder="ej. Factura F001-1234, proveedor farmacéutico…">
+          </div>
+
+          <div class="col-12 d-flex flex-column-reverse flex-sm-row justify-content-end gap-2 pt-3 border-top">
+            <button id="cancel-stock-entry-button" class="btn btn-outline-secondary" type="button">Cancelar</button>
+            <button id="save-stock-entry-button" class="btn btn-success" type="submit">Guardar entrada</button>
           </div>
         </form>
       </div>

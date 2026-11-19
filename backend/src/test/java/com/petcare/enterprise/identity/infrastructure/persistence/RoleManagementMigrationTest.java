@@ -70,11 +70,11 @@ class RoleManagementMigrationTest extends PostgreSqlIntegrationTest {
     }
 
     @Test
-    void provisionsInventoryReadToSystemRolesAccordingToV21() throws Exception {
+    void provisionsInventoryPermissionsToSystemRolesAccordingToV22() throws Exception {
         UUID tenantId = UUID.fromString("80000000-0000-4000-8000-000000000001");
 
-        assertThat(inventoryPermissions(tenantId, "ADMINISTRADOR")).containsExactly("INVENTORY_READ");
-        assertThat(inventoryPermissions(tenantId, "ALMACEN")).containsExactly("INVENTORY_READ");
+        assertThat(inventoryPermissions(tenantId, "ADMINISTRADOR")).containsExactly("INVENTORY_ENTRY", "INVENTORY_READ");
+        assertThat(inventoryPermissions(tenantId, "ALMACEN")).containsExactly("INVENTORY_ENTRY", "INVENTORY_READ");
         assertThat(inventoryPermissions(tenantId, "VETERINARIO")).containsExactly("INVENTORY_READ");
         assertThat(inventoryPermissions(tenantId, "RECEPCIONISTA")).isEmpty();
     }
@@ -86,7 +86,7 @@ class RoleManagementMigrationTest extends PostgreSqlIntegrationTest {
                         FROM role_permissions rp
                         JOIN roles r ON r.tenant_id = rp.tenant_id AND r.id = rp.role_id
                         JOIN permissions p ON p.id = rp.permission_id
-                        WHERE rp.tenant_id = ? AND upper(r.name) = ? AND p.code = 'INVENTORY_READ'
+                        WHERE rp.tenant_id = ? AND upper(r.name) = ? AND p.code IN ('INVENTORY_READ', 'INVENTORY_ENTRY')
                         ORDER BY p.code
                         """)) {
             statement.setObject(1, tenantId);
