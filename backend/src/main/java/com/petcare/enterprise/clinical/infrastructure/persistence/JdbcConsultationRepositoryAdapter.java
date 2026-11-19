@@ -940,6 +940,11 @@ class JdbcConsultationRepositoryAdapter implements ConsultationRepository {
                     duration,
                     route,
                     instructions,
+                    product_id,
+                    dispense_quantity,
+                    specified_batch_id,
+                    dispensed,
+                    dispensed_at,
                     created_at
                 ) VALUES (
                     :id,
@@ -952,6 +957,11 @@ class JdbcConsultationRepositoryAdapter implements ConsultationRepository {
                     :duration,
                     :route,
                     :instructions,
+                    :product_id,
+                    :dispense_quantity,
+                    :specified_batch_id,
+                    :dispensed,
+                    :dispensed_at,
                     :created_at
                 )
                 """;
@@ -970,6 +980,11 @@ class JdbcConsultationRepositoryAdapter implements ConsultationRepository {
                             .addValue("duration", item.duration())
                             .addValue("route", item.route())
                             .addValue("instructions", item.instructions())
+                            .addValue("product_id", item.productId())
+                            .addValue("dispense_quantity", item.dispenseQuantity())
+                            .addValue("specified_batch_id", item.specifiedBatchId())
+                            .addValue("dispensed", item.dispensed())
+                            .addValue("dispensed_at", item.dispensedAt() != null ? Timestamp.from(item.dispensedAt()) : null)
                             .addValue("created_at", Timestamp.from(item.createdAt())));
 
             summaryItems.add(new PrescriptionItemSummary(
@@ -982,6 +997,11 @@ class JdbcConsultationRepositoryAdapter implements ConsultationRepository {
                     item.duration(),
                     item.route(),
                     item.instructions(),
+                    item.productId(),
+                    item.dispenseQuantity(),
+                    item.specifiedBatchId(),
+                    item.dispensed(),
+                    item.dispensedAt(),
                     item.createdAt()));
         }
 
@@ -997,6 +1017,56 @@ class JdbcConsultationRepositoryAdapter implements ConsultationRepository {
                 record.createdAt());
     }
 
+    @Override
+    public void recordPrescriptionDispensations(
+            UUID tenantId,
+            List<PrescriptionDispensationRecord> dispensations,
+            Instant now) {
+        if (dispensations == null || dispensations.isEmpty()) {
+            return;
+        }
+        String insertDispensationSql = """
+                INSERT INTO prescription_item_dispensations (
+                    id, tenant_id, prescription_item_id, branch_id, product_id,
+                    batch_id, quantity, inventory_movement_id, dispensed_at, created_at
+                ) VALUES (
+                    :id, :tenant_id, :prescription_item_id, :branch_id, :product_id,
+                    :batch_id, :quantity, :inventory_movement_id, :dispensed_at, :created_at
+                )
+                """;
+        List<UUID> itemIds = new java.util.ArrayList<>();
+        for (PrescriptionDispensationRecord disp : dispensations) {
+            jdbc.update(
+                    insertDispensationSql,
+                    new MapSqlParameterSource()
+                            .addValue("id", disp.id())
+                            .addValue("tenant_id", disp.tenantId())
+                            .addValue("prescription_item_id", disp.prescriptionItemId())
+                            .addValue("branch_id", disp.branchId())
+                            .addValue("product_id", disp.productId())
+                            .addValue("batch_id", disp.batchId())
+                            .addValue("quantity", disp.quantity())
+                            .addValue("inventory_movement_id", disp.inventoryMovementId())
+                            .addValue("dispensed_at", Timestamp.from(disp.dispensedAt()))
+                            .addValue("created_at", Timestamp.from(now)));
+            itemIds.add(disp.prescriptionItemId());
+        }
+
+        String updateItemsSql = """
+                UPDATE prescription_items
+                SET dispensed = true,
+                    dispensed_at = :now
+                WHERE tenant_id = :tenant_id
+                  AND id IN (:item_ids)
+                """;
+        jdbc.update(
+                updateItemsSql,
+                new MapSqlParameterSource()
+                        .addValue("tenant_id", tenantId)
+                        .addValue("item_ids", itemIds)
+                        .addValue("now", Timestamp.from(now)));
+    }
+
     private List<PrescriptionItemSummary> findItemsByPrescriptionId(UUID tenantId, UUID prescriptionId) {
         String sql = """
                 SELECT
@@ -1009,6 +1079,11 @@ class JdbcConsultationRepositoryAdapter implements ConsultationRepository {
                     i.duration,
                     i.route,
                     i.instructions,
+                    i.product_id,
+                    i.dispense_quantity,
+                    i.specified_batch_id,
+                    i.dispensed,
+                    i.dispensed_at,
                     i.created_at
                 FROM prescription_items i
                 WHERE i.tenant_id = :tenant_id
@@ -1020,17 +1095,25 @@ class JdbcConsultationRepositoryAdapter implements ConsultationRepository {
                 new MapSqlParameterSource()
                         .addValue("tenant_id", tenantId)
                         .addValue("prescription_id", prescriptionId),
-                (rs, rowNum) -> new PrescriptionItemSummary(
-                        rs.getObject("id", UUID.class),
-                        rs.getObject("prescription_id", UUID.class),
-                        rs.getInt("item_order"),
-                        rs.getString("medication_name"),
-                        rs.getString("dosage"),
-                        rs.getString("frequency"),
-                        rs.getString("duration"),
-                        rs.getString("route"),
-                        rs.getString("instructions"),
-                        rs.getTimestamp("created_at").toInstant()));
+                (rs, rowNum) -> {
+                    Timestamp dispensedTimestamp = rs.getTimestamp("dispensed_at");
+                    return new PrescriptionItemSummary(
+                            rs.getObject("id", UUID.class),
+                            rs.getObject("prescription_id", UUID.class),
+                            rs.getInt("item_order"),
+                            rs.getString("medication_name"),
+                            rs.getString("dosage"),
+                            rs.getString("frequency"),
+                            rs.getString("duration"),
+                            rs.getString("route"),
+                            rs.getString("instructions"),
+                            rs.getObject("product_id", UUID.class),
+                            rs.getBigDecimal("dispense_quantity"),
+                            rs.getObject("specified_batch_id", UUID.class),
+                            rs.getBoolean("dispensed"),
+                            dispensedTimestamp != null ? dispensedTimestamp.toInstant() : null,
+                            rs.getTimestamp("created_at").toInstant());
+                });
     }
 
     private PrescriptionHeader mapPrescriptionHeader(ResultSet rs, int rowNum) throws SQLException {

@@ -77,4 +77,31 @@ public record InventoryMovement(
                 notes != null && !notes.isBlank() ? notes.trim() : null,
                 timestamp);
     }
+
+    public static InventoryMovement createPrescriptionConsumption(
+            UUID tenantId,
+            UUID branchId,
+            UUID productId,
+            UUID batchId,
+            BigDecimal quantity,
+            UUID userId,
+            UUID prescriptionId,
+            String notes,
+            Instant timestamp) {
+        return new InventoryMovement(
+                UUID.randomUUID(),
+                tenantId,
+                branchId,
+                productId,
+                batchId,
+                InventoryMovementType.CONSUMO_PRESCRIPCION,
+                quantity,
+                -1,
+                timestamp,
+                "PRESCRIPTION",
+                prescriptionId,
+                userId,
+                notes != null && !notes.isBlank() ? notes.trim() : null,
+                timestamp);
+    }
 }

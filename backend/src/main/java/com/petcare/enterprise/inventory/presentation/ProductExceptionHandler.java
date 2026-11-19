@@ -4,8 +4,12 @@ import com.petcare.enterprise.inventory.application.BranchAccessDeniedException;
 import com.petcare.enterprise.inventory.application.BranchNotFoundException;
 import com.petcare.enterprise.inventory.application.ProductNotFoundException;
 import com.petcare.enterprise.inventory.application.ProductSkuAlreadyExistsException;
+import com.petcare.enterprise.inventory.domain.BatchExpiredException;
+import com.petcare.enterprise.inventory.domain.BatchNotFoundException;
 import com.petcare.enterprise.inventory.domain.BatchRequiredException;
 import com.petcare.enterprise.inventory.domain.IncompatibleBatchException;
+import com.petcare.enterprise.inventory.domain.InsufficientStockException;
+import com.petcare.enterprise.inventory.domain.InvalidBatchStateException;
 import com.petcare.enterprise.inventory.domain.InvalidInventoryQuantityException;
 import com.petcare.enterprise.inventory.domain.ProductInactiveException;
 import com.petcare.enterprise.shared.infrastructure.web.error.ApiErrorCode;
@@ -87,5 +91,37 @@ public class ProductExceptionHandler {
                 HttpStatus.BAD_REQUEST,
                 ApiErrorCode.VALIDATION_FAILED,
                 exception.getMessage() != null ? exception.getMessage() : "El producto se encuentra inactivo.");
+    }
+
+    @ExceptionHandler(InsufficientStockException.class)
+    public ResponseEntity<ApiErrorResponse> handleInsufficientStock(InsufficientStockException exception) {
+        return errors.response(
+                HttpStatus.CONFLICT,
+                ApiErrorCode.CONFLICT,
+                exception.getMessage() != null ? exception.getMessage() : "Stock insuficiente para realizar la operación.");
+    }
+
+    @ExceptionHandler(BatchExpiredException.class)
+    public ResponseEntity<ApiErrorResponse> handleBatchExpired(BatchExpiredException exception) {
+        return errors.response(
+                HttpStatus.CONFLICT,
+                ApiErrorCode.CONFLICT,
+                exception.getMessage() != null ? exception.getMessage() : "El lote se encuentra vencido.");
+    }
+
+    @ExceptionHandler(InvalidBatchStateException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidBatchState(InvalidBatchStateException exception) {
+        return errors.response(
+                HttpStatus.CONFLICT,
+                ApiErrorCode.CONFLICT,
+                exception.getMessage() != null ? exception.getMessage() : "El lote no se encuentra disponible.");
+    }
+
+    @ExceptionHandler(BatchNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleBatchNotFound(BatchNotFoundException exception) {
+        return errors.response(
+                HttpStatus.NOT_FOUND,
+                ApiErrorCode.RESOURCE_NOT_FOUND,
+                exception.getMessage() != null ? exception.getMessage() : "El lote no fue encontrado.");
     }
 }

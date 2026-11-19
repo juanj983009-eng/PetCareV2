@@ -13,9 +13,11 @@ import java.sql.Statement;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.UUID;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -50,7 +52,7 @@ class IdentityMigrationTest extends PostgreSqlIntegrationTest {
             while (result.next()) {
                 versions.add(result.getString(1));
             }
-            assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22");
+            assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23");
         }
     }
 
@@ -375,6 +377,26 @@ class IdentityMigrationTest extends PostgreSqlIntegrationTest {
     private static void executeUpdate(String sql) throws SQLException {
         try (Connection connection = connection(); Statement statement = connection.createStatement()) {
             statement.executeUpdate(sql);
+        }
+    }
+
+    @Test
+    void v23AddsPrescriptionDispensationAndColumns() throws SQLException {
+        try (Connection connection = connection(); Statement statement = connection.createStatement()) {
+            try (ResultSet rs = statement.executeQuery(
+                    "SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'prescription_items' AND column_name IN ('product_id', 'dispense_quantity', 'specified_batch_id', 'dispensed', 'dispensed_at')")) {
+                Set<String> cols = new HashSet<>();
+                while (rs.next()) {
+                    cols.add(rs.getString(1));
+                }
+                assertThat(cols).containsExactlyInAnyOrder("product_id", "dispense_quantity", "specified_batch_id", "dispensed", "dispensed_at");
+            }
+
+            try (ResultSet rs = statement.executeQuery(
+                    "SELECT count(*) FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = 'prescription_item_dispensations'")) {
+                rs.next();
+                assertThat(rs.getInt(1)).isEqualTo(1);
+            }
         }
     }
 

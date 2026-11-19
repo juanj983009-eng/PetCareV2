@@ -30,6 +30,7 @@ export function createConsultationEvaluationController({
   let isFinalizing = false;
   let initialFormSnapshot = null;
   let activeRequestId = 0;
+  let sessionEpoch = 0;
   let currentDiagnoses = [];
   let isSavingDiagnosis = false;
   let editingDiagnosisId = null;
@@ -38,6 +39,8 @@ export function createConsultationEvaluationController({
   let currentPrescriptionIdempotencyKey = null;
   let activeBackHandler = null;
   let isReadOnly = false;
+  let catalogProducts = [];
+  let isLoadingProducts = false;
 
   // Event Listeners
   elements.backButton?.addEventListener("click", handleBack);
@@ -91,6 +94,7 @@ export function createConsultationEvaluationController({
   }
 
   function sessionReady(identity) {
+    sessionEpoch++;
     const authorities = new Set(Array.isArray(identity?.authorities) ? identity.authorities : []);
     canRead = authorities.has(CONSULTATION_READ);
     canUpdate = authorities.has(CONSULTATION_UPDATE);
@@ -101,6 +105,7 @@ export function createConsultationEvaluationController({
   }
 
   function sessionEnded() {
+    sessionEpoch++;
     activeRequestId++;
     canRead = false;
     canUpdate = false;
@@ -126,6 +131,8 @@ export function createConsultationEvaluationController({
     currentDiagnoses = [];
     editingDiagnosisId = null;
     currentPrescriptions = [];
+    catalogProducts = [];
+    isLoadingProducts = false;
     renderDiagnoses([]);
     renderPrescriptions([]);
     setFormEditable(false);
@@ -1027,6 +1034,54 @@ export function createConsultationEvaluationController({
   }
 
   // ==========================================
+  // HU-030: PRODUCTOS DEL CATÁLOGO PARA DISPENSACIÓN
+  // ==========================================
+
+  async function loadCatalogProducts(requestId) {
+    if (!client) return;
+    isLoadingProducts = true;
+    try {
+      const response = await client.requestJson("/api/v1/products?active=true&size=100");
+      if (requestId !== activeRequestId) return;
+      if (Array.isArray(response?.items)) {
+        catalogProducts = response.items;
+      } else if (Array.isArray(response)) {
+        catalogProducts = response;
+      } else {
+        catalogProducts = [];
+      }
+      if (elements.prescriptionItemsContainer && catalogProducts.length > 0) {
+        const selects = elements.prescriptionItemsContainer.querySelectorAll(".pc-prescription-item-product");
+        selects.forEach(selectProduct => {
+          const currentVal = selectProduct.value;
+          while (selectProduct.options.length > 1) {
+            selectProduct.remove(1);
+          }
+          for (const prod of catalogProducts) {
+            const opt = document.createElement("option");
+            opt.value = prod.id;
+            opt.textContent = `${prod.name} (${prod.sku || "Sin SKU"}) — ${prod.unitOfMeasure || "UNIDAD"}`;
+            opt.dataset.name = prod.name;
+            opt.dataset.uom = prod.unitOfMeasure || "UNIDAD";
+            opt.dataset.requiresBatch = String(prod.requiresBatch);
+            selectProduct.append(opt);
+          }
+          if (currentVal) {
+            selectProduct.value = currentVal;
+          }
+        });
+      }
+    } catch {
+      if (requestId !== activeRequestId) return;
+      catalogProducts = [];
+    } finally {
+      if (requestId === activeRequestId) {
+        isLoadingProducts = false;
+      }
+    }
+  }
+
+  // ==========================================
   // HU-022: DIAGNÓSTICOS CLÍNICOS
   // ==========================================
 
@@ -1552,6 +1607,11 @@ export function createConsultationEvaluationController({
         thInst.textContent = "Indicaciones específicas";
         trHead.append(thInst);
 
+        const thStock = document.createElement("th");
+        thStock.scope = "col";
+        thStock.textContent = "Dispensación";
+        trHead.append(thStock);
+
         thead.append(trHead);
         table.append(thead);
 
@@ -1585,6 +1645,17 @@ export function createConsultationEvaluationController({
           tdInst.textContent = item.instructions || item.specificInstructions || "—";
           tr.append(tdInst);
 
+          const tdStock = document.createElement("td");
+          tdStock.className = "pc-prescription-item-dispensation-cell";
+          if (item.dispensed) {
+            tdStock.innerHTML = `<span class="badge text-bg-success">Dispensado (${item.dispenseQuantity != null ? item.dispenseQuantity : "OK"})</span>`;
+          } else if (item.productId) {
+            tdStock.innerHTML = `<span class="badge text-bg-warning-subtle text-warning-emphasis border">Pendiente dispensación (${item.dispenseQuantity != null ? item.dispenseQuantity : "—"})</span>`;
+          } else {
+            tdStock.innerHTML = '<span class="badge text-bg-light border text-secondary">Externo</span>';
+          }
+          tr.append(tdStock);
+
           tbody.append(tr);
         }
         table.append(tbody);
@@ -1611,10 +1682,22 @@ export function createConsultationEvaluationController({
       const footer = document.createElement("div");
       footer.className = "d-flex align-items-center justify-content-between pt-2 border-top small text-secondary";
       const footerDisclaimer = document.createElement("span");
-      footerDisclaimer.textContent = "Medicamentos externos al catálogo";
       const footerBadge = document.createElement("span");
-      footerBadge.className = "badge text-bg-light border";
-      footerBadge.textContent = "Sin dispensación de almacén";
+
+      const hasCatalogItems = Array.isArray(presc.items) && presc.items.some(it => it.productId);
+      const allDispensed = hasCatalogItems && presc.items.filter(it => it.productId).every(it => it.dispensed);
+
+      if (hasCatalogItems) {
+        footerDisclaimer.textContent = allDispensed
+          ? "Medicamentos dispensados de farmacia / almacén"
+          : "Medicamentos vinculados a catálogo con consumo al finalizar";
+        footerBadge.className = allDispensed ? "badge text-bg-success" : "badge text-bg-info-subtle text-info-emphasis border";
+        footerBadge.textContent = allDispensed ? "Dispensación completada" : "Consumo pendiente de finalización";
+      } else {
+        footerDisclaimer.textContent = "Medicamentos externos al catálogo";
+        footerBadge.className = "badge text-bg-light border";
+        footerBadge.textContent = "Sin dispensación de almacén";
+      }
       footer.append(footerDisclaimer, footerBadge);
       card.append(footer);
 
@@ -1624,6 +1707,9 @@ export function createConsultationEvaluationController({
 
   function handleOpenPrescriptionForm() {
     if (isReadOnly || !canUpdate || currentConsultation?.status !== "BORRADOR") return;
+    if (catalogProducts.length === 0 && !isLoadingProducts) {
+      loadCatalogProducts(activeRequestId);
+    }
     resetPrescriptionAlerts();
     clearPrescriptionValidationErrors();
     currentPrescriptionIdempotencyKey = (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function")
@@ -1703,6 +1789,34 @@ export function createConsultationEvaluationController({
     const grid = document.createElement("div");
     grid.className = "row g-2";
 
+    // 0. Product selector (Catálogo vs Externo)
+    const colProduct = document.createElement("div");
+    colProduct.className = "col-12";
+    const labelProduct = document.createElement("label");
+    labelProduct.className = "form-label small fw-semibold mb-1";
+    labelProduct.textContent = "Origen del medicamento / Catálogo";
+    const selectProduct = document.createElement("select");
+    selectProduct.className = "form-select form-select-sm pc-prescription-item-product";
+
+    const optExternal = document.createElement("option");
+    optExternal.value = "";
+    optExternal.textContent = "Medicamento externo (fuera de catálogo, sin dispensación)";
+    selectProduct.append(optExternal);
+
+    for (const prod of catalogProducts) {
+      const opt = document.createElement("option");
+      opt.value = prod.id;
+      opt.textContent = `${prod.name} (${prod.sku || "Sin SKU"}) — ${prod.unitOfMeasure || "UNIDAD"}`;
+      opt.dataset.name = prod.name;
+      opt.dataset.uom = prod.unitOfMeasure || "UNIDAD";
+      opt.dataset.requiresBatch = String(prod.requiresBatch);
+      selectProduct.append(opt);
+    }
+    if (initialData.productId) {
+      selectProduct.value = initialData.productId;
+    }
+    colProduct.append(labelProduct, selectProduct);
+
     // 1. Medication name
     const colName = document.createElement("div");
     colName.className = "col-12 col-md-6";
@@ -1718,7 +1832,68 @@ export function createConsultationEvaluationController({
     inputName.value = initialData.medicationName || "";
     colName.append(labelName, inputName);
 
-    // 2. Dosage
+    let lastAutoCompletedName = null;
+    let isNameManuallyEdited = false;
+
+    if (initialData.medicationName) {
+      const initialProduct = initialData.productId
+        ? catalogProducts.find((p) => p.id === initialData.productId)
+        : null;
+      if (initialProduct && initialProduct.name === initialData.medicationName) {
+        lastAutoCompletedName = initialData.medicationName;
+        isNameManuallyEdited = false;
+      } else {
+        isNameManuallyEdited = true;
+      }
+    }
+
+    inputName.addEventListener("input", () => {
+      const val = inputName.value.trim();
+      if (!val) {
+        isNameManuallyEdited = false;
+        lastAutoCompletedName = null;
+      } else if (val === (lastAutoCompletedName || "").trim()) {
+        isNameManuallyEdited = false;
+      } else {
+        isNameManuallyEdited = true;
+      }
+    });
+
+    // 2. Quantity (dispense quantity for catalog product)
+    const colQty = document.createElement("div");
+    colQty.className = "col-6 col-md-3 pc-prescription-item-quantity-col";
+    const labelQty = document.createElement("label");
+    labelQty.className = "form-label small fw-semibold mb-1";
+    labelQty.innerHTML = 'Cantidad <span class="text-danger">*</span>';
+    const inputQty = document.createElement("input");
+    inputQty.type = "number";
+    inputQty.step = "0.001";
+    inputQty.min = "0.001";
+    inputQty.className = "form-control form-control-sm pc-prescription-item-quantity";
+    inputQty.placeholder = "0.000";
+    inputQty.value = initialData.quantity != null ? initialData.quantity : (initialData.dispenseQuantity != null ? initialData.dispenseQuantity : "");
+    colQty.append(labelQty, inputQty);
+
+    // 3. Batch selector (for catalog product)
+    const colBatch = document.createElement("div");
+    colBatch.className = "col-12 col-md-3 pc-prescription-item-batch-col";
+    const labelBatch = document.createElement("label");
+    labelBatch.className = "form-label small fw-semibold mb-1 d-flex justify-content-between align-items-center";
+    labelBatch.innerHTML = '<span>Lote</span>';
+    const stockBadge = document.createElement("span");
+    stockBadge.className = "badge text-bg-light border pc-prescription-item-stock-badge";
+    stockBadge.hidden = true;
+    labelBatch.append(stockBadge);
+
+    const selectBatch = document.createElement("select");
+    selectBatch.className = "form-select form-select-sm pc-prescription-item-batch";
+    const optFefo = document.createElement("option");
+    optFefo.value = "";
+    optFefo.textContent = "Automático (FEFO)";
+    selectBatch.append(optFefo);
+    colBatch.append(labelBatch, selectBatch);
+
+    // 4. Dosage
     const colDose = document.createElement("div");
     colDose.className = "col-12 col-md-6";
     const labelDose = document.createElement("label");
@@ -1733,7 +1908,7 @@ export function createConsultationEvaluationController({
     inputDose.value = initialData.dosage || "";
     colDose.append(labelDose, inputDose);
 
-    // 3. Frequency
+    // 5. Frequency
     const colFreq = document.createElement("div");
     colFreq.className = "col-6 col-md-4";
     const labelFreq = document.createElement("label");
@@ -1748,7 +1923,7 @@ export function createConsultationEvaluationController({
     inputFreq.value = initialData.frequency || "";
     colFreq.append(labelFreq, inputFreq);
 
-    // 4. Duration
+    // 6. Duration
     const colDur = document.createElement("div");
     colDur.className = "col-6 col-md-4";
     const labelDur = document.createElement("label");
@@ -1763,7 +1938,7 @@ export function createConsultationEvaluationController({
     inputDur.value = initialData.duration || "";
     colDur.append(labelDur, inputDur);
 
-    // 5. Route
+    // 7. Route
     const colRoute = document.createElement("div");
     colRoute.className = "col-12 col-md-4";
     const labelRoute = document.createElement("label");
@@ -1777,7 +1952,7 @@ export function createConsultationEvaluationController({
     inputRoute.value = initialData.route || "";
     colRoute.append(labelRoute, inputRoute);
 
-    // 6. Specific instructions
+    // 8. Specific instructions
     const colInst = document.createElement("div");
     colInst.className = "col-12";
     const labelInst = document.createElement("label");
@@ -1791,7 +1966,92 @@ export function createConsultationEvaluationController({
     inputInst.value = initialData.instructions || initialData.specificInstructions || "";
     colInst.append(labelInst, inputInst);
 
-    grid.append(colName, colDose, colFreq, colDur, colRoute, colInst);
+    let rowSelectionEpoch = 0;
+
+    async function updateProductSelectionState() {
+      rowSelectionEpoch++;
+      const thisRowEpoch = rowSelectionEpoch;
+      const thisSessionEpoch = sessionEpoch;
+      const thisConsultationId = currentConsultation?.id;
+      const thisBranchId = currentConsultation?.branchId;
+      const selectedProductId = selectProduct.value;
+
+      // Limpia inmediatamente las opciones del producto anterior
+      selectBatch.replaceChildren(optFefo);
+      selectBatch.value = "";
+
+      if (selectedProductId) {
+        colQty.hidden = false;
+        colBatch.hidden = false;
+        const selectedOpt = selectProduct.selectedOptions[0];
+        const catalogProductName = selectedOpt?.dataset?.name || "";
+        if (catalogProductName) {
+          const currentName = inputName.value.trim();
+          if (!currentName || !isNameManuallyEdited || currentName === (lastAutoCompletedName || "").trim()) {
+            inputName.value = catalogProductName;
+            lastAutoCompletedName = catalogProductName;
+            isNameManuallyEdited = false;
+          }
+        }
+        if (thisBranchId && client) {
+          stockBadge.hidden = false;
+          stockBadge.textContent = "Consultando...";
+          try {
+            const avail = await client.requestJson(
+              `/api/v1/inventory/branches/${encodeURIComponent(thisBranchId)}/products/${encodeURIComponent(selectedProductId)}/availability`
+            );
+            // Descartar respuestas obsoletas (cambio de producto, sesión, consulta o eliminación de fila)
+            if (
+              thisSessionEpoch !== sessionEpoch ||
+              thisRowEpoch !== rowSelectionEpoch ||
+              !row.isConnected ||
+              currentConsultation?.id !== thisConsultationId ||
+              selectProduct.value !== selectedProductId
+            ) {
+              return;
+            }
+
+            stockBadge.textContent = `Stock: ${avail?.currentStock != null ? avail.currentStock : "0"}`;
+            if (Array.isArray(avail?.availableBatches)) {
+              selectBatch.replaceChildren(optFefo);
+              for (const b of avail.availableBatches) {
+                const bOpt = document.createElement("option");
+                bOpt.value = b.id;
+                bOpt.textContent = `${b.batchNumber} (Vence: ${b.expirationDate || "N/A"} — Disp: ${b.availableQuantity})`;
+                selectBatch.append(bOpt);
+              }
+              if (initialData.specifiedBatchId || initialData.batchId) {
+                selectBatch.value = initialData.specifiedBatchId || initialData.batchId;
+              }
+            }
+          } catch {
+            // Descartar respuestas fallidas obsoletas
+            if (
+              thisSessionEpoch !== sessionEpoch ||
+              thisRowEpoch !== rowSelectionEpoch ||
+              !row.isConnected ||
+              currentConsultation?.id !== thisConsultationId ||
+              selectProduct.value !== selectedProductId
+            ) {
+              return;
+            }
+            stockBadge.textContent = "Stock no disponible";
+          }
+        }
+      } else {
+        // Cambio a medicamento externo
+        colQty.hidden = true;
+        colBatch.hidden = true;
+        inputQty.value = "";
+        selectBatch.value = "";
+        stockBadge.hidden = true;
+      }
+    }
+
+    selectProduct.addEventListener("change", updateProductSelectionState);
+    updateProductSelectionState();
+
+    grid.append(colProduct, colName, colQty, colBatch, colDose, colFreq, colDur, colRoute, colInst);
     row.append(grid);
 
     elements.prescriptionItemsContainer.append(row);
@@ -1852,13 +2112,17 @@ export function createConsultationEvaluationController({
     let firstInvalidInput = null;
 
     rows.forEach((row) => {
+      const prodSelect = row.querySelector(".pc-prescription-item-product");
       const nameInput = row.querySelector(".pc-prescription-item-name");
+      const qtyInput = row.querySelector(".pc-prescription-item-quantity");
+      const batchSelect = row.querySelector(".pc-prescription-item-batch");
       const doseInput = row.querySelector(".pc-prescription-item-dosage");
       const freqInput = row.querySelector(".pc-prescription-item-frequency");
       const durInput = row.querySelector(".pc-prescription-item-duration");
       const routeInput = row.querySelector(".pc-prescription-item-route");
       const instInput = row.querySelector(".pc-prescription-item-instructions");
 
+      const productIdVal = prodSelect?.value || null;
       const nameVal = nameInput?.value.trim() ?? "";
       const doseVal = doseInput?.value.trim() ?? "";
       const freqVal = freqInput?.value.trim() ?? "";
@@ -1867,6 +2131,28 @@ export function createConsultationEvaluationController({
       const instVal = instInput?.value.trim() ?? "";
 
       let rowHasError = false;
+      let qtyVal = null;
+      let batchIdVal = null;
+
+      if (productIdVal) {
+        const rawQty = qtyInput?.value != null ? String(qtyInput.value).trim() : "";
+        const parsedQty = parseFloat(rawQty);
+        if (!rawQty || isNaN(parsedQty) || parsedQty <= 0) {
+          qtyInput?.setAttribute("aria-invalid", "true");
+          rowHasError = true;
+          if (!firstInvalidInput) firstInvalidInput = qtyInput;
+        } else {
+          const parts = rawQty.split(".");
+          if (parts.length > 1 && parts[1].length > 3) {
+            qtyInput?.setAttribute("aria-invalid", "true");
+            rowHasError = true;
+            if (!firstInvalidInput) firstInvalidInput = qtyInput;
+          } else {
+            qtyVal = parsedQty;
+          }
+        }
+        batchIdVal = batchSelect?.value || null;
+      }
 
       if (!nameVal || nameVal.length > 200) {
         nameInput?.setAttribute("aria-invalid", "true");
@@ -1900,14 +2186,22 @@ export function createConsultationEvaluationController({
       }
 
       if (!rowHasError) {
-        items.push({
+        const itemObj = {
           medicationName: nameVal,
           dosage: doseVal,
           frequency: freqVal,
           duration: durVal,
           route: routeVal || null,
           instructions: instVal || null
-        });
+        };
+        if (productIdVal) {
+          itemObj.productId = productIdVal;
+          itemObj.quantity = qtyVal;
+          if (batchIdVal) {
+            itemObj.batchId = batchIdVal;
+          }
+        }
+        items.push(itemObj);
       }
     });
 
@@ -2009,7 +2303,7 @@ export function createConsultationEvaluationController({
   function clearPrescriptionValidationErrors() {
     const rows = elements.prescriptionItemsContainer?.querySelectorAll(".pc-prescription-item-row") || [];
     rows.forEach(row => {
-      row.querySelectorAll("input").forEach(input => input.removeAttribute("aria-invalid"));
+      row.querySelectorAll("input, select").forEach(input => input.removeAttribute("aria-invalid"));
     });
     elements.prescriptionGeneralInstructions?.removeAttribute("aria-invalid");
     if (elements.prescriptionValidation) elements.prescriptionValidation.hidden = true;

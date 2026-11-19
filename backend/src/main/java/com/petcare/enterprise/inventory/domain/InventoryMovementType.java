@@ -1,5 +1,6 @@
 package com.petcare.enterprise.inventory.domain;
 
 public enum InventoryMovementType {
-    ENTRADA
+    ENTRADA,
+    CONSUMO_PRESCRIPCION
 }

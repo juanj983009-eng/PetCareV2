@@ -99,6 +99,15 @@ class ArchitectureTest {
             .allowEmptyShould(true)
             .because("clinical must coordinate with appointments only through explicit application interfaces");
 
+    @ArchTest
+    static final ArchRule clinical_does_not_access_inventory_infrastructure_or_presentation = noClasses()
+            .that().resideInAPackage("..clinical..")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    "..inventory.infrastructure..",
+                    "..inventory.presentation..")
+            .allowEmptyShould(true)
+            .because("clinical must coordinate with inventory only through explicit application interfaces");
+
     private ArchitectureTest() {
     }
 }

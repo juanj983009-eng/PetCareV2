@@ -542,7 +542,7 @@ class InventoryEntryControllerIntegrationTest extends PostgreSqlIntegrationTest 
                 .hasMessageContaining("Inventory movements are append-only");
 
         // TRUNCATE debe ser rechazado por trigger
-        assertThatThrownBy(() -> jdbc.execute("TRUNCATE TABLE inventory_movements"))
+        assertThatThrownBy(() -> jdbc.execute("TRUNCATE TABLE inventory_movements CASCADE"))
                 .hasMessageContaining("Inventory movements are append-only");
     }
 

@@ -15,6 +15,7 @@ import com.petcare.enterprise.clinical.application.ConsultationRepository.NewCon
 import com.petcare.enterprise.clinical.application.ConsultationRepository.NewDiagnosisRecord;
 import com.petcare.enterprise.clinical.application.ConsultationRepository.NewPrescriptionItemRecord;
 import com.petcare.enterprise.clinical.application.ConsultationRepository.NewPrescriptionRecord;
+import com.petcare.enterprise.clinical.application.ConsultationRepository.PrescriptionDispensationRecord;
 import com.petcare.enterprise.clinical.application.ConsultationRepository.UpdateDiagnosisRecord;
 import com.petcare.enterprise.clinical.application.ConsultationRepository.UpdateEvaluationRecord;
 import com.petcare.enterprise.clinical.application.ConsultationUseCase.AddDiagnosisCommand;
@@ -23,13 +24,17 @@ import com.petcare.enterprise.clinical.application.ConsultationUseCase.IssuePres
 import com.petcare.enterprise.clinical.application.ConsultationUseCase.PatientConsultationPage;
 import com.petcare.enterprise.clinical.application.ConsultationUseCase.PatientDiagnosisSummary;
 import com.petcare.enterprise.clinical.application.ConsultationUseCase.PrescriptionItemCommand;
+import com.petcare.enterprise.clinical.application.ConsultationUseCase.PrescriptionItemSummary;
 import com.petcare.enterprise.clinical.application.ConsultationUseCase.PrescriptionSummary;
 import com.petcare.enterprise.clinical.application.ConsultationUseCase.UpdateDiagnosisCommand;
 import com.petcare.enterprise.clinical.domain.ClinicalDetails;
 import com.petcare.enterprise.clinical.domain.ConsultationFinalized;
 import com.petcare.enterprise.clinical.domain.ConsultationStatus;
+import com.petcare.enterprise.inventory.application.InventoryConsumptionUseCase;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -44,6 +49,7 @@ public class ConsultationService implements ConsultationUseCase {
 
     private final AppointmentConsultationGateway appointmentGateway;
     private final ConsultationRepository consultationRepository;
+    private final InventoryConsumptionUseCase inventoryConsumptionUseCase;
     private final AuditMetadataProvider audit;
     private final AuditLogWriter auditWriter;
     private final ConsultationEventPublisher eventPublisher;
@@ -52,12 +58,14 @@ public class ConsultationService implements ConsultationUseCase {
     public ConsultationService(
             AppointmentConsultationGateway appointmentGateway,
             ConsultationRepository consultationRepository,
+            InventoryConsumptionUseCase inventoryConsumptionUseCase,
             AuditMetadataProvider audit,
             AuditLogWriter auditWriter,
             ConsultationEventPublisher eventPublisher,
             Clock clock) {
         this.appointmentGateway = Objects.requireNonNull(appointmentGateway, "appointmentGateway is required");
         this.consultationRepository = Objects.requireNonNull(consultationRepository, "consultationRepository is required");
+        this.inventoryConsumptionUseCase = Objects.requireNonNull(inventoryConsumptionUseCase, "inventoryConsumptionUseCase is required");
         this.audit = Objects.requireNonNull(audit, "audit is required");
         this.auditWriter = Objects.requireNonNull(auditWriter, "auditWriter is required");
         this.eventPublisher = Objects.requireNonNull(eventPublisher, "eventPublisher is required");
@@ -333,6 +341,56 @@ public class ConsultationService implements ConsultationUseCase {
         }
 
         Instant now = clock.instant();
+
+        // 5.1 Descontar inventario de medicamentos de catálogo prescritos (HU-030)
+        List<PrescriptionSummary> prescriptions = consultationRepository.findPrescriptionsByConsultationId(tenantId, consultationId);
+        List<InventoryConsumptionUseCase.ItemToConsume> itemsToConsume = new ArrayList<>();
+
+        for (PrescriptionSummary prescription : prescriptions) {
+            if ("ANULADA".equalsIgnoreCase(prescription.status())) {
+                continue;
+            }
+            for (PrescriptionItemSummary item : prescription.items()) {
+                if (item.productId() != null && !item.dispensed() && item.dispenseQuantity() != null) {
+                    itemsToConsume.add(new InventoryConsumptionUseCase.ItemToConsume(
+                            prescription.id(),
+                            item.id(),
+                            item.productId(),
+                            item.dispenseQuantity(),
+                            item.specifiedBatchId()));
+                }
+            }
+        }
+
+        if (!itemsToConsume.isEmpty()) {
+            InventoryConsumptionUseCase.ConsumeConsultationStockCommand consumeCommand =
+                    new InventoryConsumptionUseCase.ConsumeConsultationStockCommand(
+                            tenantId,
+                            consultation.branchId(),
+                            consultationId,
+                            actorUserId,
+                            metadata.correlationId(),
+                            itemsToConsume);
+
+            List<InventoryConsumptionUseCase.DispensationMovementResult> results =
+                    inventoryConsumptionUseCase.consumeForConsultation(consumeCommand);
+
+            List<PrescriptionDispensationRecord> allDispensations = new ArrayList<>();
+            for (InventoryConsumptionUseCase.DispensationMovementResult r : results) {
+                allDispensations.add(new PrescriptionDispensationRecord(
+                        r.dispensationId(),
+                        tenantId,
+                        r.prescriptionItemId(),
+                        r.branchId(),
+                        r.productId(),
+                        r.batchId(),
+                        r.quantity(),
+                        r.movementId(),
+                        r.dispensedAt()));
+            }
+
+            consultationRepository.recordPrescriptionDispensations(tenantId, allDispensations, now);
+        }
 
         // 6. Transition appointment from EN_ATENCION to FINALIZADA via public gateway
         boolean appointmentFinalized = appointmentGateway.finalizeAttention(new FinalizeAppointmentAttentionCommand(
@@ -640,15 +698,31 @@ public class ConsultationService implements ConsultationUseCase {
             throw new InvalidConsultationDataException("command", "Los datos de la prescripción son obligatorios.");
         }
 
-        // Explicit rejection of stock deduction or product catalog attempts
-        if (Boolean.TRUE.equals(command.deductStock()) || command.productId() != null) {
+        if (Boolean.TRUE.equals(command.deductStock())) {
             throw new InvalidConsultationDataException(
                     "deductStock",
-                    "La dispensación y descuento de inventario no están disponibles en este momento. Solo se admiten medicamentos externos al catálogo.");
+                    "La dispensación y descuento de inventario no están disponibles mediante banderas globales. Asocie el producto del catálogo en cada línea con su cantidad.");
         }
 
         if (command.items() == null || command.items().isEmpty()) {
             throw new InvalidConsultationDataException("items", "La prescripción debe incluir al menos un medicamento.");
+        }
+
+        AuditMetadata metadata = audit.requireTenantMetadata();
+        UUID tenantId = metadata.tenantId();
+        UUID actorUserId = metadata.actorUserId();
+
+        // Lock consultation tenant-aware
+        ConsultationSummary consultation = consultationRepository.lockConsultationForUpdate(tenantId, consultationId)
+                .orElseThrow(ConsultationResourceNotFoundException::new);
+
+        if (!consultation.veterinarianId().equals(actorUserId)) {
+            throw new ConsultationAccessDeniedException(
+                    "Solo el veterinario asignado a la consulta puede emitir prescripciones.");
+        }
+
+        if (!"BORRADOR".equals(consultation.status())) {
+            throw new InvalidConsultationStatusException(consultation.status(), "BORRADOR");
         }
 
         List<PrescriptionItemCommand> rawItems = command.items();
@@ -657,10 +731,10 @@ public class ConsultationService implements ConsultationUseCase {
             if (item == null) {
                 throw new InvalidConsultationDataException("items[" + i + "]", "La línea de prescripción es obligatoria.");
             }
-            if (Boolean.TRUE.equals(item.deductStock()) || item.productId() != null) {
+            if (Boolean.TRUE.equals(item.deductStock())) {
                 throw new InvalidConsultationDataException(
                         "items[" + i + "].deductStock",
-                        "La dispensación y descuento de inventario no están disponibles en este momento. Solo se admiten medicamentos externos al catálogo.");
+                        "La dispensación y descuento de inventario no están disponibles mediante banderas de línea. Registre el producto del catálogo con su cantidad.");
             }
             if (item.medicationName() == null || item.medicationName().isBlank()) {
                 throw new InvalidConsultationDataException("items[" + i + "].medicationName", "El nombre del medicamento es obligatorio.");
@@ -692,6 +766,30 @@ public class ConsultationService implements ConsultationUseCase {
             if (item.instructions() != null && !item.instructions().isBlank() && item.instructions().trim().length() > 2000) {
                 throw new InvalidConsultationDataException("items[" + i + "].instructions", "Las indicaciones del medicamento no deben exceder los 2000 caracteres.");
             }
+
+            if (item.productId() != null) {
+                if (item.quantity() == null || item.quantity().compareTo(BigDecimal.ZERO) <= 0) {
+                    throw new InvalidConsultationDataException(
+                            "items[" + i + "].quantity",
+                            "La cantidad a dispensar para un medicamento del catálogo debe ser mayor a cero.");
+                }
+                if (item.quantity().scale() > 3) {
+                    throw new InvalidConsultationDataException(
+                            "items[" + i + "].quantity",
+                            "La cantidad a dispensar no puede tener más de 3 decimales.");
+                }
+            } else {
+                if (item.quantity() != null) {
+                    throw new InvalidConsultationDataException(
+                            "items[" + i + "].quantity",
+                            "No se debe especificar cantidad a dispensar para medicamentos externos al catálogo.");
+                }
+                if (item.batchId() != null) {
+                    throw new InvalidConsultationDataException(
+                            "items[" + i + "].batchId",
+                            "No se debe especificar lote para medicamentos externos al catálogo.");
+                }
+            }
         }
 
         String normalizedGeneralInstructions = null;
@@ -712,19 +810,6 @@ public class ConsultationService implements ConsultationUseCase {
             }
         }
 
-        AuditMetadata metadata = audit.requireTenantMetadata();
-        UUID tenantId = metadata.tenantId();
-        UUID actorUserId = metadata.actorUserId();
-
-        // Lock consultation tenant-aware
-        ConsultationSummary consultation = consultationRepository.lockConsultationForUpdate(tenantId, consultationId)
-                .orElseThrow(ConsultationResourceNotFoundException::new);
-
-        if (!consultation.veterinarianId().equals(actorUserId)) {
-            throw new ConsultationAccessDeniedException(
-                    "Solo el veterinario asignado a la consulta puede emitir prescripciones.");
-        }
-
         // Check idempotency under lock to handle concurrent retry attempts
         if (normalizedIdempotencyKey != null) {
             Optional<PrescriptionSummary> existingUnderLock = consultationRepository.findPrescriptionByIdempotencyKey(
@@ -740,8 +825,12 @@ public class ConsultationService implements ConsultationUseCase {
             }
         }
 
-        if (!"BORRADOR".equals(consultation.status())) {
-            throw new InvalidConsultationStatusException(consultation.status(), "BORRADOR");
+        // Validación informativa de disponibilidad en inventario para nuevas emisiones
+        for (PrescriptionItemCommand item : rawItems) {
+            if (item.productId() != null) {
+                inventoryConsumptionUseCase.validateItemPreAvailability(
+                        tenantId, consultation.branchId(), item.productId(), item.quantity(), item.batchId());
+            }
         }
 
         UUID prescriptionId = UUID.randomUUID();
@@ -763,6 +852,11 @@ public class ConsultationService implements ConsultationUseCase {
                     item.duration().trim(),
                     route,
                     instructions,
+                    item.productId(),
+                    item.quantity(),
+                    item.batchId(),
+                    false,
+                    null,
                     now));
         }
 
@@ -837,6 +931,20 @@ public class ConsultationService implements ConsultationUseCase {
             }
             String normInst = in.instructions() != null && !in.instructions().isBlank() ? in.instructions().trim() : null;
             if (!Objects.equals(ex.instructions(), normInst)) {
+                return false;
+            }
+            if (!Objects.equals(ex.productId(), in.productId())) {
+                return false;
+            }
+            if ((ex.dispenseQuantity() == null && in.quantity() != null)
+                    || (ex.dispenseQuantity() != null && in.quantity() == null)) {
+                return false;
+            }
+            if (ex.dispenseQuantity() != null && in.quantity() != null
+                    && ex.dispenseQuantity().compareTo(in.quantity()) != 0) {
+                return false;
+            }
+            if (!Objects.equals(ex.specifiedBatchId(), in.batchId())) {
                 return false;
             }
         }

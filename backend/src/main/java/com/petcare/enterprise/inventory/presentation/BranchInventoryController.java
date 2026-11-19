@@ -4,6 +4,7 @@ import com.petcare.enterprise.inventory.application.BranchInventoryUseCase;
 import com.petcare.enterprise.inventory.application.BranchInventoryUseCase.BranchStockSearch;
 import com.petcare.enterprise.inventory.application.BranchInventoryUseCase.SortDirection;
 import com.petcare.enterprise.inventory.application.BranchInventoryUseCase.SortField;
+import com.petcare.enterprise.inventory.application.InventoryConsumptionUseCase;
 import com.petcare.enterprise.inventory.domain.BranchStockStatus;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -15,6 +16,7 @@ import java.util.Locale;
 import java.util.UUID;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -25,15 +27,35 @@ import org.springframework.web.bind.annotation.RestController;
 public class BranchInventoryController {
 
     private final BranchInventoryUseCase useCase;
+    private final InventoryConsumptionUseCase consumptionUseCase;
 
-    public BranchInventoryController(BranchInventoryUseCase useCase) {
+    public BranchInventoryController(
+            BranchInventoryUseCase useCase,
+            InventoryConsumptionUseCase consumptionUseCase) {
         this.useCase = useCase;
+        this.consumptionUseCase = consumptionUseCase;
     }
 
     @GetMapping("/branches")
     public List<InventoryBranchResponse> listBranches() {
         return useCase.listAccessibleBranches().stream()
                 .map(InventoryBranchResponse::from)
+                .toList();
+    }
+
+    @GetMapping("/branches/{branchId}/products/{productId}/availability")
+    public ProductAvailabilityResponse checkProductAvailability(
+            @PathVariable @NotNull UUID branchId,
+            @PathVariable @NotNull UUID productId) {
+        return ProductAvailabilityResponse.from(consumptionUseCase.checkAvailability(branchId, productId));
+    }
+
+    @GetMapping("/branches/{branchId}/products/{productId}/batches")
+    public List<AvailableBatchResponse> listAvailableBatches(
+            @PathVariable @NotNull UUID branchId,
+            @PathVariable @NotNull UUID productId) {
+        return consumptionUseCase.findAvailableBatches(branchId, productId).stream()
+                .map(AvailableBatchResponse::from)
                 .toList();
     }
 

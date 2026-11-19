@@ -6,6 +6,7 @@ import com.petcare.enterprise.clinical.application.ConsultationUseCase.PatientCo
 import com.petcare.enterprise.clinical.application.ConsultationUseCase.PatientDiagnosisSummary;
 import com.petcare.enterprise.clinical.application.ConsultationUseCase.PrescriptionSummary;
 import com.petcare.enterprise.clinical.domain.ClinicalDetails;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -132,6 +133,43 @@ public interface ConsultationRepository {
             String duration,
             String route,
             String instructions,
+            UUID productId,
+            BigDecimal dispenseQuantity,
+            UUID specifiedBatchId,
+            boolean dispensed,
+            Instant dispensedAt,
             Instant createdAt) {
+
+        public NewPrescriptionItemRecord(
+                UUID id,
+                UUID tenantId,
+                UUID prescriptionId,
+                int itemOrder,
+                String medicationName,
+                String dosage,
+                String frequency,
+                String duration,
+                String route,
+                String instructions,
+                Instant createdAt) {
+            this(id, tenantId, prescriptionId, itemOrder, medicationName, dosage, frequency, duration, route, instructions, null, null, null, false, null, createdAt);
+        }
     }
+
+    record PrescriptionDispensationRecord(
+            UUID id,
+            UUID tenantId,
+            UUID prescriptionItemId,
+            UUID branchId,
+            UUID productId,
+            UUID batchId,
+            BigDecimal quantity,
+            UUID inventoryMovementId,
+            Instant dispensedAt) {
+    }
+
+    void recordPrescriptionDispensations(
+            UUID tenantId,
+            List<PrescriptionDispensationRecord> dispensations,
+            Instant now);
 }

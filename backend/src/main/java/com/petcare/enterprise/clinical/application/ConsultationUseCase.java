@@ -2,6 +2,7 @@ package com.petcare.enterprise.clinical.application;
 
 import com.petcare.enterprise.clinical.domain.ClinicalDetails;
 import com.petcare.enterprise.clinical.domain.VitalSigns;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -145,7 +146,21 @@ public interface ConsultationUseCase {
             String route,
             String instructions,
             Boolean deductStock,
-            UUID productId) {
+            UUID productId,
+            BigDecimal quantity,
+            UUID batchId) {
+
+        public PrescriptionItemCommand(
+                String medicationName,
+                String dosage,
+                String frequency,
+                String duration,
+                String route,
+                String instructions,
+                Boolean deductStock,
+                UUID productId) {
+            this(medicationName, dosage, frequency, duration, route, instructions, deductStock, productId, null, null);
+        }
     }
 
     record PrescriptionSummary(
@@ -170,7 +185,26 @@ public interface ConsultationUseCase {
             String duration,
             String route,
             String instructions,
+            UUID productId,
+            BigDecimal dispenseQuantity,
+            UUID specifiedBatchId,
+            boolean dispensed,
+            Instant dispensedAt,
             Instant createdAt) {
+
+        public PrescriptionItemSummary(
+                UUID id,
+                UUID prescriptionId,
+                int itemOrder,
+                String medicationName,
+                String dosage,
+                String frequency,
+                String duration,
+                String route,
+                String instructions,
+                Instant createdAt) {
+            this(id, prescriptionId, itemOrder, medicationName, dosage, frequency, duration, route, instructions, null, null, null, false, null, createdAt);
+        }
     }
 
     record ConsultationSummary(

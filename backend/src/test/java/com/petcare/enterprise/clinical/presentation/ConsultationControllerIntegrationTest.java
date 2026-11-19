@@ -1945,7 +1945,7 @@ class ConsultationControllerIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("La dispensación y descuento de inventario no están disponibles")));
 
-        // Attempt with productId provided
+        // Attempt with productId provided without quantity
         mvc.perform(post("/api/v1/consultations/" + consultationId + "/prescriptions")
                         .with(authentication(auth(vetActor, "CONSULTATION_UPDATE", "CONSULTATION_READ")))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -1964,7 +1964,7 @@ class ConsultationControllerIntegrationTest extends PostgreSqlIntegrationTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("La dispensación y descuento de inventario no están disponibles")));
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("La cantidad a dispensar para un medicamento del catálogo debe ser mayor a cero.")));
     }
 
     @Test
