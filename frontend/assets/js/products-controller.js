@@ -41,6 +41,14 @@ export function createProductsController({ document, client }) {
   let currentActiveTab = "branch-stocks"; // "branch-stocks" | "products-catalog"
   let entrySubmitting = false;
 
+  // Stock Entry Products state (HU-029 / F03)
+  let stockEntryProductQuery = "";
+  let stockEntryProductPage = 0;
+  const stockEntryProductPageSize = 20;
+  let stockEntryProductTotalPages = 1;
+  let stockEntryProductTotalElements = 0;
+  let selectedStockEntryProduct = null;
+
   // Event Listeners - Navigation & Tabs
   e.open?.addEventListener("click", open);
   e.back?.addEventListener("click", home);
@@ -70,9 +78,46 @@ export function createProductsController({ document, client }) {
 
   // Event Listeners - Stock Entry (HU-029)
   e.newStockEntryButton?.addEventListener("click", openStockEntryModal);
-  e.cancelStockEntryButton?.addEventListener("click", closeStockEntryDialog);
+  e.cancelStockEntryButton?.addEventListener("click", () => closeStockEntryDialog({ invalidateSubmit: true }));
+  e.stockEntryDialog?.addEventListener("cancel", () => {
+    closeStockEntryDialog({ invalidateSubmit: true });
+  });
+  e.stockEntryDialog?.addEventListener("keydown", (evt) => {
+    if (evt.key === "Escape") {
+      closeStockEntryDialog({ invalidateSubmit: true });
+    }
+  });
   e.stockEntryForm?.addEventListener("submit", submitStockEntry);
   e.stockEntryProduct?.addEventListener("change", handleStockEntryProductChange);
+  e.stockEntryProductSearchBtn?.addEventListener("click", () => {
+    if (!canRegisterEntry) return;
+    const q = e.stockEntryProductSearch?.value?.trim() || "";
+    loadActiveProductsForEntry(q, 0);
+  });
+  e.stockEntryProductSearch?.addEventListener("keydown", (evt) => {
+    if (!canRegisterEntry) return;
+    if (evt.key === "Enter") {
+      evt.preventDefault();
+      const q = e.stockEntryProductSearch?.value?.trim() || "";
+      loadActiveProductsForEntry(q, 0);
+    }
+  });
+  e.stockEntryProductPrevBtn?.addEventListener("click", () => {
+    if (!canRegisterEntry) return;
+    if (stockEntryProductPage > 0) {
+      loadActiveProductsForEntry(stockEntryProductQuery, stockEntryProductPage - 1);
+    }
+  });
+  e.stockEntryProductNextBtn?.addEventListener("click", () => {
+    if (!canRegisterEntry) return;
+    if (stockEntryProductPage < stockEntryProductTotalPages - 1) {
+      loadActiveProductsForEntry(stockEntryProductQuery, stockEntryProductPage + 1);
+    }
+  });
+  e.stockEntryProductRetryBtn?.addEventListener("click", () => {
+    if (!canRegisterEntry) return;
+    loadActiveProductsForEntry(stockEntryProductQuery, stockEntryProductPage);
+  });
 
   return Object.freeze({
     sessionReady,
@@ -99,8 +144,14 @@ export function createProductsController({ document, client }) {
     branchesLoaded = false;
     cachedBranches = [];
     cachedActiveProducts = [];
+    stockEntryProductQuery = "";
+    stockEntryProductPage = 0;
+    stockEntryProductTotalPages = 1;
+    stockEntryProductTotalElements = 0;
+    selectedStockEntryProduct = null;
     submitting = false;
     entrySubmitting = false;
+    resetStockEntryStateAndUI();
 
     const authorities = new Set(identity?.authorities ?? []);
     hasProductRead = authorities.has(PRODUCT_READ);
@@ -159,8 +210,14 @@ export function createProductsController({ document, client }) {
     branchesLoaded = false;
     cachedBranches = [];
     cachedActiveProducts = [];
+    stockEntryProductQuery = "";
+    stockEntryProductPage = 0;
+    stockEntryProductTotalPages = 1;
+    stockEntryProductTotalElements = 0;
+    selectedStockEntryProduct = null;
     submitting = false;
     entrySubmitting = false;
+    resetStockEntryStateAndUI();
     page = 0;
     totalPages = 0;
     stockPage = 0;
@@ -623,25 +680,140 @@ export function createProductsController({ document, client }) {
   // STOCK ENTRY (HU-029)
   // ==========================================
 
-  async function loadActiveProductsForEntry() {
+  async function loadActiveProductsForEntry(query = stockEntryProductQuery, page = stockEntryProductPage) {
     const currentSession = sessionEpoch;
     const currentLoadId = ++activeProductsLoadId;
+    if (e.stockEntryProductStatus) {
+      e.stockEntryProductStatus.hidden = false;
+      e.stockEntryProductStatus.textContent = "Cargando productos…";
+    }
+    if (e.stockEntryProductError) {
+      e.stockEntryProductError.hidden = true;
+    }
     try {
-      const response = await client.requestJson("/api/v1/products?active=true&size=100");
-      if (currentSession !== sessionEpoch || currentLoadId !== activeProductsLoadId || !canRegisterEntry) return;
-      cachedActiveProducts = response.content || [];
+      const q = (query || "").trim();
+      stockEntryProductQuery = q;
+      stockEntryProductPage = page;
+      const params = new URLSearchParams();
+      params.set("active", "true");
+      params.set("page", String(page));
+      params.set("size", String(stockEntryProductPageSize));
+      params.set("sortBy", "name");
+      params.set("direction", "asc");
+      if (q) {
+        params.set("query", q);
+      }
+      const response = await client.requestJson(`/api/v1/products?${params.toString()}`);
+      const isDialogOpen = Boolean(
+        e.stockEntryDialog && (e.stockEntryDialog.open || e.stockEntryDialog.hasAttribute("open"))
+      );
+      if (
+        currentSession !== sessionEpoch ||
+        currentLoadId !== activeProductsLoadId ||
+        !canRegisterEntry ||
+        !isDialogOpen
+      ) {
+        return;
+      }
+
+      let items = [];
+      let totalPages = 1;
+      let totalElements = 0;
+      if (Array.isArray(response?.content)) {
+        items = response.content;
+        totalPages = response.totalPages || 1;
+        totalElements = response.totalElements || items.length;
+      } else if (Array.isArray(response?.items)) {
+        items = response.items;
+        totalPages = response.totalPages || 1;
+        totalElements = response.totalElements || items.length;
+      } else if (Array.isArray(response)) {
+        items = response;
+        totalPages = 1;
+        totalElements = items.length;
+      }
+
+      stockEntryProductQuery = q;
+      stockEntryProductPage = page;
+      stockEntryProductTotalPages = totalPages;
+      stockEntryProductTotalElements = totalElements;
+      cachedActiveProducts = items;
+
+      if (e.stockEntryProductStatus) {
+        if (items.length === 0) {
+          e.stockEntryProductStatus.textContent = q
+            ? "No se encontraron productos activos que coincidan con la búsqueda."
+            : "No hay productos activos disponibles.";
+          e.stockEntryProductStatus.hidden = false;
+        } else {
+          e.stockEntryProductStatus.hidden = true;
+          e.stockEntryProductStatus.textContent = "";
+        }
+      }
+      if (e.stockEntryProductError) {
+        e.stockEntryProductError.hidden = true;
+      }
+
+      updateStockEntryPaginationUI();
       populateStockEntryProducts();
     } catch (err) {
-      // ignore
+      const isDialogOpen = Boolean(
+        e.stockEntryDialog && (e.stockEntryDialog.open || e.stockEntryDialog.hasAttribute("open"))
+      );
+      if (
+        currentSession !== sessionEpoch ||
+        currentLoadId !== activeProductsLoadId ||
+        !canRegisterEntry ||
+        !isDialogOpen
+      ) {
+        return;
+      }
+      if (e.stockEntryProductStatus) {
+        e.stockEntryProductStatus.hidden = true;
+      }
+      if (e.stockEntryProductError) {
+        e.stockEntryProductError.hidden = false;
+        if (e.stockEntryProductErrorText) {
+          e.stockEntryProductErrorText.textContent = err.message || "Error al cargar productos.";
+        }
+      }
+    }
+  }
+
+  function updateStockEntryPaginationUI() {
+    if (e.stockEntryProductPrevBtn) {
+      e.stockEntryProductPrevBtn.disabled = stockEntryProductPage <= 0;
+    }
+    if (e.stockEntryProductNextBtn) {
+      e.stockEntryProductNextBtn.disabled = stockEntryProductPage >= stockEntryProductTotalPages - 1;
+    }
+    if (e.stockEntryProductPageInfo) {
+      e.stockEntryProductPageInfo.textContent = `Pág. ${stockEntryProductTotalPages === 0 ? 0 : stockEntryProductPage + 1}/${stockEntryProductTotalPages || 1}`;
     }
   }
 
   function populateStockEntryProducts() {
     if (!e.stockEntryProduct) return;
-    const currentVal = e.stockEntryProduct.value;
+    const currentVal = selectedStockEntryProduct ? selectedStockEntryProduct.id : (e.stockEntryProduct.value || "");
     e.stockEntryProduct.innerHTML = '<option value="">Selecciona un producto…</option>';
+
+    // Si el producto seleccionado no está en la página actual, conservarlo como opción
+    if (selectedStockEntryProduct && !cachedActiveProducts.some((p) => p.id === selectedStockEntryProduct.id)) {
+      const opt = document.createElement("option");
+      opt.value = selectedStockEntryProduct.id;
+      opt.textContent = `${selectedStockEntryProduct.name} (${selectedStockEntryProduct.sku || "Sin SKU"}) [Seleccionado]`;
+      opt.dataset.sku = selectedStockEntryProduct.sku || "";
+      opt.dataset.name = selectedStockEntryProduct.name;
+      opt.dataset.unit = selectedStockEntryProduct.unitOfMeasure || "Unidad";
+      opt.dataset.requiresBatch = selectedStockEntryProduct.requiresBatch ? "true" : "false";
+      e.stockEntryProduct.appendChild(opt);
+    }
+
     for (const p of cachedActiveProducts) {
-      if (!p.active) continue;
+      if (p.active === false) continue;
+      if (selectedStockEntryProduct && p.id === selectedStockEntryProduct.id && e.stockEntryProduct.querySelector(`option[value="${p.id}"]`)) {
+        continue;
+      }
       const opt = document.createElement("option");
       opt.value = p.id;
       opt.textContent = `${p.name} (${p.sku})`;
@@ -651,10 +823,12 @@ export function createProductsController({ document, client }) {
       opt.dataset.requiresBatch = p.requiresBatch ? "true" : "false";
       e.stockEntryProduct.appendChild(opt);
     }
+
     if (currentVal) {
       e.stockEntryProduct.value = currentVal;
+    } else {
+      e.stockEntryProduct.value = "";
     }
-    handleStockEntryProductChange();
   }
 
   function populateStockEntryBranches() {
@@ -672,19 +846,55 @@ export function createProductsController({ document, client }) {
     }
   }
 
-  function openStockEntryModal() {
-    if (!canRegisterEntry) return;
+  function resetStockEntryStateAndUI() {
+    activeProductsLoadId += 1;
+    cachedActiveProducts = [];
+    selectedStockEntryProduct = null;
+    stockEntryProductQuery = "";
+    stockEntryProductPage = 0;
+    stockEntryProductTotalPages = 1;
+    stockEntryProductTotalElements = 0;
+
+    if (e.stockEntryProduct) {
+      e.stockEntryProduct.innerHTML = '<option value="">Selecciona un producto…</option>';
+      e.stockEntryProduct.value = "";
+    }
+    if (e.stockEntryProductSearch) e.stockEntryProductSearch.value = "";
+    if (e.stockEntryUnitAddon) e.stockEntryUnitAddon.textContent = "Unidad";
+    if (e.stockEntryBatchSection) e.stockEntryBatchSection.hidden = true;
+    if (e.stockEntryBatchNumber) {
+      e.stockEntryBatchNumber.value = "";
+      e.stockEntryBatchNumber.required = false;
+    }
+    if (e.stockEntryExpiration) {
+      e.stockEntryExpiration.value = "";
+      e.stockEntryExpiration.required = false;
+    }
+    if (e.stockEntryProductPageInfo) e.stockEntryProductPageInfo.textContent = "Pág. 1/1";
+    if (e.stockEntryProductPrevBtn) e.stockEntryProductPrevBtn.disabled = true;
+    if (e.stockEntryProductNextBtn) e.stockEntryProductNextBtn.disabled = true;
+    if (e.stockEntryProductStatus) {
+      e.stockEntryProductStatus.hidden = true;
+      e.stockEntryProductStatus.textContent = "";
+    }
+    if (e.stockEntryProductError) e.stockEntryProductError.hidden = true;
     if (e.stockEntryFormError) e.stockEntryFormError.hidden = true;
+    if (e.stockEntryBranch) {
+      e.stockEntryBranch.innerHTML = '<option value="">Selecciona una sucursal…</option>';
+      e.stockEntryBranch.value = "";
+    }
     if (e.stockEntryForm) {
       e.stockEntryForm.reset();
       clearStockEntryValidationClasses();
     }
+    entrySubmitting = false;
+    if (e.saveStockEntryButton) e.saveStockEntryButton.disabled = false;
+  }
+
+  function openStockEntryModal() {
+    if (!canRegisterEntry) return;
+    resetStockEntryStateAndUI();
     populateStockEntryBranches();
-    if (cachedActiveProducts.length === 0) {
-      loadActiveProductsForEntry();
-    } else {
-      populateStockEntryProducts();
-    }
     if (e.stockEntryDialog) {
       if (typeof e.stockEntryDialog.showModal === "function") {
         e.stockEntryDialog.showModal();
@@ -692,10 +902,17 @@ export function createProductsController({ document, client }) {
         e.stockEntryDialog.setAttribute("open", "");
       }
     }
+    loadActiveProductsForEntry("", 0);
   }
 
-  function closeStockEntryDialog() {
-    if (e.stockEntryDialog) {
+  function closeStockEntryDialog({ invalidateSubmit = true } = {}) {
+    activeProductsLoadId += 1;
+    if (invalidateSubmit) {
+      activeEntrySubmitId += 1;
+      entrySubmitting = false;
+      if (e.saveStockEntryButton) e.saveStockEntryButton.disabled = false;
+    }
+    if (e.stockEntryDialog && (e.stockEntryDialog.open || e.stockEntryDialog.hasAttribute("open"))) {
       if (typeof e.stockEntryDialog.close === "function") {
         e.stockEntryDialog.close();
       } else {
@@ -704,10 +921,39 @@ export function createProductsController({ document, client }) {
     }
     clearStockEntryValidationClasses();
     if (e.stockEntryFormError) e.stockEntryFormError.hidden = true;
+    if (e.stockEntryProductStatus) e.stockEntryProductStatus.hidden = true;
+    if (e.stockEntryProductError) e.stockEntryProductError.hidden = true;
   }
 
   function handleStockEntryProductChange() {
+    if (!canRegisterEntry) return;
     const selectedOpt = e.stockEntryProduct?.selectedOptions?.[0];
+    const val = e.stockEntryProduct?.value;
+    if (!val) {
+      selectedStockEntryProduct = null;
+    } else {
+      const foundInCache = cachedActiveProducts.find((p) => p.id === val);
+      if (foundInCache) {
+        selectedStockEntryProduct = {
+          id: foundInCache.id,
+          sku: foundInCache.sku,
+          name: foundInCache.name,
+          unitOfMeasure: foundInCache.unitOfMeasure || "Unidad",
+          requiresBatch: Boolean(foundInCache.requiresBatch)
+        };
+      } else if (selectedStockEntryProduct && selectedStockEntryProduct.id === val) {
+        // mantener el seleccionado
+      } else if (selectedOpt) {
+        selectedStockEntryProduct = {
+          id: val,
+          sku: selectedOpt.dataset?.sku || "",
+          name: selectedOpt.dataset?.name || "",
+          unitOfMeasure: selectedOpt.dataset?.unit || "Unidad",
+          requiresBatch: selectedOpt.dataset?.requiresBatch === "true"
+        };
+      }
+    }
+
     const requiresBatch = selectedOpt?.dataset?.requiresBatch === "true";
     const unit = selectedOpt?.dataset?.unit || "Unidad";
 
@@ -813,7 +1059,7 @@ export function createProductsController({ document, client }) {
 
       if (currentSession !== sessionEpoch || currentSubmitId !== activeEntrySubmitId || !canRegisterEntry) return;
 
-      closeStockEntryDialog();
+      closeStockEntryDialog({ invalidateSubmit: false });
 
       // Show success notification
       if (e.notice) {
@@ -1355,6 +1601,15 @@ function elements(document) {
     stockEntryFormError: document.querySelector("#stock-entry-form-error"),
     stockEntryBranch: document.querySelector("#stock-entry-branch"),
     stockEntryProduct: document.querySelector("#stock-entry-product"),
+    stockEntryProductSearch: document.querySelector("#stock-entry-product-search"),
+    stockEntryProductSearchBtn: document.querySelector("#stock-entry-product-search-btn"),
+    stockEntryProductPrevBtn: document.querySelector("#stock-entry-product-prev-btn"),
+    stockEntryProductNextBtn: document.querySelector("#stock-entry-product-next-btn"),
+    stockEntryProductPageInfo: document.querySelector("#stock-entry-product-page-info"),
+    stockEntryProductStatus: document.querySelector("#stock-entry-product-status"),
+    stockEntryProductError: document.querySelector("#stock-entry-product-error"),
+    stockEntryProductErrorText: document.querySelector("#stock-entry-product-error-text"),
+    stockEntryProductRetryBtn: document.querySelector("#stock-entry-product-retry-btn"),
     stockEntryQuantity: document.querySelector("#stock-entry-quantity"),
     stockEntryUnitAddon: document.querySelector("#stock-entry-unit-addon"),
     stockEntryBatchSection: document.querySelector("#stock-entry-batch-section"),

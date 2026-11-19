@@ -145,9 +145,19 @@
         <select id="stock-entry-branch" required>
           <option value="">Selecciona una sucursal…</option>
         </select>
+        <input type="search" id="stock-entry-product-search" placeholder="Buscar por nombre o SKU…" aria-label="Buscar producto por nombre o SKU">
+        <button id="stock-entry-product-search-btn" type="button" aria-label="Buscar producto">Buscar</button>
         <select id="stock-entry-product" required>
           <option value="">Selecciona un producto…</option>
         </select>
+        <button id="stock-entry-product-prev-btn" type="button" aria-label="Página anterior de productos de entrada" disabled>◀</button>
+        <button id="stock-entry-product-next-btn" type="button" aria-label="Página siguiente de productos de entrada" disabled>▶</button>
+        <span id="stock-entry-product-page-info">Pág. 1/1</span>
+        <div id="stock-entry-product-status" hidden></div>
+        <div id="stock-entry-product-error" hidden>
+          <span id="stock-entry-product-error-text">Error al cargar productos.</span>
+          <button id="stock-entry-product-retry-btn" type="button">Reintentar</button>
+        </div>
         <input id="stock-entry-quantity" type="number" step="0.001" min="0.001" max="999999999.999" required>
         <span id="stock-entry-unit-addon">Unidad</span>
         <div id="stock-entry-batch-section" hidden>
@@ -160,6 +170,6 @@
       </form>
     </dialog>
   </main>
-  <script type="module" src="./branch-inventory.test.js"></script>
+  <script type="module" src="./branch-inventory.test.js?v=f03_v8"></script>
 </body>
 </html>

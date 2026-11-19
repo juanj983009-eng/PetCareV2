@@ -40,7 +40,11 @@ export function createConsultationEvaluationController({
   let activeBackHandler = null;
   let isReadOnly = false;
   let catalogProducts = [];
+  let catalogTotalPages = 1;
+  let catalogTotalElements = 0;
   let isLoadingProducts = false;
+  let catalogProductsLoaded = false;
+  let catalogProductsError = null;
   let prescriptionItemSequence = 0;
 
   // Event Listeners
@@ -136,7 +140,11 @@ export function createConsultationEvaluationController({
     editingDiagnosisId = null;
     currentPrescriptions = [];
     catalogProducts = [];
+    catalogTotalPages = 1;
+    catalogTotalElements = 0;
     isLoadingProducts = false;
+    catalogProductsLoaded = false;
+    catalogProductsError = null;
     prescriptionItemSequence = 0;
     renderDiagnoses([]);
     renderPrescriptions([]);
@@ -245,7 +253,11 @@ export function createConsultationEvaluationController({
     editingDiagnosisId = null;
     currentPrescriptions = [];
     catalogProducts = [];
+    catalogTotalPages = 1;
+    catalogTotalElements = 0;
     isLoadingProducts = false;
+    catalogProductsLoaded = false;
+    catalogProductsError = null;
     prescriptionItemSequence = 0;
     if (elements.diagnosisAddButton) elements.diagnosisAddButton.hidden = true;
     if (elements.prescriptionAddButton) elements.prescriptionAddButton.hidden = true;
@@ -1048,42 +1060,71 @@ export function createConsultationEvaluationController({
   async function loadCatalogProducts(requestId, targetConsultationId = currentConsultationId, targetSessionEpoch = sessionEpoch) {
     if (!client) return;
     isLoadingProducts = true;
+    catalogProductsError = null;
+
+    if (elements.prescriptionItemsContainer) {
+      const rows = elements.prescriptionItemsContainer.querySelectorAll(".pc-prescription-item-row");
+      rows.forEach((rowEl) => {
+        if (typeof rowEl._onCatalogInitialLoadStart === "function") {
+          rowEl._onCatalogInitialLoadStart();
+        }
+      });
+    }
+
     try {
-      const response = await client.requestJson("/api/v1/products?active=true&size=100");
+      const response = await client.requestJson("/api/v1/products?active=true&page=0&size=20&sortBy=name&direction=asc");
       if (requestId !== activeRequestId || targetConsultationId !== currentConsultationId || targetSessionEpoch !== sessionEpoch) return;
       if (Array.isArray(response?.content)) {
         catalogProducts = response.content;
+        catalogTotalPages = response.totalPages || 1;
+        catalogTotalElements = response.totalElements || catalogProducts.length;
       } else if (Array.isArray(response?.items)) {
         catalogProducts = response.items;
+        catalogTotalPages = response.totalPages || 1;
+        catalogTotalElements = response.totalElements || catalogProducts.length;
       } else if (Array.isArray(response)) {
         catalogProducts = response;
+        catalogTotalPages = 1;
+        catalogTotalElements = response.length;
       } else {
         catalogProducts = [];
+        catalogTotalPages = 1;
+        catalogTotalElements = 0;
       }
-      if (elements.prescriptionItemsContainer && catalogProducts.length > 0) {
-        const selects = elements.prescriptionItemsContainer.querySelectorAll(".pc-prescription-item-product");
-        selects.forEach(selectProduct => {
-          const currentVal = selectProduct.value;
-          while (selectProduct.options.length > 1) {
-            selectProduct.remove(1);
-          }
-          for (const prod of catalogProducts) {
-            const opt = document.createElement("option");
-            opt.value = prod.id;
-            opt.textContent = `${prod.name} (${prod.sku || "Sin SKU"}) — ${prod.unitOfMeasure || "UNIDAD"}`;
-            opt.dataset.name = prod.name;
-            opt.dataset.uom = prod.unitOfMeasure || "UNIDAD";
-            opt.dataset.requiresBatch = String(prod.requiresBatch);
-            selectProduct.append(opt);
-          }
-          if (currentVal) {
-            selectProduct.value = currentVal;
+
+      catalogProductsLoaded = true;
+      catalogProductsError = null;
+
+      if (elements.prescriptionItemsContainer) {
+        const rows = elements.prescriptionItemsContainer.querySelectorAll(".pc-prescription-item-row");
+        rows.forEach((rowEl) => {
+          if (catalogProducts.length > 0) {
+            if (typeof rowEl._syncWithCatalogInitialPage === "function") {
+              rowEl._syncWithCatalogInitialPage(catalogProducts, catalogTotalPages, catalogTotalElements);
+            }
+          } else {
+            if (typeof rowEl._onCatalogInitialLoadEmpty === "function") {
+              rowEl._onCatalogInitialLoadEmpty();
+            }
           }
         });
       }
-    } catch {
+    } catch (err) {
       if (requestId !== activeRequestId || targetConsultationId !== currentConsultationId || targetSessionEpoch !== sessionEpoch) return;
       catalogProducts = [];
+      catalogTotalPages = 1;
+      catalogTotalElements = 0;
+      catalogProductsLoaded = false;
+      catalogProductsError = err;
+
+      if (elements.prescriptionItemsContainer) {
+        const rows = elements.prescriptionItemsContainer.querySelectorAll(".pc-prescription-item-row");
+        rows.forEach((rowEl) => {
+          if (typeof rowEl._onCatalogInitialLoadError === "function") {
+            rowEl._onCatalogInitialLoadError(err);
+          }
+        });
+      }
     } finally {
       if (requestId === activeRequestId && targetConsultationId === currentConsultationId && targetSessionEpoch === sessionEpoch) {
         isLoadingProducts = false;
@@ -1717,7 +1758,7 @@ export function createConsultationEvaluationController({
 
   function handleOpenPrescriptionForm() {
     if (isReadOnly || !canUpdate || currentConsultation?.status !== "BORRADOR") return;
-    if (catalogProducts.length === 0 && !isLoadingProducts) {
+    if (!catalogProductsLoaded && !isLoadingProducts) {
       loadCatalogProducts(activeRequestId, currentConsultationId, sessionEpoch);
     }
     resetPrescriptionAlerts();
@@ -1868,35 +1909,365 @@ export function createConsultationEvaluationController({
     const grid = document.createElement("div");
     grid.className = "row g-2";
 
-    // 0. Product selector (Catálogo vs Externo)
+    // 0. Product selector (Catálogo vs Externo) with remote search & pagination (F03)
     const colProduct = document.createElement("div");
-    colProduct.className = "col-12";
+    colProduct.className = "col-12 pc-prescription-item-product-col";
+
     const labelProduct = document.createElement("label");
     labelProduct.className = "form-label small fw-semibold mb-1";
     labelProduct.textContent = "Origen del medicamento / Catálogo";
+    labelProduct.id = `prescription-item-${itemId}-product-label`;
+
+    const searchGroup = document.createElement("div");
+    searchGroup.className = "input-group input-group-sm mb-1 pc-prescription-item-search-group";
+
+    const searchInput = document.createElement("input");
+    searchInput.type = "search";
+    searchInput.className = "form-control form-control-sm pc-prescription-item-search";
+    searchInput.id = `prescription-item-${itemId}-search`;
+    searchInput.placeholder = "Buscar en catálogo por nombre o SKU…";
+    searchInput.setAttribute("aria-label", "Buscar en catálogo");
+
+    const searchBtn = document.createElement("button");
+    searchBtn.type = "button";
+    searchBtn.className = "btn btn-outline-secondary pc-prescription-item-search-btn";
+    searchBtn.id = `prescription-item-${itemId}-search-btn`;
+    searchBtn.textContent = "Buscar";
+    searchBtn.setAttribute("aria-label", "Buscar productos en catálogo");
+
+    searchGroup.append(searchInput, searchBtn);
+
     const selectProduct = document.createElement("select");
     selectProduct.className = "form-select form-select-sm pc-prescription-item-product";
     selectProduct.id = `prescription-item-${itemId}-product`;
     labelProduct.htmlFor = selectProduct.id;
+    selectProduct.setAttribute("aria-describedby", `prescription-item-${itemId}-catalog-status`);
 
-    const optExternal = document.createElement("option");
-    optExternal.value = "";
-    optExternal.textContent = "Medicamento externo (fuera de catálogo, sin dispensación)";
-    selectProduct.append(optExternal);
+    const paginationBar = document.createElement("div");
+    paginationBar.className = "d-flex align-items-center justify-content-between mt-1 pc-prescription-item-pagination";
 
-    for (const prod of catalogProducts) {
-      const opt = document.createElement("option");
-      opt.value = prod.id;
-      opt.textContent = `${prod.name} (${prod.sku || "Sin SKU"}) — ${prod.unitOfMeasure || "UNIDAD"}`;
-      opt.dataset.name = prod.name;
-      opt.dataset.uom = prod.unitOfMeasure || "UNIDAD";
-      opt.dataset.requiresBatch = String(prod.requiresBatch);
-      selectProduct.append(opt);
+    const navButtonGroup = document.createElement("div");
+    navButtonGroup.className = "btn-group btn-group-sm";
+    navButtonGroup.setAttribute("role", "group");
+    navButtonGroup.setAttribute("aria-label", "Paginación de catálogo");
+
+    const prevBtn = document.createElement("button");
+    prevBtn.type = "button";
+    prevBtn.className = "btn btn-outline-secondary pc-prescription-item-prev-btn";
+    prevBtn.id = `prescription-item-${itemId}-prev-btn`;
+    prevBtn.textContent = "◀";
+    prevBtn.setAttribute("aria-label", "Página anterior de catálogo");
+    prevBtn.disabled = true;
+
+    const nextBtn = document.createElement("button");
+    nextBtn.type = "button";
+    nextBtn.className = "btn btn-outline-secondary pc-prescription-item-next-btn";
+    nextBtn.id = `prescription-item-${itemId}-next-btn`;
+    nextBtn.textContent = "▶";
+    nextBtn.setAttribute("aria-label", "Página siguiente de catálogo");
+    nextBtn.disabled = true;
+
+    navButtonGroup.append(prevBtn, nextBtn);
+
+    const pageInfo = document.createElement("span");
+    pageInfo.className = "small text-secondary pc-prescription-item-page-info";
+    pageInfo.id = `prescription-item-${itemId}-page-info`;
+    pageInfo.setAttribute("aria-live", "polite");
+    pageInfo.textContent = "Pág. 1/1";
+
+    paginationBar.append(navButtonGroup, pageInfo);
+
+    const statusDiv = document.createElement("div");
+    statusDiv.className = "form-text small text-secondary pc-prescription-item-catalog-status";
+    statusDiv.id = `prescription-item-${itemId}-catalog-status`;
+    statusDiv.setAttribute("aria-live", "polite");
+    statusDiv.hidden = true;
+
+    const errorDiv = document.createElement("div");
+    errorDiv.className = "alert alert-danger py-1 px-2 my-1 small d-flex justify-content-between align-items-center pc-prescription-item-catalog-error";
+    errorDiv.id = `prescription-item-${itemId}-catalog-error`;
+    errorDiv.setAttribute("role", "alert");
+    errorDiv.hidden = true;
+
+    const errorSpan = document.createElement("span");
+    errorSpan.className = "pc-prescription-item-catalog-error-text";
+    errorSpan.textContent = "Error al cargar el catálogo de productos.";
+
+    const retryBtn = document.createElement("button");
+    retryBtn.type = "button";
+    retryBtn.className = "btn btn-link btn-sm p-0 text-danger pc-prescription-item-catalog-retry-btn";
+    retryBtn.textContent = "Reintentar";
+    retryBtn.setAttribute("aria-label", "Reintentar carga de catálogo");
+
+    errorDiv.append(errorSpan, retryBtn);
+
+    colProduct.append(labelProduct, searchGroup, selectProduct, paginationBar, statusDiv, errorDiv);
+
+    // Row-specific catalog state (F03)
+    let rowQuery = "";
+    let rowPage = 0;
+    const rowPageSize = 20;
+    let rowTotalPages = catalogTotalPages || 1;
+    let rowTotalElements = catalogTotalElements || 0;
+    let rowCatalogLoadId = 0;
+    let rowCurrentProducts = catalogProducts.length > 0 ? [...catalogProducts] : [];
+    let selectedProductData = null;
+
+    if (isLoadingProducts) {
+      statusDiv.hidden = false;
+      statusDiv.textContent = "Cargando catálogo…";
+      errorDiv.hidden = true;
+    } else if (catalogProductsError) {
+      statusDiv.hidden = true;
+      errorDiv.hidden = false;
+      errorSpan.textContent = catalogProductsError.message || "Error al cargar el catálogo de productos.";
+    } else if (catalogProductsLoaded && catalogProducts.length === 0) {
+      statusDiv.hidden = false;
+      statusDiv.textContent = "No hay productos activos en el catálogo.";
+      errorDiv.hidden = true;
+    } else {
+      statusDiv.hidden = true;
+      errorDiv.hidden = true;
     }
+
     if (initialData.productId) {
-      selectProduct.value = initialData.productId;
+      const initialProduct = catalogProducts.find((p) => p.id === initialData.productId);
+      if (initialProduct) {
+        selectedProductData = {
+          id: initialProduct.id,
+          name: initialProduct.name,
+          sku: initialProduct.sku || "",
+          unitOfMeasure: initialProduct.unitOfMeasure || "UNIDAD",
+          requiresBatch: Boolean(initialProduct.requiresBatch)
+        };
+      } else {
+        selectedProductData = {
+          id: initialData.productId,
+          name: initialData.medicationName || "Producto de catálogo",
+          sku: "",
+          unitOfMeasure: "UNIDAD",
+          requiresBatch: true
+        };
+      }
     }
-    colProduct.append(labelProduct, selectProduct);
+
+    function renderRowProductOptions() {
+      selectProduct.innerHTML = "";
+
+      const optExternal = document.createElement("option");
+      optExternal.value = "";
+      optExternal.textContent = "Medicamento externo (fuera de catálogo, sin dispensación)";
+      selectProduct.append(optExternal);
+
+      if (selectedProductData && !rowCurrentProducts.some((p) => p.id === selectedProductData.id)) {
+        const opt = document.createElement("option");
+        opt.value = selectedProductData.id;
+        opt.textContent = `${selectedProductData.name} (${selectedProductData.sku || "Sin SKU"}) — ${selectedProductData.unitOfMeasure || "UNIDAD"} [Seleccionado]`;
+        opt.dataset.name = selectedProductData.name;
+        opt.dataset.uom = selectedProductData.unitOfMeasure || "UNIDAD";
+        opt.dataset.requiresBatch = String(selectedProductData.requiresBatch);
+        selectProduct.append(opt);
+      }
+
+      for (const prod of rowCurrentProducts) {
+        if (selectedProductData && prod.id === selectedProductData.id && selectProduct.querySelector(`option[value="${prod.id}"]`)) {
+          continue;
+        }
+        const opt = document.createElement("option");
+        opt.value = prod.id;
+        opt.textContent = `${prod.name} (${prod.sku || "Sin SKU"}) — ${prod.unitOfMeasure || "UNIDAD"}`;
+        opt.dataset.name = prod.name;
+        opt.dataset.uom = prod.unitOfMeasure || "UNIDAD";
+        opt.dataset.requiresBatch = String(prod.requiresBatch);
+        selectProduct.append(opt);
+      }
+
+      if (selectedProductData) {
+        selectProduct.value = selectedProductData.id;
+      } else {
+        selectProduct.value = "";
+      }
+    }
+
+    async function loadRowProducts(query = rowQuery, page = rowPage) {
+      if (!client) return;
+      rowCatalogLoadId++;
+      const thisLoadId = rowCatalogLoadId;
+      const thisSessionEpoch = sessionEpoch;
+      const thisConsultationId = currentConsultation?.id;
+
+      statusDiv.hidden = false;
+      statusDiv.textContent = "Cargando catálogo…";
+      errorDiv.hidden = true;
+
+      try {
+        const q = (query || "").trim();
+        rowQuery = q;
+        rowPage = page;
+        const params = new URLSearchParams();
+        params.set("active", "true");
+        params.set("page", String(page));
+        params.set("size", String(rowPageSize));
+        params.set("sortBy", "name");
+        params.set("direction", "asc");
+        if (q) {
+          params.set("query", q);
+        }
+        const response = await client.requestJson(`/api/v1/products?${params.toString()}`);
+
+        if (
+          !row.isConnected ||
+          thisSessionEpoch !== sessionEpoch ||
+          thisConsultationId !== currentConsultation?.id ||
+          thisLoadId !== rowCatalogLoadId
+        ) {
+          return;
+        }
+
+        let items = [];
+        let totalPages = 1;
+        let totalElements = 0;
+        if (Array.isArray(response?.content)) {
+          items = response.content;
+          totalPages = response.totalPages || 1;
+          totalElements = response.totalElements || items.length;
+        } else if (Array.isArray(response?.items)) {
+          items = response.items;
+          totalPages = response.totalPages || 1;
+          totalElements = response.totalElements || items.length;
+        } else if (Array.isArray(response)) {
+          items = response;
+          totalPages = 1;
+          totalElements = items.length;
+        }
+
+        rowQuery = q;
+        rowPage = page;
+        rowTotalPages = totalPages;
+        rowTotalElements = totalElements;
+        rowCurrentProducts = items;
+
+        if (items.length === 0) {
+          statusDiv.textContent = q
+            ? "No se encontraron productos en el catálogo para esta búsqueda."
+            : "No hay productos activos en el catálogo.";
+          statusDiv.hidden = false;
+        } else {
+          statusDiv.hidden = true;
+          statusDiv.textContent = "";
+        }
+        errorDiv.hidden = true;
+
+        prevBtn.disabled = rowPage <= 0;
+        nextBtn.disabled = rowPage >= rowTotalPages - 1;
+        pageInfo.textContent = `Pág. ${rowTotalPages === 0 ? 0 : rowPage + 1}/${rowTotalPages || 1}`;
+
+        if (rowQuery === "" && rowPage === 0) {
+          catalogProducts = items;
+          catalogTotalPages = totalPages;
+          catalogTotalElements = totalElements;
+          catalogProductsLoaded = true;
+          catalogProductsError = null;
+          if (elements.prescriptionItemsContainer) {
+            const rows = elements.prescriptionItemsContainer.querySelectorAll(".pc-prescription-item-row");
+            rows.forEach((r) => {
+              if (r !== row && typeof r._syncWithCatalogInitialPage === "function") {
+                r._syncWithCatalogInitialPage(items, totalPages, totalElements);
+              }
+            });
+          }
+        }
+
+        renderRowProductOptions();
+      } catch (err) {
+        if (
+          !row.isConnected ||
+          thisSessionEpoch !== sessionEpoch ||
+          thisConsultationId !== currentConsultation?.id ||
+          thisLoadId !== rowCatalogLoadId
+        ) {
+          return;
+        }
+        statusDiv.hidden = true;
+        errorDiv.hidden = false;
+        errorSpan.textContent = err?.message || "Error al cargar el catálogo de productos.";
+      }
+    }
+
+    row._syncWithCatalogInitialPage = (products, totalPages, totalElements) => {
+      if (rowQuery === "" && rowPage === 0) {
+        rowCurrentProducts = [...products];
+        rowTotalPages = totalPages;
+        rowTotalElements = totalElements;
+        statusDiv.hidden = true;
+        statusDiv.textContent = "";
+        errorDiv.hidden = true;
+        prevBtn.disabled = rowPage <= 0;
+        nextBtn.disabled = rowPage >= rowTotalPages - 1;
+        pageInfo.textContent = `Pág. ${rowTotalPages === 0 ? 0 : rowPage + 1}/${rowTotalPages || 1}`;
+        renderRowProductOptions();
+      }
+    };
+
+    row._onCatalogInitialLoadStart = () => {
+      if (rowQuery === "" && rowPage === 0) {
+        statusDiv.hidden = false;
+        statusDiv.textContent = "Cargando catálogo…";
+        errorDiv.hidden = true;
+      }
+    };
+
+    row._onCatalogInitialLoadEmpty = () => {
+      if (rowQuery === "" && rowPage === 0) {
+        rowCurrentProducts = [];
+        rowTotalPages = 1;
+        rowTotalElements = 0;
+        statusDiv.hidden = false;
+        statusDiv.textContent = "No hay productos activos en el catálogo.";
+        errorDiv.hidden = true;
+        prevBtn.disabled = true;
+        nextBtn.disabled = true;
+        pageInfo.textContent = "Pág. 1/1";
+        renderRowProductOptions();
+      }
+    };
+
+    row._onCatalogInitialLoadError = (err) => {
+      if (rowQuery === "" && rowPage === 0) {
+        statusDiv.hidden = true;
+        statusDiv.textContent = "";
+        errorDiv.hidden = false;
+        errorSpan.textContent = err?.message || "Error al cargar el catálogo de productos.";
+      }
+    };
+
+    searchBtn.addEventListener("click", () => {
+      loadRowProducts(searchInput.value.trim(), 0);
+    });
+    searchInput.addEventListener("keydown", (evt) => {
+      if (evt.key === "Enter") {
+        evt.preventDefault();
+        loadRowProducts(searchInput.value.trim(), 0);
+      }
+    });
+    prevBtn.addEventListener("click", () => {
+      if (rowPage > 0) {
+        loadRowProducts(rowQuery, rowPage - 1);
+      }
+    });
+    nextBtn.addEventListener("click", () => {
+      if (rowPage < rowTotalPages - 1) {
+        loadRowProducts(rowQuery, rowPage + 1);
+      }
+    });
+    retryBtn.addEventListener("click", () => {
+      loadRowProducts(rowQuery, rowPage);
+    });
+
+    renderRowProductOptions();
+    prevBtn.disabled = rowPage <= 0;
+    nextBtn.disabled = rowPage >= rowTotalPages - 1;
+    pageInfo.textContent = `Pág. ${rowTotalPages === 0 ? 0 : rowPage + 1}/${rowTotalPages || 1}`;
 
     // 1. Medication name
     const colName = document.createElement("div");
@@ -1919,10 +2290,7 @@ export function createConsultationEvaluationController({
     let isNameManuallyEdited = false;
 
     if (initialData.medicationName) {
-      const initialProduct = initialData.productId
-        ? catalogProducts.find((p) => p.id === initialData.productId)
-        : null;
-      if (initialProduct && initialProduct.name === initialData.medicationName) {
+      if (selectedProductData && selectedProductData.name === initialData.medicationName) {
         lastAutoCompletedName = initialData.medicationName;
         isNameManuallyEdited = false;
       } else {
@@ -2170,7 +2538,34 @@ export function createConsultationEvaluationController({
       }
     }
 
-    selectProduct.addEventListener("change", updateProductSelectionState);
+    selectProduct.addEventListener("change", () => {
+      const selectedId = selectProduct.value;
+      if (!selectedId) {
+        selectedProductData = null;
+      } else {
+        const found = rowCurrentProducts.find((p) => p.id === selectedId) ||
+          (selectedProductData && selectedProductData.id === selectedId ? selectedProductData : null);
+        if (found) {
+          selectedProductData = {
+            id: found.id,
+            name: found.name,
+            sku: found.sku || "",
+            unitOfMeasure: found.unitOfMeasure || found.uom || "UNIDAD",
+            requiresBatch: found.requiresBatch === true || found.requiresBatch === "true"
+          };
+        } else {
+          const selectedOpt = selectProduct.selectedOptions[0];
+          selectedProductData = {
+            id: selectedId,
+            name: selectedOpt?.dataset?.name || "Producto",
+            sku: "",
+            unitOfMeasure: selectedOpt?.dataset?.uom || "UNIDAD",
+            requiresBatch: selectedOpt?.dataset?.requiresBatch === "true"
+          };
+        }
+      }
+      updateProductSelectionState();
+    });
     updateProductSelectionState();
 
     grid.append(colProduct, colName, colQty, colBatch, colDose, colFreq, colDur, colRoute, colInst);
@@ -2199,6 +2594,30 @@ export function createConsultationEvaluationController({
         removeBtn.disabled = count <= 1;
         removeBtn.setAttribute("aria-label", `Eliminar Medicamento ${itemNumber}`);
         removeBtn.title = `Eliminar Medicamento ${itemNumber}`;
+      }
+      const searchInput = row.querySelector(".pc-prescription-item-search");
+      if (searchInput) {
+        searchInput.setAttribute("aria-label", `Buscar en catálogo para Medicamento ${itemNumber}`);
+      }
+      const searchBtn = row.querySelector(".pc-prescription-item-search-btn");
+      if (searchBtn) {
+        searchBtn.setAttribute("aria-label", `Buscar productos en catálogo para Medicamento ${itemNumber}`);
+      }
+      const navGroup = row.querySelector(".pc-prescription-item-pagination [role='group']");
+      if (navGroup) {
+        navGroup.setAttribute("aria-label", `Paginación de catálogo para Medicamento ${itemNumber}`);
+      }
+      const prevBtn = row.querySelector(".pc-prescription-item-prev-btn");
+      if (prevBtn) {
+        prevBtn.setAttribute("aria-label", `Página anterior de catálogo para Medicamento ${itemNumber}`);
+      }
+      const nextBtn = row.querySelector(".pc-prescription-item-next-btn");
+      if (nextBtn) {
+        nextBtn.setAttribute("aria-label", `Página siguiente de catálogo para Medicamento ${itemNumber}`);
+      }
+      const retryBtn = row.querySelector(".pc-prescription-item-catalog-retry-btn");
+      if (retryBtn) {
+        retryBtn.setAttribute("aria-label", `Reintentar carga de catálogo para Medicamento ${itemNumber}`);
       }
     });
   }

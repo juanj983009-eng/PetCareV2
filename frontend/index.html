@@ -2475,9 +2475,25 @@
           </div>
           <div class="col-12 col-md-6">
             <label class="form-label" for="stock-entry-product">Producto <span class="text-danger">*</span></label>
+            <div class="input-group input-group-sm mb-1">
+              <input type="search" id="stock-entry-product-search" class="form-control" placeholder="Buscar por nombre o SKU…" aria-label="Buscar producto por nombre o SKU">
+              <button id="stock-entry-product-search-btn" class="btn btn-outline-secondary" type="button" aria-label="Buscar producto">Buscar</button>
+            </div>
             <select id="stock-entry-product" class="form-select" required aria-describedby="stock-entry-product-feedback">
               <option value="">Selecciona un producto…</option>
             </select>
+            <div class="d-flex align-items-center justify-content-between mt-1">
+              <div class="btn-group btn-group-sm" role="group" aria-label="Paginación de productos de entrada">
+                <button id="stock-entry-product-prev-btn" class="btn btn-outline-secondary" type="button" aria-label="Página anterior de productos de entrada" disabled>◀</button>
+                <button id="stock-entry-product-next-btn" class="btn btn-outline-secondary" type="button" aria-label="Página siguiente de productos de entrada" disabled>▶</button>
+              </div>
+              <span id="stock-entry-product-page-info" class="small text-secondary" aria-live="polite">Pág. 1/1</span>
+            </div>
+            <div id="stock-entry-product-status" class="form-text small text-secondary" aria-live="polite" hidden></div>
+            <div id="stock-entry-product-error" class="alert alert-danger py-1 px-2 my-1 small d-flex justify-content-between align-items-center" role="alert" hidden>
+              <span id="stock-entry-product-error-text">Error al cargar productos.</span>
+              <button id="stock-entry-product-retry-btn" class="btn btn-link btn-sm p-0 text-danger" type="button">Reintentar</button>
+            </div>
             <div id="stock-entry-product-feedback" class="invalid-feedback">Selecciona el producto.</div>
           </div>
           <div class="col-12 col-md-6">

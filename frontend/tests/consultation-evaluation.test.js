@@ -1,5 +1,5 @@
 import { ApiRequestError } from "../assets/js/api-client.js";
-import { createConsultationEvaluationController } from "../assets/js/consultation-evaluation-controller.js?v=f02";
+import { createConsultationEvaluationController } from "../assets/js/consultation-evaluation-controller.js?v=f03_v4";
 
 const CONSULTATION_ID = "11111111-aaaa-4111-8111-111111111111";
 const VET_ID = "22222222-bbbb-4222-8222-222222222222";
@@ -3023,7 +3023,7 @@ test("HU-030: selección de producto de catálogo carga disponibilidad en sede y
           prescriptions: []
         };
       }
-      if (url === "/api/v1/products?active=true&size=100") {
+      if (url.startsWith("/api/v1/products")) {
         return {
           content: catalogList,
           page: 0,
@@ -3097,7 +3097,7 @@ test("HU-030: emisión de prescripción con producto de catálogo envía product
           prescriptions: []
         };
       }
-      if (url === "/api/v1/products?active=true&size=100") {
+      if (url.startsWith("/api/v1/products")) {
         return {
           content: [{ id: productId, name: "Meloxicam Gotas", unitOfMeasure: "FRASCO", requiresBatch: true }],
           page: 0,
@@ -3205,7 +3205,7 @@ test("HU-030: renderizado de prescripción muestra badges de dispensado, pendien
           prescriptions: prescData
         };
       }
-      if (url === "/api/v1/products?active=true&size=100") {
+      if (url.startsWith("/api/v1/products")) {
         return {
           content: [],
           page: 0,
@@ -3257,7 +3257,7 @@ test("HU-030: updateProductSelectionState limpia inmediatamente opciones y desca
           prescriptions: []
         };
       }
-      if (url === "/api/v1/products?active=true&size=100") {
+      if (url.startsWith("/api/v1/products")) {
         return {
           content: [
             { id: prodSlow, name: "Producto Lento", requiresBatch: true },
@@ -3354,7 +3354,7 @@ test("HU-030: updateProductSelectionState descarta respuestas fallidas tardías 
           prescriptions: []
         };
       }
-      if (url === "/api/v1/products?active=true&size=100") {
+      if (url.startsWith("/api/v1/products")) {
         return {
           content: [{ id: prodId, name: "Producto Error", requiresBatch: true }],
           page: 0,
@@ -3432,7 +3432,7 @@ test("HU-030: updateProductSelectionState descarta respuestas tras eliminación 
           prescriptions: []
         };
       }
-      if (url === "/api/v1/products?active=true&size=100") {
+      if (url.startsWith("/api/v1/products")) {
         return {
           content: [{ id: prodId, name: "Producto Sesión", requiresBatch: false }],
           page: 0,
@@ -3500,7 +3500,7 @@ test("HU-030: updateProductSelectionState sincroniza nombre autocompletado A -> 
           prescriptions: []
         };
       }
-      if (url === "/api/v1/products?active=true&size=100") {
+      if (url.startsWith("/api/v1/products")) {
         return {
           content: [prodA, prodB],
           page: 0,
@@ -3649,7 +3649,7 @@ test("F01: catálogo consume content conforme al contrato de ProductPageResponse
           prescriptions: []
         };
       }
-      if (url === "/api/v1/products?active=true&size=100") {
+      if (url.startsWith("/api/v1/products")) {
         return catalogResponse;
       }
       if (url === `/api/v1/inventory/branches/${branchId}/products/${prodId}/availability`) {
@@ -3734,7 +3734,7 @@ test("F01: catálogo con content vacío no añade opciones espurias y conserva o
           prescriptions: []
         };
       }
-      if (url === "/api/v1/products?active=true&size=100") {
+      if (url.startsWith("/api/v1/products")) {
         return {
           content: [],
           page: 0,
@@ -3824,7 +3824,7 @@ test("F01: respuesta tardía de catálogo tras cambiar de consulta se descarta y
           prescriptions: []
         };
       }
-      if (url === "/api/v1/products?active=true&size=100") {
+      if (url.startsWith("/api/v1/products")) {
         productCalls++;
         if (productCalls === 1) {
           return c1ProductsPromise;
@@ -3903,7 +3903,7 @@ test("F01: respuesta tardía de catálogo tras sessionEnded se descarta y no alt
           prescriptions: []
         };
       }
-      if (url === "/api/v1/products?active=true&size=100") {
+      if (url.startsWith("/api/v1/products")) {
         return slowProductsPromise;
       }
       throw new Error(`URL no manejada: ${url}`);
@@ -3957,7 +3957,7 @@ test("F02: controles dinámicos de prescripción tienen IDs únicos y etiquetas 
           prescriptions: []
         };
       }
-      if (url === "/api/v1/products?active=true&size=100") {
+      if (url.startsWith("/api/v1/products")) {
         return {
           content: [{ id: prodId, sku: "MED-01", name: "Amoxicilina", unitOfMeasure: "TABLETA", requiresBatch: true }],
           page: 0,
@@ -4065,7 +4065,7 @@ test("F02: varias filas, eliminación intermedia y nueva inserción mantienen nu
           prescriptions: []
         };
       }
-      if (url === "/api/v1/products?active=true&size=100") {
+      if (url.startsWith("/api/v1/products")) {
         return { content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 };
       }
       throw new Error(`URL no manejada: ${url}`);
@@ -4172,7 +4172,7 @@ test("F02: botón de eliminación identifica el medicamento y transfiere el foco
           prescriptions: []
         };
       }
-      if (url === "/api/v1/products?active=true&size=100") {
+      if (url.startsWith("/api/v1/products")) {
         return { content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 };
       }
       throw new Error(`URL no manejada: ${url}`);
@@ -4242,7 +4242,7 @@ test("F02: validación asocia mensajes de error mediante aria-describedby y la l
           prescriptions: []
         };
       }
-      if (url === "/api/v1/products?active=true&size=100") {
+      if (url.startsWith("/api/v1/products")) {
         return { content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 };
       }
       throw new Error(`URL no manejada: ${url}`);
@@ -4334,7 +4334,7 @@ test("F02: controles condicionales (cantidad y lote) ocultos no son accesibles p
           prescriptions: []
         };
       }
-      if (url === "/api/v1/products?active=true&size=100") {
+      if (url.startsWith("/api/v1/products")) {
         return {
           content: [{ id: prodId, sku: "MED-AMX", name: "Amoxicilina", unitOfMeasure: "TABLETA", requiresBatch: true }],
           page: 0,
@@ -4448,6 +4448,850 @@ test("F02: controles condicionales (cantidad y lote) ocultos no son accesibles p
   equal(postedBodies.length, 2);
 
   controller.destroy();
+});
+
+test("F03 - Búsqueda remota por nombre/SKU y paginación en recetas para productos más allá de los primeros 100", async () => {
+  const CONSULTATION_ID = "00000000-0000-4000-8000-000000000001";
+  const branchId = "00000000-0000-4000-8000-000000000010";
+  const requestedUrls = [];
+
+  const client = {
+    requestJson: async (url) => {
+      requestedUrls.push(url);
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}`) {
+        return {
+          id: CONSULTATION_ID,
+          branchId,
+          veterinarianId: "vet-1",
+          status: "BORRADOR",
+          reason: "Control F03",
+          diagnoses: [],
+          prescriptions: []
+        };
+      }
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}/diagnoses`) return [];
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}/prescriptions`) return [];
+      if (url.includes(`/api/v1/inventory/branches/${branchId}/products/prod-150-id/availability`)) {
+        return { currentStock: 12.00, availableBatches: [{ id: "batch-150", batchNumber: "LOT-150", expirationDate: "2027-01-01", availableQuantity: 12 }] };
+      }
+      if (url.includes("query=Ketoprofeno")) {
+        return {
+          content: [
+            {
+              id: "prod-150-id",
+              sku: "MED-KETO-150",
+              name: "Ketoprofeno 100mg",
+              unitOfMeasure: "Tableta",
+              requiresBatch: true,
+              active: true
+            }
+          ],
+          page: 0,
+          size: 20,
+          totalElements: 1,
+          totalPages: 1
+        };
+      }
+      if (url.includes("page=1")) {
+        return {
+          content: [
+            {
+              id: "prod-p1-item",
+              sku: "MED-P1-01",
+              name: "Producto en Pagina Uno",
+              unitOfMeasure: "Frasco",
+              requiresBatch: false,
+              active: true
+            }
+          ],
+          page: 1,
+          size: 20,
+          totalElements: 40,
+          totalPages: 2
+        };
+      }
+      return {
+        content: [
+          {
+            id: "prod-p0-item",
+            sku: "MED-P0-01",
+            name: "Producto Inicial 0",
+            unitOfMeasure: "Vial",
+            requiresBatch: false,
+            active: true
+          }
+        ],
+        page: 0,
+        size: 20,
+        totalElements: 40,
+        totalPages: 2
+      };
+    }
+  };
+
+  const controller = createConsultationEvaluationController({ document, client, onBackToAppointments: () => {} });
+  try {
+    controller.sessionReady({ userId: "vet-1", authorities: ["CONSULTATION_READ", "CONSULTATION_UPDATE"] });
+    await controller.openEvaluation(CONSULTATION_ID);
+    await flushPromises();
+
+    document.querySelector("#prescription-add-button").click();
+    await flushPromises();
+
+    const row = document.querySelector(".pc-prescription-item-row");
+    const searchInput = row.querySelector(".pc-prescription-item-search");
+    const searchBtn = row.querySelector(".pc-prescription-item-search-btn");
+    const prodSelect = row.querySelector(".pc-prescription-item-product");
+    const prevBtn = row.querySelector(".pc-prescription-item-prev-btn");
+    const nextBtn = row.querySelector(".pc-prescription-item-next-btn");
+    const pageInfo = row.querySelector(".pc-prescription-item-page-info");
+    const nameInput = row.querySelector(".pc-prescription-item-name");
+    const stockBadge = row.querySelector(".pc-prescription-item-stock-badge");
+
+    assert(searchInput != null, "Debe existir input de búsqueda por fila");
+    assert(searchBtn != null, "Debe existir botón de búsqueda por fila");
+    equal(prevBtn.disabled, true);
+    equal(nextBtn.disabled, false);
+    assert(pageInfo.textContent.includes("1/2"), "Debe indicar Pág. 1/2");
+    equal(searchInput.getAttribute("aria-label"), "Buscar en catálogo para Medicamento 1");
+
+    // Buscar producto lejano (Ketoprofeno)
+    searchInput.value = "Ketoprofeno";
+    searchBtn.click();
+    await flushPromises();
+
+    assert(requestedUrls.some((u) => u.includes("query=Ketoprofeno")), "Debe consultar con query=Ketoprofeno");
+    equal(prodSelect.options.length, 2);
+    equal(prodSelect.options[1].value, "prod-150-id");
+
+    // Seleccionar producto 150
+    prodSelect.value = "prod-150-id";
+    prodSelect.dispatchEvent(new Event("change"));
+    await flushPromises();
+
+    equal(nameInput.value, "Ketoprofeno 100mg");
+    assert(stockBadge.textContent.includes("Stock: 12"), "Debe mostrar stock consultado");
+
+    // Avanzar de página: el botón anterior se habilita
+    searchInput.value = "";
+    searchBtn.click();
+    await flushPromises();
+
+    nextBtn.click();
+    await flushPromises();
+
+    assert(requestedUrls.some((u) => u.includes("page=1")), "Debe solicitar página 1");
+    equal(prevBtn.disabled, false);
+    equal(nextBtn.disabled, true);
+    assert(pageInfo.textContent.includes("2/2"), "Debe indicar Pág. 2/2");
+  } finally {
+    controller.destroy();
+  }
+});
+
+test("F03 - Independencia estricta entre múltiples filas de receta: búsqueda, página y selección no interfieren", async () => {
+  const CONSULTATION_ID = "00000000-0000-4000-8000-000000000002";
+  const branchId = "00000000-0000-4000-8000-000000000010";
+
+  const client = {
+    requestJson: async (url) => {
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}`) {
+        return {
+          id: CONSULTATION_ID,
+          branchId,
+          veterinarianId: "vet-1",
+          status: "BORRADOR",
+          reason: "Control F03 Independencia",
+          diagnoses: [],
+          prescriptions: []
+        };
+      }
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}/diagnoses`) return [];
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}/prescriptions`) return [];
+      if (url.includes("/availability")) {
+        return { currentStock: 10, availableBatches: [] };
+      }
+      if (url.includes("query=RowOneSpecial")) {
+        return {
+          content: [
+            { id: "prod-r1", sku: "SKU-R1", name: "Producto Fila 1", unitOfMeasure: "Unidad", requiresBatch: false, active: true }
+          ],
+          page: 0,
+          size: 20,
+          totalElements: 1,
+          totalPages: 1
+        };
+      }
+      if (url.includes("query=RowTwoSpecial")) {
+        return {
+          content: [
+            { id: "prod-r2", sku: "SKU-R2", name: "Producto Fila 2", unitOfMeasure: "Frasco", requiresBatch: false, active: true }
+          ],
+          page: 0,
+          size: 20,
+          totalElements: 1,
+          totalPages: 1
+        };
+      }
+      return {
+        content: [
+          { id: "prod-base", sku: "SKU-BASE", name: "Producto Base", unitOfMeasure: "Unidad", requiresBatch: false, active: true }
+        ],
+        page: 0,
+        size: 20,
+        totalElements: 1,
+        totalPages: 1
+      };
+    }
+  };
+
+  const controller = createConsultationEvaluationController({ document, client, onBackToAppointments: () => {} });
+  try {
+    controller.sessionReady({ userId: "vet-1", authorities: ["CONSULTATION_READ", "CONSULTATION_UPDATE"] });
+    await controller.openEvaluation(CONSULTATION_ID);
+    await flushPromises();
+
+    document.querySelector("#prescription-add-button").click();
+    await flushPromises();
+    document.querySelector("#prescription-add-item-row-button").click();
+    await flushPromises();
+
+    const rows = document.querySelectorAll(".pc-prescription-item-row");
+    equal(rows.length, 2);
+
+    const row1 = rows[0];
+    const row2 = rows[1];
+
+    const search1 = row1.querySelector(".pc-prescription-item-search");
+    const searchBtn1 = row1.querySelector(".pc-prescription-item-search-btn");
+    const prodSelect1 = row1.querySelector(".pc-prescription-item-product");
+    const nameInput1 = row1.querySelector(".pc-prescription-item-name");
+
+    const search2 = row2.querySelector(".pc-prescription-item-search");
+    const searchBtn2 = row2.querySelector(".pc-prescription-item-search-btn");
+    const prodSelect2 = row2.querySelector(".pc-prescription-item-product");
+    const nameInput2 = row2.querySelector(".pc-prescription-item-name");
+
+    // Row 1 busca RowOneSpecial
+    search1.value = "RowOneSpecial";
+    searchBtn1.click();
+    await flushPromises();
+
+    prodSelect1.value = "prod-r1";
+    prodSelect1.dispatchEvent(new Event("change"));
+    await flushPromises();
+
+    equal(nameInput1.value, "Producto Fila 1");
+    equal(search2.value, "", "La búsqueda en fila 1 no debe afectar a fila 2");
+    equal(prodSelect2.value, "", "La selección en fila 1 no debe afectar a fila 2");
+
+    // Row 2 busca RowTwoSpecial
+    search2.value = "RowTwoSpecial";
+    searchBtn2.click();
+    await flushPromises();
+
+    prodSelect2.value = "prod-r2";
+    prodSelect2.dispatchEvent(new Event("change"));
+    await flushPromises();
+
+    equal(nameInput2.value, "Producto Fila 2");
+    equal(search1.value, "RowOneSpecial", "La búsqueda en fila 1 debe mantenerse intacta");
+    equal(prodSelect1.value, "prod-r1", "La selección en fila 1 debe mantenerse intacta");
+    equal(nameInput1.value, "Producto Fila 1", "El nombre en fila 1 debe mantenerse intacto");
+
+    // Verificar accesibilidad actualizada
+    equal(row1.getAttribute("aria-label"), "Medicamento 1");
+    equal(row2.getAttribute("aria-label"), "Medicamento 2");
+    equal(search1.getAttribute("aria-label"), "Buscar en catálogo para Medicamento 1");
+    equal(search2.getAttribute("aria-label"), "Buscar en catálogo para Medicamento 2");
+  } finally {
+    controller.destroy();
+  }
+});
+
+test("F03 - Conservar selección, dosis, cantidad y lote al cambiar de página o buscar sin emitir cambio destructivo", async () => {
+  const CONSULTATION_ID = "00000000-0000-4000-8000-000000000003";
+  const branchId = "00000000-0000-4000-8000-000000000010";
+
+  const client = {
+    requestJson: async (url) => {
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}`) {
+        return {
+          id: CONSULTATION_ID,
+          branchId,
+          veterinarianId: "vet-1",
+          status: "BORRADOR",
+          reason: "Control F03 Preservación",
+          diagnoses: [],
+          prescriptions: []
+        };
+      }
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}/diagnoses`) return [];
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}/prescriptions`) return [];
+      if (url.includes(`/api/v1/inventory/branches/${branchId}/products/prod-persistent/availability`)) {
+        return {
+          currentStock: 50,
+          availableBatches: [
+            { id: "batch-p1", batchNumber: "LOT-PERSIST-1", expirationDate: "2027-06-30", availableQuantity: 30 }
+          ]
+        };
+      }
+      if (url.includes("query=Persistente")) {
+        return {
+          content: [
+            { id: "prod-persistent", sku: "MED-PERSIST", name: "Producto Persistente", unitOfMeasure: "Frasco", requiresBatch: true, active: true }
+          ],
+          page: 0,
+          size: 20,
+          totalElements: 1,
+          totalPages: 1
+        };
+      }
+      if (url.includes("page=1")) {
+        return {
+          content: [
+            { id: "prod-other-p1", sku: "MED-OTH", name: "Otro Producto Pág 1", unitOfMeasure: "Caja", requiresBatch: false, active: true }
+          ],
+          page: 1,
+          size: 20,
+          totalElements: 40,
+          totalPages: 2
+        };
+      }
+      return {
+        content: [
+          { id: "prod-other-p0", sku: "MED-OTH-0", name: "Otro Producto Pág 0", unitOfMeasure: "Caja", requiresBatch: false, active: true }
+        ],
+        page: 0,
+        size: 20,
+        totalElements: 40,
+        totalPages: 2
+      };
+    }
+  };
+
+  const controller = createConsultationEvaluationController({ document, client, onBackToAppointments: () => {} });
+  try {
+    controller.sessionReady({ userId: "vet-1", authorities: ["CONSULTATION_READ", "CONSULTATION_UPDATE"] });
+    await controller.openEvaluation(CONSULTATION_ID);
+    await flushPromises();
+
+    document.querySelector("#prescription-add-button").click();
+    await flushPromises();
+
+    const row = document.querySelector(".pc-prescription-item-row");
+    const searchInput = row.querySelector(".pc-prescription-item-search");
+    const searchBtn = row.querySelector(".pc-prescription-item-search-btn");
+    const prodSelect = row.querySelector(".pc-prescription-item-product");
+    const nextBtn = row.querySelector(".pc-prescription-item-next-btn");
+    const nameInput = row.querySelector(".pc-prescription-item-name");
+    const qtyInput = row.querySelector(".pc-prescription-item-quantity");
+    const batchSelect = row.querySelector(".pc-prescription-item-batch");
+    const doseInput = row.querySelector(".pc-prescription-item-dosage");
+    const freqInput = row.querySelector(".pc-prescription-item-frequency");
+    const durInput = row.querySelector(".pc-prescription-item-duration");
+
+    // Buscar y seleccionar producto persistente
+    searchInput.value = "Persistente";
+    searchBtn.click();
+    await flushPromises();
+
+    prodSelect.value = "prod-persistent";
+    prodSelect.dispatchEvent(new Event("change"));
+    await flushPromises();
+
+    // Completar campos dependientes
+    qtyInput.value = "3";
+    batchSelect.value = "batch-p1";
+    doseInput.value = "5 ml";
+    freqInput.value = "Cada 8 horas";
+    durInput.value = "5 días";
+
+    equal(nameInput.value, "Producto Persistente");
+    equal(batchSelect.value, "batch-p1");
+
+    // Limpiar búsqueda y cambiar de página: el producto y todos los campos deben conservarse
+    searchInput.value = "";
+    searchBtn.click();
+    await flushPromises();
+
+    equal(prodSelect.value, "prod-persistent", "El valor del producto debe conservarse al limpiar búsqueda");
+    equal(nameInput.value, "Producto Persistente", "El nombre del medicamento no debe alterarse");
+    equal(qtyInput.value, "3", "La cantidad no debe alterarse");
+    equal(batchSelect.value, "batch-p1", "El lote seleccionado no debe resetearse");
+    equal(doseInput.value, "5 ml", "La dosis no debe alterarse");
+
+    // Navegar a página 1
+    nextBtn.click();
+    await flushPromises();
+
+    equal(prodSelect.value, "prod-persistent", "El valor del producto debe conservarse en página 1");
+    equal(qtyInput.value, "3", "La cantidad debe conservarse en página 1");
+    equal(batchSelect.value, "batch-p1", "El lote debe conservarse en página 1");
+  } finally {
+    controller.destroy();
+  }
+});
+
+test("F03 - Estado vacío y error de red con reintento por fila en receta", async () => {
+  const CONSULTATION_ID = "00000000-0000-4000-8000-000000000004";
+  const branchId = "00000000-0000-4000-8000-000000000010";
+  let networkFails = false;
+
+  const client = {
+    requestJson: async (url) => {
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}`) {
+        return {
+          id: CONSULTATION_ID,
+          branchId,
+          veterinarianId: "vet-1",
+          status: "BORRADOR",
+          reason: "Control F03 Errores",
+          diagnoses: [],
+          prescriptions: []
+        };
+      }
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}/diagnoses`) return [];
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}/prescriptions`) return [];
+      if (networkFails) {
+        throw new Error("Fallo de red en catálogo");
+      }
+      if (url.includes("query=nada")) {
+        return {
+          content: [],
+          page: 0,
+          size: 20,
+          totalElements: 0,
+          totalPages: 0
+        };
+      }
+      return {
+        content: [
+          { id: "prod-reintento", sku: "MED-RETRY", name: "Producto Recuperado", unitOfMeasure: "Unidad", requiresBatch: false, active: true }
+        ],
+        page: 0,
+        size: 20,
+        totalElements: 1,
+        totalPages: 1
+      };
+    }
+  };
+
+  const controller = createConsultationEvaluationController({ document, client, onBackToAppointments: () => {} });
+  try {
+    controller.sessionReady({ userId: "vet-1", authorities: ["CONSULTATION_READ", "CONSULTATION_UPDATE"] });
+    await controller.openEvaluation(CONSULTATION_ID);
+    await flushPromises();
+
+    document.querySelector("#prescription-add-button").click();
+    await flushPromises();
+
+    const row = document.querySelector(".pc-prescription-item-row");
+    const searchInput = row.querySelector(".pc-prescription-item-search");
+    const searchBtn = row.querySelector(".pc-prescription-item-search-btn");
+    const statusDiv = row.querySelector(".pc-prescription-item-catalog-status");
+    const errorDiv = row.querySelector(".pc-prescription-item-catalog-error");
+    const retryBtn = row.querySelector(".pc-prescription-item-catalog-retry-btn");
+
+    // Búsqueda vacía
+    searchInput.value = "nada";
+    searchBtn.click();
+    await flushPromises();
+
+    equal(statusDiv.hidden, false);
+    assert(statusDiv.textContent.includes("No se encontraron productos"), "Debe informar que no se encontraron productos");
+    equal(errorDiv.hidden, true);
+
+    // Fallo de red
+    searchInput.value = "reintento";
+    networkFails = true;
+    searchBtn.click();
+    await flushPromises();
+
+    equal(errorDiv.hidden, false, "Debe mostrar alerta de error");
+    assert(errorDiv.textContent.includes("Fallo de red en catálogo"), "Debe mostrar el mensaje de error");
+
+    // Reintento exitoso
+    networkFails = false;
+    retryBtn.click();
+    await flushPromises();
+
+    equal(errorDiv.hidden, true, "La alerta de error debe ocultarse tras reintento exitoso");
+    const prodSelect = row.querySelector(".pc-prescription-item-product");
+    equal(prodSelect.options.length, 2);
+    equal(prodSelect.options[1].value, "prod-reintento");
+  } finally {
+    controller.destroy();
+  }
+});
+
+test("F03 - Protección contra respuestas tardías o desordenadas por fila, consulta y sesión", async () => {
+  const CONSULTATION_ID_1 = "00000000-0000-4000-8000-000000000005";
+  const CONSULTATION_ID_2 = "00000000-0000-4000-8000-000000000006";
+  const branchId = "00000000-0000-4000-8000-000000000010";
+
+  let resolveSlowSearch;
+  const slowSearchPromise = new Promise((resolve) => {
+    resolveSlowSearch = resolve;
+  });
+
+  const client = {
+    requestJson: async (url) => {
+      if (url.startsWith("/api/v1/consultations/")) {
+        const id = url.includes(CONSULTATION_ID_1) ? CONSULTATION_ID_1 : CONSULTATION_ID_2;
+        return {
+          id,
+          branchId,
+          veterinarianId: "vet-1",
+          status: "BORRADOR",
+          reason: "Control F03 Respuestas Tardías",
+          diagnoses: [],
+          prescriptions: []
+        };
+      }
+      if (url.includes("/diagnoses") || url.includes("/prescriptions")) return [];
+      if (url.includes("query=BusquedaLenta")) {
+        return slowSearchPromise;
+      }
+      return {
+        content: [
+          { id: "prod-rapido", sku: "MED-RAPID", name: "Producto Rápido", unitOfMeasure: "Unidad", requiresBatch: false, active: true }
+        ],
+        page: 0,
+        size: 20,
+        totalElements: 1,
+        totalPages: 1
+      };
+    }
+  };
+
+  const controller = createConsultationEvaluationController({ document, client, onBackToAppointments: () => {} });
+  try {
+    controller.sessionReady({ userId: "vet-1", authorities: ["CONSULTATION_READ", "CONSULTATION_UPDATE"] });
+    await controller.openEvaluation(CONSULTATION_ID_1);
+    await flushPromises();
+
+    document.querySelector("#prescription-add-button").click();
+    await flushPromises();
+
+    const row = document.querySelector(".pc-prescription-item-row");
+    const searchInput = row.querySelector(".pc-prescription-item-search");
+    const searchBtn = row.querySelector(".pc-prescription-item-search-btn");
+    const prodSelect = row.querySelector(".pc-prescription-item-product");
+
+    // Iniciar búsqueda lenta
+    searchInput.value = "BusquedaLenta";
+    searchBtn.click();
+    await flushPromises();
+
+    // Inmediatamente iniciar búsqueda rápida (descartando la lenta)
+    searchInput.value = "Rapido";
+    searchBtn.click();
+    await flushPromises();
+
+    equal(prodSelect.options.length, 2);
+    equal(prodSelect.options[1].value, "prod-rapido");
+
+    // Resolver la respuesta lenta después
+    resolveSlowSearch({
+      content: [
+        { id: "prod-lento", sku: "MED-SLOW", name: "Producto Lento", unitOfMeasure: "Unidad", requiresBatch: false, active: true }
+      ],
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1
+    });
+    await flushPromises();
+
+    // La respuesta lenta no debe haber sobrescrito la rápida
+    equal(prodSelect.options.length, 2);
+    equal(prodSelect.options[1].value, "prod-rapido");
+  } finally {
+    controller.destroy();
+  }
+});
+
+test("F03 - Emisión exitosa de prescripción con producto de catálogo remoto y medicamento externo en la misma receta", async () => {
+  const CONSULTATION_ID = "00000000-0000-4000-8000-000000000007";
+  const branchId = "00000000-0000-4000-8000-000000000010";
+  let savedPrescriptionPayload = null;
+
+  const client = {
+    requestJson: async (url, options = {}) => {
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}`) {
+        return {
+          id: CONSULTATION_ID,
+          branchId,
+          veterinarianId: "vet-1",
+          status: "BORRADOR",
+          reason: "Control F03 Emisión",
+          diagnoses: [],
+          prescriptions: []
+        };
+      }
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}/diagnoses`) return [];
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}/prescriptions`) {
+        if (options.method === "POST") {
+          savedPrescriptionPayload = JSON.parse(options.body);
+          return {
+            id: "rx-new-id",
+            consultationId: CONSULTATION_ID,
+            veterinarianId: "vet-1",
+            items: savedPrescriptionPayload.items,
+            generalInstructions: savedPrescriptionPayload.generalInstructions,
+            issuedAt: "2026-11-19T11:00:00Z"
+          };
+        }
+        return [];
+      }
+      if (url.includes("/availability")) {
+        return { currentStock: 20, availableBatches: [{ id: "batch-remoto-01", batchNumber: "LOT-REM-01", availableQuantity: 20 }] };
+      }
+      if (url.includes("query=Remoto")) {
+        return {
+          content: [
+            { id: "prod-remoto-id", sku: "MED-REMOTO", name: "Amoxicilina Remota 500mg", unitOfMeasure: "Frasco", requiresBatch: true, active: true }
+          ],
+          page: 0,
+          size: 20,
+          totalElements: 1,
+          totalPages: 1
+        };
+      }
+      return {
+        content: [],
+        page: 0,
+        size: 20,
+        totalElements: 0,
+        totalPages: 0
+      };
+    }
+  };
+
+  const controller = createConsultationEvaluationController({ document, client, onBackToAppointments: () => {} });
+  try {
+    controller.sessionReady({ userId: "vet-1", authorities: ["CONSULTATION_READ", "CONSULTATION_UPDATE"] });
+    await controller.openEvaluation(CONSULTATION_ID);
+    await flushPromises();
+
+    document.querySelector("#prescription-add-button").click();
+    await flushPromises();
+
+    // Fila 1: Producto remoto de catálogo
+    const row1 = document.querySelector(".pc-prescription-item-row");
+    const search1 = row1.querySelector(".pc-prescription-item-search");
+    const searchBtn1 = row1.querySelector(".pc-prescription-item-search-btn");
+    const prodSelect1 = row1.querySelector(".pc-prescription-item-product");
+    const qty1 = row1.querySelector(".pc-prescription-item-quantity");
+    const batch1 = row1.querySelector(".pc-prescription-item-batch");
+    const dose1 = row1.querySelector(".pc-prescription-item-dosage");
+    const freq1 = row1.querySelector(".pc-prescription-item-frequency");
+    const dur1 = row1.querySelector(".pc-prescription-item-duration");
+
+    search1.value = "Remoto";
+    searchBtn1.click();
+    await flushPromises();
+
+    prodSelect1.value = "prod-remoto-id";
+    prodSelect1.dispatchEvent(new Event("change"));
+    await flushPromises();
+
+    qty1.value = "2";
+    batch1.value = "batch-remoto-01";
+    dose1.value = "1 frasco";
+    freq1.value = "Cada 24 horas";
+    dur1.value = "2 días";
+
+    // Fila 2: Medicamento externo
+    document.querySelector("#prescription-add-item-row-button").click();
+    await flushPromises();
+
+    const rows = document.querySelectorAll(".pc-prescription-item-row");
+    equal(rows.length, 2);
+    const row2 = rows[1];
+
+    const prodSelect2 = row2.querySelector(".pc-prescription-item-product");
+    const name2 = row2.querySelector(".pc-prescription-item-name");
+    const dose2 = row2.querySelector(".pc-prescription-item-dosage");
+    const freq2 = row2.querySelector(".pc-prescription-item-frequency");
+    const dur2 = row2.querySelector(".pc-prescription-item-duration");
+
+    equal(prodSelect2.value, "");
+    name2.value = "Jarabe Herbario Externo";
+    dose2.value = "2.5 ml";
+    freq2.value = "Cada 12 horas";
+    dur2.value = "7 días";
+
+    document.querySelector("#prescription-form").dispatchEvent(new Event("submit", { cancelable: true }));
+    await flushPromises();
+
+    assert(savedPrescriptionPayload != null, "Debe realizarse la llamada POST de prescripción");
+    equal(savedPrescriptionPayload.items.length, 2);
+
+    // Item 1: Catálogo remoto
+    equal(savedPrescriptionPayload.items[0].productId, "prod-remoto-id");
+    equal(savedPrescriptionPayload.items[0].medicationName, "Amoxicilina Remota 500mg");
+    equal(savedPrescriptionPayload.items[0].quantity, 2);
+    equal(savedPrescriptionPayload.items[0].batchId, "batch-remoto-01");
+    equal(savedPrescriptionPayload.items[0].dosage, "1 frasco");
+
+    // Item 2: Externo
+    equal(savedPrescriptionPayload.items[1].productId, undefined);
+    equal(savedPrescriptionPayload.items[1].medicationName, "Jarabe Herbario Externo");
+    equal(savedPrescriptionPayload.items[1].quantity, undefined);
+    equal(savedPrescriptionPayload.items[1].batchId, undefined);
+    equal(savedPrescriptionPayload.items[1].dosage, "2.5 ml");
+  } finally {
+    controller.destroy();
+  }
+});
+
+test("F03 - Primera carga clínica fallida muestra error visible y reintento exitoso preservando datos clínicos", async () => {
+  const CONSULTATION_ID = "00000000-0000-4000-8000-000000000008";
+  const branchId = "00000000-0000-4000-8000-000000000010";
+  let failCatalog = true;
+
+  const client = {
+    requestJson: async (url) => {
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}`) {
+        return {
+          id: CONSULTATION_ID,
+          branchId,
+          veterinarianId: "vet-1",
+          status: "BORRADOR",
+          reason: "Control F03 Fallo Inicial",
+          diagnoses: [],
+          prescriptions: []
+        };
+      }
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}/diagnoses`) return [];
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}/prescriptions`) return [];
+      if (url.startsWith("/api/v1/products")) {
+        if (failCatalog) {
+          throw new Error("Fallo de red inicial en catálogo");
+        }
+        return {
+          content: [
+            { id: "prod-retry-ok", sku: "MED-RETRY-OK", name: "Medicamento Recuperado", unitOfMeasure: "Frasco", requiresBatch: false, active: true }
+          ],
+          page: 0,
+          size: 20,
+          totalElements: 1,
+          totalPages: 1
+        };
+      }
+      throw new Error(`URL no manejada: ${url}`);
+    }
+  };
+
+  const controller = createConsultationEvaluationController({ document, client, onBackToAppointments: () => {} });
+  try {
+    controller.sessionReady({ userId: "vet-1", authorities: ["CONSULTATION_READ", "CONSULTATION_UPDATE"] });
+    await controller.openEvaluation(CONSULTATION_ID);
+    await flushPromises();
+
+    // Abrir formulario de prescripción con primera carga que falla
+    document.querySelector("#prescription-add-button").click();
+    await flushPromises();
+
+    const row = document.querySelector(".pc-prescription-item-row");
+    const errorDiv = row.querySelector(".pc-prescription-item-catalog-error");
+    const errorSpan = row.querySelector(".pc-prescription-item-catalog-error-text");
+    const retryBtn = row.querySelector(".pc-prescription-item-catalog-retry-btn");
+    const statusDiv = row.querySelector(".pc-prescription-item-catalog-status");
+
+    // Comprobar error visible y reintento
+    assert(!errorDiv.hidden, "El error del catálogo debe ser visible en la fila");
+    assert(errorSpan.textContent.includes("Fallo de red inicial en catálogo"), "Debe mostrar el mensaje de error");
+    assert(statusDiv.hidden, "El status informativo no debe solaparse con el error");
+
+    // Veterinario ingresa datos clínicos antes de reintentar
+    const nameInput = row.querySelector(".pc-prescription-item-name");
+    const doseInput = row.querySelector(".pc-prescription-item-dosage");
+    const freqInput = row.querySelector(".pc-prescription-item-frequency");
+    const durInput = row.querySelector(".pc-prescription-item-duration");
+
+    nameInput.value = "Medicamento Clínico Escrito";
+    doseInput.value = "2 tabletas";
+    freqInput.value = "Cada 12 horas";
+    durInput.value = "10 días";
+
+    // Permitir éxito en el reintento
+    failCatalog = false;
+    retryBtn.click();
+    await flushPromises();
+
+    // Comprobar que el error se oculta y los productos se pueblan
+    assert(errorDiv.hidden, "La alerta de error debe ocultarse tras reintento exitoso");
+    const prodSelect = row.querySelector(".pc-prescription-item-product");
+    equal(prodSelect.options.length, 2, "Debe poblar el producto recuperado + opción externa");
+    equal(prodSelect.options[1].value, "prod-retry-ok");
+
+    // Comprobar que los datos clínicos ingresados se conservan intactos
+    equal(nameInput.value, "Medicamento Clínico Escrito", "El nombre ingresado no debe borrarse");
+    equal(doseInput.value, "2 tabletas", "La dosis ingresada no debe borrarse");
+    equal(freqInput.value, "Cada 12 horas", "La frecuencia ingresada no debe borrarse");
+    equal(durInput.value, "10 días", "La duración ingresada no debe borrarse");
+  } finally {
+    controller.destroy();
+  }
+});
+
+test("F03 - Primera carga vacía muestra estado vacío informativo distinto de error", async () => {
+  const CONSULTATION_ID = "00000000-0000-4000-8000-000000000009";
+  const branchId = "00000000-0000-4000-8000-000000000010";
+
+  const client = {
+    requestJson: async (url) => {
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}`) {
+        return {
+          id: CONSULTATION_ID,
+          branchId,
+          veterinarianId: "vet-1",
+          status: "BORRADOR",
+          reason: "Control F03 Carga Vacía",
+          diagnoses: [],
+          prescriptions: []
+        };
+      }
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}/diagnoses`) return [];
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}/prescriptions`) return [];
+      if (url.startsWith("/api/v1/products")) {
+        return {
+          content: [],
+          page: 0,
+          size: 20,
+          totalElements: 0,
+          totalPages: 0
+        };
+      }
+      throw new Error(`URL no manejada: ${url}`);
+    }
+  };
+
+  const controller = createConsultationEvaluationController({ document, client, onBackToAppointments: () => {} });
+  try {
+    controller.sessionReady({ userId: "vet-1", authorities: ["CONSULTATION_READ", "CONSULTATION_UPDATE"] });
+    await controller.openEvaluation(CONSULTATION_ID);
+    await flushPromises();
+
+    // Abrir prescripción con catálogo vacío
+    document.querySelector("#prescription-add-button").click();
+    await flushPromises();
+
+    const row = document.querySelector(".pc-prescription-item-row");
+    const statusDiv = row.querySelector(".pc-prescription-item-catalog-status");
+    const errorDiv = row.querySelector(".pc-prescription-item-catalog-error");
+    const prodSelect = row.querySelector(".pc-prescription-item-product");
+
+    assert(!statusDiv.hidden, "El status informativo debe ser visible para catálogo vacío");
+    assert(statusDiv.textContent.includes("No hay productos activos"), "Debe informar claramente que no hay productos");
+    assert(errorDiv.hidden, "No debe mostrar alerta de error para un catálogo vacío");
+    equal(prodSelect.options.length, 1, "Solo debe contener la opción de medicamento externo");
+  } finally {
+    controller.destroy();
+  }
 });
 
 run();

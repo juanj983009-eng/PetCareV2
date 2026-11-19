@@ -1,5 +1,5 @@
 import { ApiRequestError } from "../assets/js/api-client.js";
-import { createProductsController } from "../assets/js/products-controller.js";
+import { createProductsController } from "../assets/js/products-controller.js?v=f03_v4";
 
 const tests = [];
 
@@ -50,7 +50,11 @@ const sampleActiveProductsResponse = {
       requiresPrescription: false,
       active: true
     }
-  ]
+  ],
+  page: 0,
+  size: 20,
+  totalElements: 2,
+  totalPages: 1
 };
 
 const sampleStocksResponse = {
@@ -581,7 +585,7 @@ test("11. Validación de cliente en diálogo de entrada previene envío inválid
   await waitFor(() => client.calls.some((c) => c.input === "/api/v1/inventory/branches"));
 
   document.querySelector("#new-stock-entry-button").click();
-  await waitFor(() => client.calls.some((c) => c.input.startsWith("/api/v1/products")));
+  await waitFor(() => client.calls.some((c) => c.input.startsWith("/api/v1/products")) && document.querySelector("#stock-entry-product").options.length > 1);
 
   const form = document.querySelector("#stock-entry-form");
   const branchSelect = document.querySelector("#stock-entry-branch");
@@ -639,7 +643,7 @@ test("12. Registro de entrada exitoso envía payload correcto, muestra aviso y a
   await waitFor(() => client.calls.some((c) => c.input === "/api/v1/inventory/branches"));
 
   document.querySelector("#new-stock-entry-button").click();
-  await waitFor(() => client.calls.some((c) => c.input.startsWith("/api/v1/products")));
+  await waitFor(() => client.calls.some((c) => c.input.startsWith("/api/v1/products")) && document.querySelector("#stock-entry-product").options.length > 1);
 
   const branchSelect = document.querySelector("#stock-entry-branch");
   const productSelect = document.querySelector("#stock-entry-product");
@@ -698,41 +702,44 @@ test("13. Error 409 por lote incompatible muestra mensaje en el diálogo y manti
   };
 
   const controller = createProductsController({ document, client });
-  controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
-  controller.open();
+  try {
+    controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+    controller.open();
 
-  await waitFor(() => client.calls.some((c) => c.input === "/api/v1/inventory/branches"));
+    await waitFor(() => client.calls.some((c) => c.input === "/api/v1/inventory/branches"));
 
-  document.querySelector("#new-stock-entry-button").click();
-  await waitFor(() => client.calls.some((c) => c.input.startsWith("/api/v1/products")));
+    document.querySelector("#new-stock-entry-button").click();
+    await waitFor(() => client.calls.some((c) => c.input.startsWith("/api/v1/products")) && document.querySelector("#stock-entry-product").options.length > 1);
 
-  const branchSelect = document.querySelector("#stock-entry-branch");
-  const productSelect = document.querySelector("#stock-entry-product");
-  const quantityInput = document.querySelector("#stock-entry-quantity");
-  const batchNumInput = document.querySelector("#stock-entry-batch-number");
-  const expInput = document.querySelector("#stock-entry-expiration");
-  const form = document.querySelector("#stock-entry-form");
+    const branchSelect = document.querySelector("#stock-entry-branch");
+    const productSelect = document.querySelector("#stock-entry-product");
+    const quantityInput = document.querySelector("#stock-entry-quantity");
+    const batchNumInput = document.querySelector("#stock-entry-batch-number");
+    const expInput = document.querySelector("#stock-entry-expiration");
+    const form = document.querySelector("#stock-entry-form");
 
-  branchSelect.value = sampleBranches[0].id;
-  productSelect.value = sampleActiveProductsResponse.content[0].id;
-  productSelect.dispatchEvent(new Event("change"));
-  quantityInput.value = "10";
-  batchNumInput.value = "LOTE-2026-X";
-  expInput.value = "2026-05-01"; // fecha en conflicto
+    branchSelect.value = sampleBranches[0].id;
+    productSelect.value = sampleActiveProductsResponse.content[0].id;
+    productSelect.dispatchEvent(new Event("change"));
+    quantityInput.value = "10";
+    batchNumInput.value = "LOTE-2026-X";
+    expInput.value = "2026-05-01"; // fecha en conflicto
 
-  form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
 
-  const formError = document.querySelector("#stock-entry-form-error");
-  await waitFor(() => !formError.hidden);
+    const formError = document.querySelector("#stock-entry-form-error");
+    await waitFor(() => !formError.hidden);
 
-  assert(!formError.hidden, "El error del formulario de entrada debe mostrarse");
-  assert(formError.textContent.includes("La fecha de vencimiento ingresada no coincide"), "Debe mostrar el mensaje de error de conflicto");
+    assert(!formError.hidden, "El error del formulario de entrada debe mostrarse");
+    assert(formError.textContent.includes("La fecha de vencimiento ingresada no coincide"), "Debe mostrar el mensaje de error de conflicto");
 
-  const dialog = document.querySelector("#stock-entry-dialog");
-  assert(dialog.hasAttribute("open"), "El diálogo debe mantenerse abierto ante error de validación/conflicto");
+    const dialog = document.querySelector("#stock-entry-dialog");
+    assert(dialog.hasAttribute("open"), "El diálogo debe mantenerse abierto ante error de validación/conflicto");
 
-  document.querySelector("#cancel-stock-entry-button").click();
-  controller.sessionEnded();
+    document.querySelector("#cancel-stock-entry-button").click();
+  } finally {
+    controller.sessionEnded();
+  }
 });
 
 test("14. Respuesta tardía de carga de productos activos o guardado de entrada tras cerrar sesión e iniciar nueva no altera opciones, avisos, formularios ni botones", async () => {
@@ -1047,6 +1054,796 @@ test("HU-033: openWithBranchAndStatus con ALERTA_STOCK filtra todos los producto
   assert(statusSelect.value === "ALERTA_STOCK", "El select de estado debe reflejar ALERTA_STOCK");
 
   controller.sessionEnded();
+});
+
+test("21. F03 - Búsqueda remota y paginación en entrada de inventario para productos más allá de los primeros 100", async () => {
+  const client = new MockInventoryClient();
+  const requestedUrls = [];
+
+  client.productsHandler = (url) => {
+    requestedUrls.push(url);
+    if (url.includes("query=Lejano")) {
+      return Promise.resolve({
+        content: [
+          {
+            id: "prod-101-id",
+            sku: "MED-LEJ-101",
+            name: "Producto Lejano 101",
+            category: "Especiales",
+            type: "MEDICAMENTO",
+            unitOfMeasure: "Caja",
+            requiresBatch: true,
+            requiresPrescription: true,
+            active: true
+          }
+        ],
+        page: 0,
+        size: 20,
+        totalElements: 1,
+        totalPages: 1
+      });
+    }
+    return Promise.resolve({
+      content: [
+        {
+          id: "prod-1-id",
+          sku: "MED-INIT-01",
+          name: "Producto Inicial 1",
+          unitOfMeasure: "Unidad",
+          requiresBatch: false,
+          active: true
+        }
+      ],
+      page: url.includes("page=1") ? 1 : 0,
+      size: 20,
+      totalElements: 120,
+      totalPages: 6
+    });
+  };
+
+  const controller = createProductsController({ document, client });
+  try {
+    controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+
+    document.querySelector("#new-stock-entry-button").click();
+    await waitFor(() => requestedUrls.some((u) => u.includes("/api/v1/products")));
+
+    const searchInput = document.querySelector("#stock-entry-product-search");
+    const searchBtn = document.querySelector("#stock-entry-product-search-btn");
+    const productSelect = document.querySelector("#stock-entry-product");
+    const prevBtn = document.querySelector("#stock-entry-product-prev-btn");
+    const nextBtn = document.querySelector("#stock-entry-product-next-btn");
+    const pageInfo = document.querySelector("#stock-entry-product-page-info");
+
+    assert(searchInput !== null, "Debe existir input de búsqueda de producto");
+    assert(searchBtn !== null, "Debe existir botón de búsqueda de producto");
+    assert(prevBtn.disabled === true, "En pág 0 el botón anterior debe estar deshabilitado");
+    assert(nextBtn.disabled === false, "En pág 0 con 6 páginas el botón siguiente debe estar habilitado");
+    assert(pageInfo.textContent.includes("1/6"), "Debe mostrar Pág. 1/6");
+
+    // Buscar por nombre/SKU
+    searchInput.value = "Lejano";
+    searchBtn.click();
+    await waitFor(() => requestedUrls.some((u) => u.includes("query=Lejano")));
+
+    assert(productSelect.options.length === 2, "Debe contener opción inicial y producto encontrado");
+    assert(productSelect.options[1].value === "prod-101-id", "Debe listar el producto lejano");
+
+    // Limpiar búsqueda y consultar de nuevo para restaurar catálogo paginado (6 páginas)
+    searchInput.value = "";
+    searchBtn.click();
+    await waitFor(() => requestedUrls.filter((u) => !u.includes("query=Lejano")).length >= 2);
+    assert(nextBtn.disabled === false, "El botón siguiente debe volver a habilitarse");
+
+    nextBtn.click();
+    await waitFor(() => requestedUrls.some((u) => u.includes("page=1")));
+
+    document.querySelector("#cancel-stock-entry-button").click();
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("22. F03 - Conservar producto seleccionado en entrada de inventario al buscar o cambiar de página", async () => {
+  const client = new MockInventoryClient();
+  let currentPage = 0;
+  const requestedUrls = [];
+
+  client.productsHandler = (url) => {
+    requestedUrls.push(url);
+    if (url.includes("query=Especial")) {
+      return Promise.resolve({
+        content: [
+          {
+            id: "prod-esp-999",
+            sku: "MED-ESP-999",
+            name: "Medicamento Especial 999",
+            unitOfMeasure: "Ampolla",
+            requiresBatch: true,
+            active: true
+          }
+        ],
+        page: 0,
+        size: 20,
+        totalElements: 1,
+        totalPages: 1
+      });
+    }
+    if (url.includes("page=1")) {
+      return Promise.resolve({
+        content: [
+          {
+            id: "prod-page1-item",
+            sku: "INS-P1",
+            name: "Insumo Página 1",
+            unitOfMeasure: "Caja",
+            requiresBatch: false,
+            active: true
+          }
+        ],
+        page: 1,
+        size: 20,
+        totalElements: 40,
+        totalPages: 2
+      });
+    }
+    return Promise.resolve({
+      content: [
+        {
+          id: "prod-page0-item",
+          sku: "INS-P0",
+          name: "Insumo Página 0",
+          unitOfMeasure: "Pieza",
+          requiresBatch: false,
+          active: true
+        }
+      ],
+      page: 0,
+      size: 20,
+      totalElements: 40,
+      totalPages: 2
+    });
+  };
+
+  const controller = createProductsController({ document, client });
+  try {
+    controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+
+    document.querySelector("#new-stock-entry-button").click();
+    await waitFor(() => requestedUrls.length >= 1);
+
+    const searchInput = document.querySelector("#stock-entry-product-search");
+    const searchBtn = document.querySelector("#stock-entry-product-search-btn");
+    const productSelect = document.querySelector("#stock-entry-product");
+    const nextBtn = document.querySelector("#stock-entry-product-next-btn");
+    const batchSection = document.querySelector("#stock-entry-batch-section");
+    const batchNumberInput = document.querySelector("#stock-entry-batch-number");
+    const expirationInput = document.querySelector("#stock-entry-expiration");
+    const unitAddon = document.querySelector("#stock-entry-unit-addon");
+
+    // Buscar y seleccionar producto especial
+    searchInput.value = "Especial";
+    searchBtn.click();
+    await waitFor(() => requestedUrls.some((u) => u.includes("query=Especial")));
+
+    productSelect.value = "prod-esp-999";
+    productSelect.dispatchEvent(new Event("change"));
+
+    assert(unitAddon.textContent === "Ampolla", "Unidad debe ser Ampolla");
+    assert(batchSection.hidden === false, "Debe mostrar sección de lote para producto con lote");
+
+    // Rellenar datos de lote
+    batchNumberInput.value = "LOT-ESP-001";
+    expirationInput.value = "2027-12-31";
+
+    // Cambiar de página / limpiar búsqueda: el producto debe mantenerse seleccionado
+    searchInput.value = "";
+    searchBtn.click();
+    await waitFor(() => requestedUrls.filter((u) => !u.includes("query=Especial")).length >= 2);
+
+    assert(productSelect.value === "prod-esp-999", "El valor del producto seleccionado debe conservarse");
+    assert(unitAddon.textContent === "Ampolla", "La unidad no debe alterarse al cambiar de página o buscar");
+    assert(batchNumberInput.value === "LOT-ESP-001", "El número de lote no debe borrarse");
+    assert(expirationInput.value === "2027-12-31", "La fecha de vencimiento no debe borrarse");
+
+    // Navegar a página 1
+    nextBtn.click();
+    await waitFor(() => requestedUrls.some((u) => u.includes("page=1")));
+
+    assert(productSelect.value === "prod-esp-999", "El producto sigue seleccionado en página 1");
+    assert(batchNumberInput.value === "LOT-ESP-001", "El lote sigue intacto en página 1");
+
+    document.querySelector("#cancel-stock-entry-button").click();
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("23. F03 - Estado vacío y error con reintento en catálogo de entrada de inventario", async () => {
+  const client = new MockInventoryClient();
+  let shouldFail = false;
+  let requestedUrls = [];
+
+  client.productsHandler = (url) => {
+    requestedUrls.push(url);
+    if (shouldFail) {
+      return Promise.reject(new Error("Fallo de conexión simulado"));
+    }
+    if (url.includes("query=noexiste")) {
+      return Promise.resolve({
+        content: [],
+        page: 0,
+        size: 20,
+        totalElements: 0,
+        totalPages: 0
+      });
+    }
+    return Promise.resolve({
+      content: [
+        {
+          id: "prod-ok",
+          sku: "MED-OK",
+          name: "Producto Normal",
+          unitOfMeasure: "Unidad",
+          requiresBatch: false,
+          active: true
+        }
+      ],
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1
+    });
+  };
+
+  const controller = createProductsController({ document, client });
+  try {
+    controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+
+    document.querySelector("#new-stock-entry-button").click();
+    await waitFor(() => requestedUrls.length >= 1);
+
+    const searchInput = document.querySelector("#stock-entry-product-search");
+    const searchBtn = document.querySelector("#stock-entry-product-search-btn");
+    const statusEl = document.querySelector("#stock-entry-product-status");
+    const errorEl = document.querySelector("#stock-entry-product-error");
+    const retryBtn = document.querySelector("#stock-entry-product-retry-btn");
+
+    // Búsqueda sin resultados
+    searchInput.value = "noexiste";
+    searchBtn.click();
+    await waitFor(() => requestedUrls.some((u) => u.includes("query=noexiste")));
+
+    assert(statusEl.hidden === false, "Debe mostrar estado de resultados vacíos");
+    assert(statusEl.textContent.includes("No se encontraron productos"), "Mensaje de vacío informativo");
+    assert(errorEl.hidden === true, "No debe mostrar alerta de error para búsqueda vacía");
+
+    // Error de red
+    shouldFail = true;
+    searchBtn.click();
+    await waitFor(() => errorEl.hidden === false);
+
+    assert(errorEl.hidden === false, "Debe mostrar alerta de error tras fallo de red");
+    assert(errorEl.textContent.includes("Fallo de conexión simulado"), "Debe mostrar el mensaje de error");
+
+    // Reintento
+    shouldFail = false;
+    retryBtn.click();
+    await waitFor(() => errorEl.hidden === true);
+
+    assert(errorEl.hidden === true, "Al reintentar con éxito debe ocultar alerta de error");
+
+    document.querySelector("#cancel-stock-entry-button").click();
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("24. F03 - Registro de entrada exitoso con producto lejano encontrado y verificación de payload", async () => {
+  const client = new MockInventoryClient();
+  let postEntryBody = null;
+
+  client.productsHandler = (url) => {
+    if (url.includes("query=AntibioticoLejano")) {
+      return Promise.resolve({
+        content: [
+          {
+            id: "prod-ant-lejano",
+            sku: "MED-ANT-LEJ",
+            name: "Antibiótico Lejano 500mg",
+            unitOfMeasure: "Frasco",
+            requiresBatch: true,
+            active: true
+          }
+        ],
+        page: 0,
+        size: 20,
+        totalElements: 1,
+        totalPages: 1
+      });
+    }
+    return Promise.resolve({
+      content: [],
+      page: 0,
+      size: 20,
+      totalElements: 0,
+      totalPages: 0
+    });
+  };
+
+  client.entryHandler = (url, options) => {
+    postEntryBody = JSON.parse(options.body);
+    return Promise.resolve({
+      id: "entry-12345",
+      branchId: postEntryBody.branchId,
+      productId: postEntryBody.productId,
+      productName: "Antibiótico Lejano 500mg",
+      batchNumber: postEntryBody.batchNumber,
+      quantity: postEntryBody.quantity,
+      occurredAt: "2026-11-19T10:00:00Z"
+    });
+  };
+
+  const controller = createProductsController({ document, client });
+  try {
+    controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+    controller.open();
+    await waitFor(() => client.calls.some((c) => c.input === "/api/v1/inventory/branches"));
+
+    document.querySelector("#new-stock-entry-button").click();
+    await waitFor(() => document.querySelector("#stock-entry-branch").options.length > 1);
+
+    const branchSelect = document.querySelector("#stock-entry-branch");
+    const searchInput = document.querySelector("#stock-entry-product-search");
+    const searchBtn = document.querySelector("#stock-entry-product-search-btn");
+    const productSelect = document.querySelector("#stock-entry-product");
+    const quantityInput = document.querySelector("#stock-entry-quantity");
+    const batchNumberInput = document.querySelector("#stock-entry-batch-number");
+    const expirationInput = document.querySelector("#stock-entry-expiration");
+    const notesInput = document.querySelector("#stock-entry-notes");
+    const form = document.querySelector("#stock-entry-form");
+
+    // Seleccionar sucursal
+    branchSelect.value = sampleBranches[0].id;
+
+    // Buscar producto lejano
+    searchInput.value = "AntibioticoLejano";
+    searchBtn.click();
+    await waitFor(() => productSelect.options.length === 2);
+
+    productSelect.value = "prod-ant-lejano";
+    productSelect.dispatchEvent(new Event("change"));
+
+    quantityInput.value = "25.5";
+    batchNumberInput.value = "LOTE-ANT-2026";
+    expirationInput.value = "2028-06-30";
+    notesInput.value = "Ingreso especial de antibiótico";
+
+    form.dispatchEvent(new Event("submit"));
+    await waitFor(() => postEntryBody !== null);
+
+    assert(postEntryBody.branchId === sampleBranches[0].id, "Debe enviar branchId correcto");
+    assert(postEntryBody.productId === "prod-ant-lejano", "Debe enviar productId del producto lejano");
+    assert(postEntryBody.quantity === 25.5, "Debe enviar cantidad numérica con decimales");
+    assert(postEntryBody.batchNumber === "LOTE-ANT-2026", "Debe enviar número de lote");
+    assert(postEntryBody.expirationDate === "2028-06-30", "Debe enviar fecha de vencimiento");
+    assert(postEntryBody.notes === "Ingreso especial de antibiótico", "Debe enviar notas");
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("25. F03 - Sesión A con productos cargados → sesión B con respuesta pendiente: ninguna opción de A permanece", async () => {
+  const client = new MockInventoryClient();
+  let requestedUrls = [];
+
+  // Sesión A responde de inmediato con productos de A
+  client.productsHandler = (url) => {
+    requestedUrls.push(url);
+    return Promise.resolve({
+      content: [
+        { id: "prod-a1", sku: "SKU-A1", name: "Producto Sesión A 1", unitOfMeasure: "Unidad", requiresBatch: false, active: true },
+        { id: "prod-a2", sku: "SKU-A2", name: "Producto Sesión A 2", unitOfMeasure: "Caja", requiresBatch: false, active: true }
+      ],
+      page: 0,
+      size: 20,
+      totalElements: 2,
+      totalPages: 1
+    });
+  };
+
+  const controller = createProductsController({ document, client });
+  try {
+    controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+    document.querySelector("#new-stock-entry-button").click();
+    await waitFor(() => document.querySelector("#stock-entry-product").options.length === 3);
+
+    const productSelect = document.querySelector("#stock-entry-product");
+    assert(productSelect.options.length === 3, "Sesión A debe cargar 2 productos + placeholder");
+    assert(productSelect.textContent.includes("Producto Sesión A 1"), "Debe contener producto A1");
+
+    // Terminar sesión A
+    controller.sessionEnded();
+    assert(productSelect.options.length === 1, "Al terminar sesión A, las opciones deben limpiarse a solo placeholder");
+    assert(!productSelect.textContent.includes("Producto Sesión A"), "No debe permanecer ningún producto de sesión A");
+
+    // Iniciar Sesión B con respuesta lenta (pendiente)
+    let resolveB;
+    const pendingBPromise = new Promise((resolve) => { resolveB = resolve; });
+    client.productsHandler = (url) => {
+      requestedUrls.push(url);
+      return pendingBPromise;
+    };
+
+    controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+
+    // Mientras la respuesta de B está pendiente:
+    assert(productSelect.options.length === 1, "Mientras carga la nueva sesión B, no deben mostrarse productos anteriores");
+    assert(!productSelect.textContent.includes("Producto Sesión A"), "Ninguna opción de A debe permanecer");
+
+    // Abrir modal en sesión B mientras sigue pendiente la petición
+    document.querySelector("#new-stock-entry-button").click();
+    assert(productSelect.options.length === 1, "Con modal abierto en sesión B pendiente, sigue sin productos de A");
+
+    // Resolver B
+    resolveB({
+      content: [
+        { id: "prod-b1", sku: "SKU-B1", name: "Producto Sesión B 1", unitOfMeasure: "Frasco", requiresBatch: false, active: true }
+      ],
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1
+    });
+
+    await waitFor(() => productSelect.options.length === 2);
+    assert(productSelect.textContent.includes("Producto Sesión B 1"), "Debe mostrar el producto de sesión B");
+    assert(!productSelect.textContent.includes("Producto Sesión A"), "Nunca debe reaparecer ningún producto de sesión A");
+
+    document.querySelector("#cancel-stock-entry-button").click();
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("26. F03 - Cierre, Escape y reapertura con respuestas tardías en diálogo de entrada", async () => {
+  const client = new MockInventoryClient();
+  let resolveReq1;
+  const req1Promise = new Promise((resolve) => { resolveReq1 = resolve; });
+  let resolveReq2;
+  const req2Promise = new Promise((resolve) => { resolveReq2 = resolve; });
+
+  let callCount = 0;
+  client.productsHandler = (url) => {
+    callCount++;
+    if (callCount === 1) return req1Promise;
+    return req2Promise;
+  };
+
+  const controller = createProductsController({ document, client });
+  try {
+    controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+    const dialog = document.querySelector("#stock-entry-dialog");
+    const productSelect = document.querySelector("#stock-entry-product");
+
+    // 1. Abrir diálogo: se dispara petición 1 lenta
+    document.querySelector("#new-stock-entry-button").click();
+    assert(callCount === 1, "Debe iniciar petición 1");
+
+    // 2. Cerrar diálogo mediante Escape (evento cancel en el dialog)
+    dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+
+    // 3. Responder tardíamente la petición 1
+    resolveReq1({
+      content: [
+        { id: "prod-stale-1", sku: "SKU-STALE-1", name: "Producto Tardío 1", unitOfMeasure: "Unidad", requiresBatch: false, active: true }
+      ],
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1
+    });
+    await new Promise((r) => setTimeout(r, 40));
+
+    // El formulario cerrado NO debe haber sido modificado por la respuesta tardía
+    assert(productSelect.options.length === 1, "Respuesta tardía no debe poblar opciones en formulario cerrado");
+    assert(!productSelect.textContent.includes("Producto Tardío 1"), "No debe contener Producto Tardío 1");
+
+    // 4. Reabrir diálogo: se dispara petición 2
+    document.querySelector("#new-stock-entry-button").click();
+    assert(callCount === 2, "Debe iniciar petición 2");
+    assert(productSelect.options.length === 1, "Al reabrir el formulario debe estar limpio antes de responder petición 2");
+
+    // 5. Responder petición 2
+    resolveReq2({
+      content: [
+        { id: "prod-fresh-2", sku: "SKU-FRESH-2", name: "Producto Legítimo 2", unitOfMeasure: "Caja", requiresBatch: false, active: true }
+      ],
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1
+    });
+    await waitFor(() => productSelect.options.length === 2);
+
+    assert(productSelect.textContent.includes("Producto Legítimo 2"), "Debe mostrar el producto legítimo de la petición 2");
+    assert(!productSelect.textContent.includes("Producto Tardío 1"), "No debe contener el producto de la petición vieja invalidada");
+
+    document.querySelector("#cancel-stock-entry-button").click();
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("27. F03 - Dos registros exitosos consecutivos en la misma sesión", async () => {
+  const client = new MockInventoryClient();
+  let entriesSubmitted = [];
+  client.entryHandler = (url, options) => {
+    const body = JSON.parse(options.body);
+    entriesSubmitted.push(body);
+    return Promise.resolve({
+      id: "entry-" + entriesSubmitted.length,
+      branchId: body.branchId,
+      productId: body.productId,
+      productName: "Producto " + entriesSubmitted.length,
+      quantity: body.quantity,
+      occurredAt: "2026-11-19T10:00:00Z"
+    });
+  };
+
+  const controller = createProductsController({ document, client });
+  try {
+    controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+    controller.open();
+    await waitFor(() => client.calls.some((c) => c.input === "/api/v1/inventory/branches"));
+
+    const dialog = document.querySelector("#stock-entry-dialog");
+    const branchSelect = document.querySelector("#stock-entry-branch");
+    const productSelect = document.querySelector("#stock-entry-product");
+    const quantityInput = document.querySelector("#stock-entry-quantity");
+    const saveBtn = document.querySelector("#save-stock-entry-button");
+    const form = document.querySelector("#stock-entry-form");
+    const notice = document.querySelector("#product-notice");
+
+    // Registro 1
+    document.querySelector("#new-stock-entry-button").click();
+    await waitFor(() => productSelect.options.length > 1);
+
+    branchSelect.value = sampleBranches[0].id;
+    productSelect.value = sampleActiveProductsResponse.content[1].id; // Gasas (sin lote)
+    productSelect.dispatchEvent(new Event("change"));
+    quantityInput.value = "10.0";
+
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+
+    await waitFor(() => entriesSubmitted.length === 1 && !notice.hidden && !dialog.hasAttribute("open"));
+    assert(entriesSubmitted.length === 1, "Debe registrarse la primera entrada");
+    assert(!saveBtn.disabled, "El botón de guardar debe estar habilitado tras primera entrada");
+
+    // Registro 2 (en la misma sesión sin cerrar sesión)
+    document.querySelector("#new-stock-entry-button").click();
+    await waitFor(() => productSelect.options.length > 1);
+    assert(dialog.hasAttribute("open"), "El diálogo debe abrirse para la segunda entrada");
+
+    branchSelect.value = sampleBranches[0].id;
+    productSelect.value = sampleActiveProductsResponse.content[1].id;
+    productSelect.dispatchEvent(new Event("change"));
+    quantityInput.value = "20.0";
+
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+
+    await waitFor(() => entriesSubmitted.length === 2 && !dialog.hasAttribute("open"));
+    assert(entriesSubmitted.length === 2, "Debe permitirse y registrarse la segunda entrada consecutiva sin cerrar sesión");
+    assert(entriesSubmitted[1].quantity === 20.0, "Segunda entrada debe enviar la cantidad correspondiente");
+    assert(!saveBtn.disabled, "El botón de guardar debe estar habilitado tras segunda entrada");
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("28. F03 - Cancelación durante envío, reapertura y respuesta antigua tardía", async () => {
+  const client = new MockInventoryClient();
+  let resolveSlowEntry1;
+  const slowEntry1Promise = new Promise((resolve) => { resolveSlowEntry1 = resolve; });
+
+  client.entryHandler = () => slowEntry1Promise;
+
+  const controller = createProductsController({ document, client });
+  try {
+    controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+    controller.open();
+    await waitFor(() => client.calls.some((c) => c.input === "/api/v1/inventory/branches"));
+
+    const dialog = document.querySelector("#stock-entry-dialog");
+    const branchSelect = document.querySelector("#stock-entry-branch");
+    const productSelect = document.querySelector("#stock-entry-product");
+    const quantityInput = document.querySelector("#stock-entry-quantity");
+    const saveBtn = document.querySelector("#save-stock-entry-button");
+    const form = document.querySelector("#stock-entry-form");
+    const notice = document.querySelector("#product-notice");
+
+    // Iniciar envío 1
+    document.querySelector("#new-stock-entry-button").click();
+    await waitFor(() => productSelect.options.length > 1);
+
+    branchSelect.value = sampleBranches[0].id;
+    productSelect.value = sampleActiveProductsResponse.content[1].id;
+    productSelect.dispatchEvent(new Event("change"));
+    quantityInput.value = "15.0";
+
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+
+    await waitFor(() => client.calls.some((c) => c.input === "/api/v1/inventory/entries"));
+    assert(saveBtn.disabled, "El botón debe deshabilitarse durante el envío 1");
+
+    // Cancelar diálogo durante el envío
+    document.querySelector("#cancel-stock-entry-button").click();
+    assert(!dialog.hasAttribute("open"), "El diálogo debe cerrarse al cancelar");
+
+    // Reabrir diálogo para un formulario nuevo
+    document.querySelector("#new-stock-entry-button").click();
+    await waitFor(() => productSelect.options.length > 1);
+    assert(dialog.hasAttribute("open"), "El diálogo reabierto debe estar abierto");
+    assert(!saveBtn.disabled, "El botón debe estar habilitado en el formulario reabierto");
+
+    // Responde tardíamente la respuesta del envío 1 cancelado
+    resolveSlowEntry1({
+      id: "stale-entry-1",
+      quantity: 15.0,
+      productName: "Gasas Esterilizadas"
+    });
+    await new Promise((r) => setTimeout(r, 50));
+
+    // La respuesta vieja no debe:
+    // 1. Cerrar el diálogo reabierto
+    assert(dialog.hasAttribute("open"), "La respuesta vieja no debe cerrar el formulario reabierto");
+    // 2. Mostrar aviso de éxito en la vista
+    assert(notice.hidden, "La respuesta vieja no debe mostrar aviso de éxito");
+    // 3. Alterar el botón de guardar
+    assert(!saveBtn.disabled, "La respuesta vieja no debe alterar el botón de guardar del formulario reabierto");
+
+    document.querySelector("#cancel-stock-entry-button").click();
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("29. F03 - Una respuesta antigua no altera el botón de un envío nuevo", async () => {
+  const client = new MockInventoryClient();
+  let resolveSlowEntry1;
+  let resolveSlowEntry2;
+  let entryCalls = 0;
+
+  client.entryHandler = () => {
+    entryCalls++;
+    if (entryCalls === 1) {
+      return new Promise((resolve) => { resolveSlowEntry1 = resolve; });
+    }
+    return new Promise((resolve) => { resolveSlowEntry2 = resolve; });
+  };
+
+  const controller = createProductsController({ document, client });
+  try {
+    controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+    controller.open();
+    await waitFor(() => client.calls.some((c) => c.input === "/api/v1/inventory/branches"));
+
+    const dialog = document.querySelector("#stock-entry-dialog");
+    const branchSelect = document.querySelector("#stock-entry-branch");
+    const productSelect = document.querySelector("#stock-entry-product");
+    const quantityInput = document.querySelector("#stock-entry-quantity");
+    const saveBtn = document.querySelector("#save-stock-entry-button");
+    const form = document.querySelector("#stock-entry-form");
+
+    // Envío 1
+    document.querySelector("#new-stock-entry-button").click();
+    await waitFor(() => productSelect.options.length > 1);
+
+    branchSelect.value = sampleBranches[0].id;
+    productSelect.value = sampleActiveProductsResponse.content[1].id;
+    productSelect.dispatchEvent(new Event("change"));
+    quantityInput.value = "10.0";
+
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await waitFor(() => entryCalls === 1);
+    assert(saveBtn.disabled, "Botón debe estar deshabilitado durante envío 1");
+
+    // Cancelar diálogo mediante evento cancel (Escape)
+    dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+    assert(!dialog.hasAttribute("open"), "Diálogo debe cerrarse al pulsar Escape");
+
+    // Reabrir e iniciar Envío 2
+    document.querySelector("#new-stock-entry-button").click();
+    await waitFor(() => productSelect.options.length > 1);
+
+    branchSelect.value = sampleBranches[0].id;
+    productSelect.value = sampleActiveProductsResponse.content[1].id;
+    productSelect.dispatchEvent(new Event("change"));
+    quantityInput.value = "20.0";
+
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await waitFor(() => entryCalls === 2);
+    assert(saveBtn.disabled, "Botón debe estar deshabilitado durante envío 2");
+
+    // Ahora responde tardíamente el envío 1 viejo
+    resolveSlowEntry1({ id: "entry-old", quantity: 10.0, productName: "Gasas" });
+    await new Promise((r) => setTimeout(r, 50));
+
+    // El botón del envío 2 DEBE PERMANECER DESHABILITADO durante su envío en curso
+    assert(saveBtn.disabled, "Una respuesta antigua nunca debe habilitar el botón de un formulario nuevo que esté enviándose");
+    assert(dialog.hasAttribute("open"), "Una respuesta antigua no debe cerrar el diálogo del envío 2 en curso");
+
+    // Resuelve el envío 2
+    resolveSlowEntry2({ id: "entry-new", quantity: 20.0, productName: "Gasas" });
+    await waitFor(() => !dialog.hasAttribute("open"));
+    assert(!saveBtn.disabled, "El botón debe rehabilitarse solo cuando el envío 2 propietario finaliza");
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("30. F03 - Error de guardado y reintento exitoso en el mismo formulario", async () => {
+  const client = new MockInventoryClient();
+  let attempt = 0;
+
+  client.entryHandler = () => {
+    attempt++;
+    if (attempt === 1) {
+      return Promise.reject(new ApiRequestError({
+        kind: "HTTP",
+        status: 409,
+        code: "CONFLICT",
+        message: "Conflicto simulado en guardado"
+      }));
+    }
+    return Promise.resolve({
+      id: "entry-retry-ok",
+      quantity: 12.0,
+      productName: "Gasas Esterilizadas"
+    });
+  };
+
+  const controller = createProductsController({ document, client });
+  try {
+    controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+    controller.open();
+    await waitFor(() => client.calls.some((c) => c.input === "/api/v1/inventory/branches"));
+
+    const dialog = document.querySelector("#stock-entry-dialog");
+    const branchSelect = document.querySelector("#stock-entry-branch");
+    const productSelect = document.querySelector("#stock-entry-product");
+    const quantityInput = document.querySelector("#stock-entry-quantity");
+    const saveBtn = document.querySelector("#save-stock-entry-button");
+    const form = document.querySelector("#stock-entry-form");
+    const formError = document.querySelector("#stock-entry-form-error");
+    const notice = document.querySelector("#product-notice");
+
+    document.querySelector("#new-stock-entry-button").click();
+    await waitFor(() => productSelect.options.length > 1);
+
+    branchSelect.value = sampleBranches[0].id;
+    productSelect.value = sampleActiveProductsResponse.content[1].id;
+    productSelect.dispatchEvent(new Event("change"));
+    quantityInput.value = "12.0";
+
+    // Intento 1: falla con 409
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+
+    await waitFor(() => !formError.hidden);
+    assert(formError.textContent.includes("Conflicto simulado en guardado"), "Debe mostrar el mensaje de error del fallo");
+    assert(dialog.hasAttribute("open"), "El diálogo debe mantenerse abierto ante error para permitir reintento");
+    assert(!saveBtn.disabled, "El botón de guardar debe rehabilitarse tras error");
+
+    // Intento 2 (reintento en el mismo formulario sin cerrar)
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+
+    await waitFor(() => !notice.hidden && !dialog.hasAttribute("open"));
+    assert(attempt === 2, "Debe realizarse el segundo intento");
+    assert(notice.textContent.includes("Entrada registrada exitosamente"), "Debe mostrar aviso de éxito tras reintento");
+    assert(!saveBtn.disabled, "El botón debe quedar habilitado");
+  } finally {
+    controller.sessionEnded();
+  }
 });
 
 async function runAll() {
