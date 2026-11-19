@@ -1,5 +1,5 @@
 import { ApiRequestError } from "../assets/js/api-client.js";
-import { createConsultationEvaluationController } from "../assets/js/consultation-evaluation-controller.js?v=f01_3";
+import { createConsultationEvaluationController } from "../assets/js/consultation-evaluation-controller.js?v=f02";
 
 const CONSULTATION_ID = "11111111-aaaa-4111-8111-111111111111";
 const VET_ID = "22222222-bbbb-4222-8222-222222222222";
@@ -3934,6 +3934,518 @@ test("F01: respuesta tardía de catálogo tras sessionEnded se descarta y no alt
   const container = document.querySelector("#prescription-items-container");
   equal(container.children.length, 0);
   assert(document.querySelector("#consultation-evaluation-view").hidden, "Vista debe permanecer oculta tras logout");
+
+  controller.destroy();
+});
+
+test("F02: controles dinámicos de prescripción tienen IDs únicos y etiquetas asociadas mediante htmlFor que enfocan al hacer clic", async () => {
+  const CONSULTATION_ID = "con-f02-labels";
+  const branchId = "branch-f02-1";
+  const VET_ID = "vet-f02-1";
+  const prodId = "prod-f02-1";
+
+  const client = {
+    requestJson: async (url) => {
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}`) {
+        return {
+          id: CONSULTATION_ID,
+          branchId,
+          veterinarianId: VET_ID,
+          status: "BORRADOR",
+          reason: "Control labels",
+          diagnoses: [],
+          prescriptions: []
+        };
+      }
+      if (url === "/api/v1/products?active=true&size=100") {
+        return {
+          content: [{ id: prodId, sku: "MED-01", name: "Amoxicilina", unitOfMeasure: "TABLETA", requiresBatch: true }],
+          page: 0,
+          size: 100,
+          totalElements: 1,
+          totalPages: 1
+        };
+      }
+      if (url.includes("/availability")) {
+        return { productId: prodId, currentStock: 10, availableBatches: [] };
+      }
+      throw new Error(`URL no manejada: ${url}`);
+    }
+  };
+
+  const controller = createConsultationEvaluationController({ document, client, onBackToAppointments: () => {} });
+  controller.sessionReady({ userId: VET_ID, authorities: ["CONSULTATION_READ", "CONSULTATION_UPDATE"] });
+  await controller.openEvaluation(CONSULTATION_ID);
+  await flushPromises();
+
+  document.querySelector("#prescription-add-button").click();
+  await flushPromises();
+
+  const row = document.querySelector(".pc-prescription-item-row");
+  assert(row != null, "Debe existir la fila de prescripción");
+
+  const fields = [
+    { selector: ".pc-prescription-item-product", expectedSuffix: "product" },
+    { selector: ".pc-prescription-item-name", expectedSuffix: "name" },
+    { selector: ".pc-prescription-item-quantity", expectedSuffix: "quantity" },
+    { selector: ".pc-prescription-item-batch", expectedSuffix: "batch" },
+    { selector: ".pc-prescription-item-dosage", expectedSuffix: "dosage" },
+    { selector: ".pc-prescription-item-frequency", expectedSuffix: "frequency" },
+    { selector: ".pc-prescription-item-duration", expectedSuffix: "duration" },
+    { selector: ".pc-prescription-item-route", expectedSuffix: "route" },
+    { selector: ".pc-prescription-item-instructions", expectedSuffix: "instructions" }
+  ];
+
+  for (const { selector, expectedSuffix } of fields) {
+    const control = row.querySelector(selector);
+    assert(control != null, `Control ${selector} debe existir`);
+    assert(control.id && control.id.length > 0, `Control ${selector} debe tener un ID asignado`);
+    assert(control.id.endsWith(`-${expectedSuffix}`), `ID de ${selector} debe terminar en -${expectedSuffix}`);
+
+    const col = control.closest("div[class*='col']");
+    assert(col != null, `Columna contenedora para ${selector} debe existir`);
+    const label = col.querySelector("label");
+    assert(label != null, `Label para ${selector} debe existir`);
+    equal(label.htmlFor, control.id, `htmlFor del label debe coincidir exactamente con el ID de ${selector}`);
+  }
+
+  // Comprobar que hacer clic en una etiqueta enfoca su control (para controles no deshabilitados)
+  const clickTestSelectors = [
+    ".pc-prescription-item-product",
+    ".pc-prescription-item-name",
+    ".pc-prescription-item-dosage",
+    ".pc-prescription-item-frequency",
+    ".pc-prescription-item-duration",
+    ".pc-prescription-item-route",
+    ".pc-prescription-item-instructions"
+  ];
+
+  for (const selector of clickTestSelectors) {
+    const control = row.querySelector(selector);
+    const col = control.closest("div[class*='col']");
+    const label = col.querySelector("label");
+    label.click();
+    equal(document.activeElement, control, `Hacer clic en el label de ${selector} debe enfocar el control`);
+  }
+
+  // Conmutar a producto de catálogo para probar foco al hacer clic en label de cantidad y lote
+  const prodSelect = row.querySelector(".pc-prescription-item-product");
+  prodSelect.value = prodId;
+  prodSelect.dispatchEvent(new Event("change"));
+  await flushPromises();
+
+  const qtyInput = row.querySelector(".pc-prescription-item-quantity");
+  const qtyCol = qtyInput.closest("div[class*='col']");
+  qtyCol.querySelector("label").click();
+  equal(document.activeElement, qtyInput, "Hacer clic en label de cantidad debe enfocar inputQty cuando está habilitado");
+
+  const batchSelect = row.querySelector(".pc-prescription-item-batch");
+  const batchCol = batchSelect.closest("div[class*='col']");
+  batchCol.querySelector("label").click();
+  equal(document.activeElement, batchSelect, "Hacer clic en label de lote debe enfocar selectBatch cuando está habilitado");
+
+  controller.destroy();
+});
+
+test("F02: varias filas, eliminación intermedia y nueva inserción mantienen numeración visible y accesible sin cambiar IDs restantes", async () => {
+  const CONSULTATION_ID = "con-f02-order";
+  const branchId = "branch-f02-2";
+  const VET_ID = "vet-f02-2";
+
+  const client = {
+    requestJson: async (url) => {
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}`) {
+        return {
+          id: CONSULTATION_ID,
+          branchId,
+          veterinarianId: VET_ID,
+          status: "BORRADOR",
+          reason: "Control numeración",
+          diagnoses: [],
+          prescriptions: []
+        };
+      }
+      if (url === "/api/v1/products?active=true&size=100") {
+        return { content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 };
+      }
+      throw new Error(`URL no manejada: ${url}`);
+    }
+  };
+
+  const controller = createConsultationEvaluationController({ document, client, onBackToAppointments: () => {} });
+  controller.sessionReady({ userId: VET_ID, authorities: ["CONSULTATION_READ", "CONSULTATION_UPDATE"] });
+  await controller.openEvaluation(CONSULTATION_ID);
+  await flushPromises();
+
+  document.querySelector("#prescription-add-button").click();
+  await flushPromises();
+
+  const addRowBtn = document.querySelector("#prescription-add-item-row-button");
+  addRowBtn.click();
+  addRowBtn.click();
+  await flushPromises();
+
+  const itemsContainer = document.querySelector("#prescription-items-container");
+  let rows = itemsContainer.querySelectorAll(".pc-prescription-item-row");
+  equal(rows.length, 3, "Deben existir 3 filas");
+
+  equal(rows[0].getAttribute("role"), "group");
+  equal(rows[0].getAttribute("aria-label"), "Medicamento 1");
+  equal(rows[0].querySelector(".pc-prescription-item-badge").textContent, "Medicamento #1");
+  equal(rows[0].querySelector(".pc-prescription-item-remove-btn").getAttribute("aria-label"), "Eliminar Medicamento 1");
+
+  equal(rows[1].getAttribute("role"), "group");
+  equal(rows[1].getAttribute("aria-label"), "Medicamento 2");
+  equal(rows[1].querySelector(".pc-prescription-item-badge").textContent, "Medicamento #2");
+  equal(rows[1].querySelector(".pc-prescription-item-remove-btn").getAttribute("aria-label"), "Eliminar Medicamento 2");
+
+  equal(rows[2].getAttribute("role"), "group");
+  equal(rows[2].getAttribute("aria-label"), "Medicamento 3");
+  equal(rows[2].querySelector(".pc-prescription-item-badge").textContent, "Medicamento #3");
+  equal(rows[2].querySelector(".pc-prescription-item-remove-btn").getAttribute("aria-label"), "Eliminar Medicamento 3");
+
+  const r0NameId = rows[0].querySelector(".pc-prescription-item-name").id;
+  const r1NameId = rows[1].querySelector(".pc-prescription-item-name").id;
+  const r2NameId = rows[2].querySelector(".pc-prescription-item-name").id;
+
+  assert(r0NameId !== r1NameId, "IDs de filas diferentes deben ser distintos");
+  assert(r1NameId !== r2NameId, "IDs de filas diferentes deben ser distintos");
+  assert(r0NameId !== r2NameId, "IDs de filas diferentes deben ser distintos");
+
+  // Eliminar la fila intermedia (fila 1 / Medicamento 2)
+  rows[1].querySelector(".pc-prescription-item-remove-btn").click();
+  await flushPromises();
+
+  rows = itemsContainer.querySelectorAll(".pc-prescription-item-row");
+  equal(rows.length, 2, "Deben quedar 2 filas tras eliminar la del medio");
+
+  // Comprobar numeración visible y accesible actualizada
+  equal(rows[0].getAttribute("aria-label"), "Medicamento 1");
+  equal(rows[0].querySelector(".pc-prescription-item-badge").textContent, "Medicamento #1");
+  equal(rows[0].querySelector(".pc-prescription-item-remove-btn").getAttribute("aria-label"), "Eliminar Medicamento 1");
+
+  equal(rows[1].getAttribute("aria-label"), "Medicamento 2");
+  equal(rows[1].querySelector(".pc-prescription-item-badge").textContent, "Medicamento #2");
+  equal(rows[1].querySelector(".pc-prescription-item-remove-btn").getAttribute("aria-label"), "Eliminar Medicamento 2");
+
+  // Comprobar que los IDs de los controles restantes no cambiaron su identidad
+  equal(rows[0].querySelector(".pc-prescription-item-name").id, r0NameId, "Fila 1 debe conservar su ID estable");
+  equal(rows[1].querySelector(".pc-prescription-item-name").id, r2NameId, "Antigua fila 3 ahora es fila 2 y conserva su ID estable");
+
+  // Añadir una nueva fila
+  addRowBtn.click();
+  await flushPromises();
+
+  rows = itemsContainer.querySelectorAll(".pc-prescription-item-row");
+  equal(rows.length, 3, "Deben haber 3 filas tras nueva inserción");
+
+  equal(rows[2].getAttribute("aria-label"), "Medicamento 3");
+  equal(rows[2].querySelector(".pc-prescription-item-badge").textContent, "Medicamento #3");
+  equal(rows[2].querySelector(".pc-prescription-item-remove-btn").getAttribute("aria-label"), "Eliminar Medicamento 3");
+
+  const r3NameId = rows[2].querySelector(".pc-prescription-item-name").id;
+  assert(r3NameId !== r0NameId && r3NameId !== r2NameId && r3NameId !== r1NameId, "La nueva fila debe tener ID fresco sin colisión");
+
+  // Verificar que ningún ID en el contenedor esté duplicado
+  const allIds = Array.from(itemsContainer.querySelectorAll("[id]")).map((el) => el.id);
+  const uniqueIds = new Set(allIds);
+  equal(uniqueIds.size, allIds.length, "No debe existir ningún ID duplicado en el contenedor de ítems");
+
+  controller.destroy();
+});
+
+test("F02: botón de eliminación identifica el medicamento y transfiere el foco a un destino lógico al eliminar", async () => {
+  const CONSULTATION_ID = "con-f02-focus";
+  const branchId = "branch-f02-3";
+  const VET_ID = "vet-f02-3";
+
+  const client = {
+    requestJson: async (url) => {
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}`) {
+        return {
+          id: CONSULTATION_ID,
+          branchId,
+          veterinarianId: VET_ID,
+          status: "BORRADOR",
+          reason: "Control foco",
+          diagnoses: [],
+          prescriptions: []
+        };
+      }
+      if (url === "/api/v1/products?active=true&size=100") {
+        return { content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 };
+      }
+      throw new Error(`URL no manejada: ${url}`);
+    }
+  };
+
+  const controller = createConsultationEvaluationController({ document, client, onBackToAppointments: () => {} });
+  controller.sessionReady({ userId: VET_ID, authorities: ["CONSULTATION_READ", "CONSULTATION_UPDATE"] });
+  await controller.openEvaluation(CONSULTATION_ID);
+  await flushPromises();
+
+  document.querySelector("#prescription-add-button").click();
+  const addRowBtn = document.querySelector("#prescription-add-item-row-button");
+  addRowBtn.click();
+  addRowBtn.click();
+  await flushPromises();
+
+  const itemsContainer = document.querySelector("#prescription-items-container");
+  let rows = itemsContainer.querySelectorAll(".pc-prescription-item-row");
+  equal(rows.length, 3);
+
+  // Enfocar el botón de eliminar de la fila 2 y hacer clic
+  const removeBtnRow1 = rows[1].querySelector(".pc-prescription-item-remove-btn");
+  removeBtnRow1.focus();
+  equal(document.activeElement, removeBtnRow1, "Foco debe estar en el botón de eliminar de la fila 2");
+  removeBtnRow1.click();
+  await flushPromises();
+
+  rows = itemsContainer.querySelectorAll(".pc-prescription-item-row");
+  equal(rows.length, 2);
+
+  // El foco debe haber pasado al botón de eliminar de la nueva fila 2 (la que tomó su lugar)
+  const newRemoveBtnRow1 = rows[1].querySelector(".pc-prescription-item-remove-btn");
+  equal(document.activeElement, newRemoveBtnRow1, "El foco debe trasladarse al botón eliminar de la fila siguiente");
+
+  // Eliminar la fila 2 quedando solo 1 fila (donde el botón eliminar quedará disabled)
+  newRemoveBtnRow1.click();
+  await flushPromises();
+
+  rows = itemsContainer.querySelectorAll(".pc-prescription-item-row");
+  equal(rows.length, 1);
+  assert(rows[0].querySelector(".pc-prescription-item-remove-btn").disabled, "El botón de eliminar de la única fila restante debe estar deshabilitado");
+
+  // El foco debe estar en un elemento interactivo lógico (input de nombre o botón añadir) y nunca en body o null
+  assert(document.activeElement != null && document.activeElement !== document.body, "El foco no debe perderse en el body tras eliminar");
+  const isInputOrAddBtn = document.activeElement === rows[0].querySelector(".pc-prescription-item-name") || document.activeElement === addRowBtn;
+  assert(isInputOrAddBtn, "El foco debe estar en el campo de nombre o en el botón de añadir");
+
+  controller.destroy();
+});
+
+test("F02: validación asocia mensajes de error mediante aria-describedby y la limpieza preserva ayudas existentes sin referencias rotas", async () => {
+  const CONSULTATION_ID = "con-f02-validation";
+  const branchId = "branch-f02-4";
+  const VET_ID = "vet-f02-4";
+
+  const client = {
+    requestJson: async (url) => {
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}`) {
+        return {
+          id: CONSULTATION_ID,
+          branchId,
+          veterinarianId: VET_ID,
+          status: "BORRADOR",
+          reason: "Control validación accesible",
+          diagnoses: [],
+          prescriptions: []
+        };
+      }
+      if (url === "/api/v1/products?active=true&size=100") {
+        return { content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 };
+      }
+      throw new Error(`URL no manejada: ${url}`);
+    }
+  };
+
+  const controller = createConsultationEvaluationController({ document, client, onBackToAppointments: () => {} });
+  controller.sessionReady({ userId: VET_ID, authorities: ["CONSULTATION_READ", "CONSULTATION_UPDATE"] });
+  await controller.openEvaluation(CONSULTATION_ID);
+  await flushPromises();
+
+  document.querySelector("#prescription-add-button").click();
+  await flushPromises();
+
+  const form = document.querySelector("#prescription-form");
+  const row = document.querySelector(".pc-prescription-item-row");
+  const nameInput = row.querySelector(".pc-prescription-item-name");
+  const doseInput = row.querySelector(".pc-prescription-item-dosage");
+  const genInstructions = document.querySelector("#prescription-general-instructions");
+
+  // Verificar que indicaciones generales tiene su ayuda existente asociada (contador)
+  assert(genInstructions.getAttribute("aria-describedby")?.includes("prescription-instructions-counter"), "Debe tener asociada la ayuda inicial del contador");
+
+  // Enviar formulario vacío para disparar errores de validación
+  form.dispatchEvent(new Event("submit", { cancelable: true }));
+  await flushPromises();
+
+  equal(nameInput.getAttribute("aria-invalid"), "true");
+  const nameErrorId = `${nameInput.id}-error`;
+  assert(nameInput.getAttribute("aria-describedby")?.includes(nameErrorId), "aria-describedby debe incluir el ID del mensaje de error");
+  const nameErrorEl = document.getElementById(nameErrorId);
+  assert(nameErrorEl != null, "Elemento de error para nombre debe existir en el DOM");
+  assert(nameErrorEl.textContent.length > 0, "Elemento de error debe contener texto de ayuda");
+
+  equal(doseInput.getAttribute("aria-invalid"), "true");
+  const doseErrorId = `${doseInput.id}-error`;
+  assert(doseInput.getAttribute("aria-describedby")?.includes(doseErrorId), "aria-describedby debe incluir el ID de error de dosis");
+  assert(document.getElementById(doseErrorId) != null, "Elemento de error de dosis debe existir en el DOM");
+
+  // Disparar error en indicaciones generales excediendo 2000 caracteres
+  genInstructions.value = "A".repeat(2005);
+  form.dispatchEvent(new Event("submit", { cancelable: true }));
+  await flushPromises();
+
+  equal(genInstructions.getAttribute("aria-invalid"), "true");
+  const genDescribedBy = genInstructions.getAttribute("aria-describedby");
+  assert(genDescribedBy.includes("prescription-instructions-counter"), "Debe preservar la ayuda existente del contador");
+  assert(genDescribedBy.includes("prescription-general-instructions-error"), "Debe agregar el mensaje de error");
+  assert(document.getElementById("prescription-general-instructions-error") != null);
+
+  // Al escribir en un control con error, este se limpia de inmediato
+  nameInput.value = "Amoxicilina 500mg";
+  nameInput.dispatchEvent(new Event("input"));
+  await flushPromises();
+
+  assert(!nameInput.hasAttribute("aria-invalid"), "aria-invalid debe removerse al corregir el campo");
+  assert(document.getElementById(nameErrorId) == null, "Elemento de error en el DOM debe ser removido");
+  assert(!nameInput.getAttribute("aria-describedby")?.includes(nameErrorId), "aria-describedby no debe contener referencias rotas");
+
+  // Limpiar indicaciones generales
+  genInstructions.value = "Indicación válida dentro del límite";
+  genInstructions.dispatchEvent(new Event("input"));
+  await flushPromises();
+
+  assert(!genInstructions.hasAttribute("aria-invalid"), "aria-invalid debe removerse al corregir indicaciones generales");
+  assert(document.getElementById("prescription-general-instructions-error") == null);
+  equal(genInstructions.getAttribute("aria-describedby"), "prescription-instructions-counter", "La ayuda existente debe preservarse intacta");
+
+  controller.destroy();
+});
+
+test("F02: controles condicionales (cantidad y lote) ocultos no son accesibles por teclado ni bloquean el envío", async () => {
+  const CONSULTATION_ID = "con-f02-cond";
+  const branchId = "branch-f02-5";
+  const VET_ID = "vet-f02-5";
+  const prodId = "prod-f02-amox";
+  const postedBodies = [];
+
+  const client = {
+    requestJson: async (url, options = {}) => {
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}`) {
+        return {
+          id: CONSULTATION_ID,
+          branchId,
+          veterinarianId: VET_ID,
+          status: "BORRADOR",
+          reason: "Control condicionales",
+          diagnoses: [],
+          prescriptions: []
+        };
+      }
+      if (url === "/api/v1/products?active=true&size=100") {
+        return {
+          content: [{ id: prodId, sku: "MED-AMX", name: "Amoxicilina", unitOfMeasure: "TABLETA", requiresBatch: true }],
+          page: 0,
+          size: 100,
+          totalElements: 1,
+          totalPages: 1
+        };
+      }
+      if (url.includes("/availability")) {
+        return {
+          productId: prodId,
+          currentStock: 25,
+          availableBatches: [{ id: "b1", batchNumber: "LOT-1", availableQuantity: 25 }]
+        };
+      }
+      if (url === `/api/v1/consultations/${CONSULTATION_ID}/prescriptions`) {
+        postedBodies.push(JSON.parse(options.body));
+        return { id: "presc-created", items: [] };
+      }
+      throw new Error(`URL no manejada: ${url}`);
+    }
+  };
+
+  const controller = createConsultationEvaluationController({ document, client, onBackToAppointments: () => {} });
+  controller.sessionReady({ userId: VET_ID, authorities: ["CONSULTATION_READ", "CONSULTATION_UPDATE"] });
+  await controller.openEvaluation(CONSULTATION_ID);
+  await flushPromises();
+
+  document.querySelector("#prescription-add-button").click();
+  await flushPromises();
+
+  const row = document.querySelector(".pc-prescription-item-row");
+  const prodSelect = row.querySelector(".pc-prescription-item-product");
+  const qtyCol = row.querySelector(".pc-prescription-item-quantity-col");
+  const batchCol = row.querySelector(".pc-prescription-item-batch-col");
+  const qtyInput = row.querySelector(".pc-prescription-item-quantity");
+  const batchSelect = row.querySelector(".pc-prescription-item-batch");
+
+  // Estado inicial: medicamento externo
+  assert(qtyCol.hidden, "Columna cantidad debe estar oculta");
+  assert(batchCol.hidden, "Columna lote debe estar oculta");
+  assert(qtyInput.disabled, "Input cantidad debe estar deshabilitado para evitar navegación por teclado");
+  assert(batchSelect.disabled, "Select lote debe estar deshabilitado para evitar navegación por teclado");
+  equal(qtyInput.tabIndex, -1, "Input cantidad debe tener tabindex -1");
+  equal(batchSelect.tabIndex, -1, "Select lote debe tener tabindex -1");
+
+  // Rellenar datos obligatorios de medicamento externo
+  row.querySelector(".pc-prescription-item-name").value = "Fármaco Externo";
+  row.querySelector(".pc-prescription-item-dosage").value = "1 cápsula";
+  row.querySelector(".pc-prescription-item-frequency").value = "Cada 8 horas";
+  row.querySelector(".pc-prescription-item-duration").value = "5 días";
+
+  // Enviar: debe enviar exitosamente sin requerir cantidad ni lote
+  document.querySelector("#prescription-form").dispatchEvent(new Event("submit", { cancelable: true }));
+  await flushPromises();
+
+  equal(postedBodies.length, 1);
+  equal(postedBodies[0].items[0].medicationName, "Fármaco Externo");
+  equal(postedBodies[0].items[0].productId, undefined);
+  equal(postedBodies[0].items[0].quantity, undefined);
+
+  // Conmutar a producto de catálogo
+  document.querySelector("#prescription-add-button").click();
+  await flushPromises();
+
+  const row2 = document.querySelector(".pc-prescription-item-row");
+  const prodSelect2 = row2.querySelector(".pc-prescription-item-product");
+  const qtyCol2 = row2.querySelector(".pc-prescription-item-quantity-col");
+  const batchCol2 = row2.querySelector(".pc-prescription-item-batch-col");
+  const qtyInput2 = row2.querySelector(".pc-prescription-item-quantity");
+  const batchSelect2 = row2.querySelector(".pc-prescription-item-batch");
+
+  prodSelect2.value = prodId;
+  prodSelect2.dispatchEvent(new Event("change"));
+  await flushPromises();
+
+  assert(!qtyCol2.hidden, "Columna cantidad debe ser visible para catálogo");
+  assert(!batchCol2.hidden, "Columna lote debe ser visible para catálogo");
+  assert(!qtyInput2.disabled, "Input cantidad debe estar habilitado para catálogo");
+  assert(!batchSelect2.disabled, "Select lote debe estar habilitado para catálogo");
+  assert(qtyInput2.tabIndex !== -1, "Input cantidad no debe tener tabindex -1");
+  assert(batchSelect2.tabIndex !== -1, "Select lote no debe tener tabindex -1");
+
+  // Dejar cantidad vacía y enviar: debe marcar error en cantidad
+  row2.querySelector(".pc-prescription-item-dosage").value = "1 tab";
+  row2.querySelector(".pc-prescription-item-frequency").value = "Cada 12 horas";
+  row2.querySelector(".pc-prescription-item-duration").value = "7 días";
+
+  document.querySelector("#prescription-form").dispatchEvent(new Event("submit", { cancelable: true }));
+  await flushPromises();
+
+  equal(qtyInput2.getAttribute("aria-invalid"), "true");
+  const qtyErrorId = `${qtyInput2.id}-error`;
+  assert(document.getElementById(qtyErrorId) != null);
+
+  // Conmutar de vuelta a externo: debe ocultar, deshabilitar y limpiar error sin referencias rotas
+  prodSelect2.value = "";
+  prodSelect2.dispatchEvent(new Event("change"));
+  await flushPromises();
+
+  assert(qtyCol2.hidden, "Columna cantidad vuelve a estar oculta");
+  assert(qtyInput2.disabled, "Input cantidad vuelve a estar deshabilitado");
+  equal(qtyInput2.tabIndex, -1);
+  assert(!qtyInput2.hasAttribute("aria-invalid"), "aria-invalid debe haberse limpiado al cambiar a externo");
+  assert(document.getElementById(qtyErrorId) == null, "El elemento de error debe removerse del DOM");
+
+  // Enviar: debe enviar exitosamente sin bloquearse por la cantidad oculta
+  document.querySelector("#prescription-form").dispatchEvent(new Event("submit", { cancelable: true }));
+  await flushPromises();
+
+  equal(postedBodies.length, 2);
 
   controller.destroy();
 });

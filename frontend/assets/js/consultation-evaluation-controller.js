@@ -41,6 +41,7 @@ export function createConsultationEvaluationController({
   let isReadOnly = false;
   let catalogProducts = [];
   let isLoadingProducts = false;
+  let prescriptionItemSequence = 0;
 
   // Event Listeners
   elements.backButton?.addEventListener("click", handleBack);
@@ -80,6 +81,9 @@ export function createConsultationEvaluationController({
   elements.prescriptionAddItemRowButton?.addEventListener("click", handleAddPrescriptionItemRow);
   elements.prescriptionGeneralInstructions?.addEventListener("input", updatePrescriptionInstructionsCounter);
   elements.prescriptionsRetryButton?.addEventListener("click", handleRetryPrescriptions);
+  if (elements.prescriptionGeneralInstructions && elements.prescriptionInstructionsCounter && !elements.prescriptionGeneralInstructions.hasAttribute("aria-describedby")) {
+    elements.prescriptionGeneralInstructions.setAttribute("aria-describedby", "prescription-instructions-counter");
+  }
 
   function handleEvaluationInputChange() {
     updateFinalizeButtonState();
@@ -133,6 +137,7 @@ export function createConsultationEvaluationController({
     currentPrescriptions = [];
     catalogProducts = [];
     isLoadingProducts = false;
+    prescriptionItemSequence = 0;
     renderDiagnoses([]);
     renderPrescriptions([]);
     setFormEditable(false);
@@ -241,6 +246,7 @@ export function createConsultationEvaluationController({
     currentPrescriptions = [];
     catalogProducts = [];
     isLoadingProducts = false;
+    prescriptionItemSequence = 0;
     if (elements.diagnosisAddButton) elements.diagnosisAddButton.hidden = true;
     if (elements.prescriptionAddButton) elements.prescriptionAddButton.hidden = true;
     if (elements.finalizeButton) {
@@ -1761,17 +1767,64 @@ export function createConsultationEvaluationController({
     updateFinalizeButtonState();
   }
 
+  function setControlError(control, errorId, message) {
+    if (!control) return;
+    control.setAttribute("aria-invalid", "true");
+    control.classList.add("is-invalid");
+
+    let errorEl = document.getElementById(errorId);
+    if (!errorEl) {
+      errorEl = document.createElement("div");
+      errorEl.id = errorId;
+      errorEl.className = "invalid-feedback d-block pc-prescription-item-error";
+      control.insertAdjacentElement("afterend", errorEl);
+    }
+    errorEl.textContent = message;
+    errorEl.hidden = false;
+
+    const describedBy = (control.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+    if (!describedBy.includes(errorId)) {
+      describedBy.push(errorId);
+      control.setAttribute("aria-describedby", describedBy.join(" "));
+    }
+  }
+
+  function clearControlError(control, errorId) {
+    if (!control) return;
+    control.removeAttribute("aria-invalid");
+    control.classList.remove("is-invalid");
+
+    const errorEl = document.getElementById(errorId);
+    if (errorEl) {
+      errorEl.remove();
+    }
+
+    const describedBy = (control.getAttribute("aria-describedby") || "")
+      .split(/\s+/)
+      .filter(Boolean)
+      .filter(id => id !== errorId);
+    if (describedBy.length > 0) {
+      control.setAttribute("aria-describedby", describedBy.join(" "));
+    } else {
+      control.removeAttribute("aria-describedby");
+    }
+  }
+
   function addPrescriptionItemRow(initialData = {}) {
     if (!elements.prescriptionItemsContainer) return null;
 
+    const itemId = ++prescriptionItemSequence;
     const row = document.createElement("div");
+    row.id = `prescription-item-row-${itemId}`;
     row.className = "card border p-3 bg-white pc-prescription-item-row";
+    row.setAttribute("role", "group");
 
     // Top bar: badge & remove button
     const topBar = document.createElement("div");
     topBar.className = "d-flex justify-content-between align-items-center mb-2";
 
     const badge = document.createElement("span");
+    badge.id = `prescription-item-${itemId}-badge`;
     badge.className = "badge text-bg-secondary-subtle text-secondary-emphasis border pc-prescription-item-badge";
     badge.textContent = "Medicamento";
     topBar.append(badge);
@@ -1783,8 +1836,30 @@ export function createConsultationEvaluationController({
     removeBtn.title = "Eliminar medicamento";
     removeBtn.setAttribute("aria-label", "Eliminar medicamento");
     removeBtn.addEventListener("click", () => {
+      const container = elements.prescriptionItemsContainer;
+      const allRows = container ? Array.from(container.querySelectorAll(".pc-prescription-item-row")) : [];
+      const currentIndex = allRows.indexOf(row);
+
       row.remove();
       updatePrescriptionItemRowsState();
+
+      const remainingRows = container ? Array.from(container.querySelectorAll(".pc-prescription-item-row")) : [];
+      if (remainingRows.length > 0) {
+        const targetRow = remainingRows[currentIndex] || remainingRows[currentIndex - 1] || remainingRows[0];
+        const targetRemoveBtn = targetRow.querySelector(".pc-prescription-item-remove-btn");
+        if (targetRemoveBtn && !targetRemoveBtn.disabled) {
+          targetRemoveBtn.focus({ preventScroll: true });
+        } else {
+          const targetNameInput = targetRow.querySelector(".pc-prescription-item-name");
+          if (targetNameInput) {
+            targetNameInput.focus({ preventScroll: true });
+          } else if (elements.prescriptionAddItemRowButton) {
+            elements.prescriptionAddItemRowButton.focus({ preventScroll: true });
+          }
+        }
+      } else if (elements.prescriptionAddItemRowButton) {
+        elements.prescriptionAddItemRowButton.focus({ preventScroll: true });
+      }
     });
     topBar.append(removeBtn);
     row.append(topBar);
@@ -1801,6 +1876,8 @@ export function createConsultationEvaluationController({
     labelProduct.textContent = "Origen del medicamento / Catálogo";
     const selectProduct = document.createElement("select");
     selectProduct.className = "form-select form-select-sm pc-prescription-item-product";
+    selectProduct.id = `prescription-item-${itemId}-product`;
+    labelProduct.htmlFor = selectProduct.id;
 
     const optExternal = document.createElement("option");
     optExternal.value = "";
@@ -1833,6 +1910,8 @@ export function createConsultationEvaluationController({
     inputName.maxLength = 200;
     inputName.placeholder = "Ej: Amoxicilina + Ác. Clavulánico 250 mg";
     inputName.required = true;
+    inputName.id = `prescription-item-${itemId}-name`;
+    labelName.htmlFor = inputName.id;
     inputName.value = initialData.medicationName || "";
     colName.append(labelName, inputName);
 
@@ -1875,6 +1954,8 @@ export function createConsultationEvaluationController({
     inputQty.min = "0.001";
     inputQty.className = "form-control form-control-sm pc-prescription-item-quantity";
     inputQty.placeholder = "0.000";
+    inputQty.id = `prescription-item-${itemId}-quantity`;
+    labelQty.htmlFor = inputQty.id;
     inputQty.value = initialData.quantity != null ? initialData.quantity : (initialData.dispenseQuantity != null ? initialData.dispenseQuantity : "");
     colQty.append(labelQty, inputQty);
 
@@ -1885,12 +1966,15 @@ export function createConsultationEvaluationController({
     labelBatch.className = "form-label small fw-semibold mb-1 d-flex justify-content-between align-items-center";
     labelBatch.innerHTML = '<span>Lote</span>';
     const stockBadge = document.createElement("span");
+    stockBadge.id = `prescription-item-${itemId}-stock-badge`;
     stockBadge.className = "badge text-bg-light border pc-prescription-item-stock-badge";
     stockBadge.hidden = true;
     labelBatch.append(stockBadge);
 
     const selectBatch = document.createElement("select");
     selectBatch.className = "form-select form-select-sm pc-prescription-item-batch";
+    selectBatch.id = `prescription-item-${itemId}-batch`;
+    labelBatch.htmlFor = selectBatch.id;
     const optFefo = document.createElement("option");
     optFefo.value = "";
     optFefo.textContent = "Automático (FEFO)";
@@ -1909,6 +1993,8 @@ export function createConsultationEvaluationController({
     inputDose.maxLength = 100;
     inputDose.placeholder = "Ej: 1 tableta";
     inputDose.required = true;
+    inputDose.id = `prescription-item-${itemId}-dosage`;
+    labelDose.htmlFor = inputDose.id;
     inputDose.value = initialData.dosage || "";
     colDose.append(labelDose, inputDose);
 
@@ -1924,6 +2010,8 @@ export function createConsultationEvaluationController({
     inputFreq.maxLength = 100;
     inputFreq.placeholder = "Ej: Cada 12 horas";
     inputFreq.required = true;
+    inputFreq.id = `prescription-item-${itemId}-frequency`;
+    labelFreq.htmlFor = inputFreq.id;
     inputFreq.value = initialData.frequency || "";
     colFreq.append(labelFreq, inputFreq);
 
@@ -1939,6 +2027,8 @@ export function createConsultationEvaluationController({
     inputDur.maxLength = 100;
     inputDur.placeholder = "Ej: 7 días";
     inputDur.required = true;
+    inputDur.id = `prescription-item-${itemId}-duration`;
+    labelDur.htmlFor = inputDur.id;
     inputDur.value = initialData.duration || "";
     colDur.append(labelDur, inputDur);
 
@@ -1953,6 +2043,8 @@ export function createConsultationEvaluationController({
     inputRoute.className = "form-control form-control-sm pc-prescription-item-route";
     inputRoute.maxLength = 50;
     inputRoute.placeholder = "Ej: Oral, Subcutánea";
+    inputRoute.id = `prescription-item-${itemId}-route`;
+    labelRoute.htmlFor = inputRoute.id;
     inputRoute.value = initialData.route || "";
     colRoute.append(labelRoute, inputRoute);
 
@@ -1967,8 +2059,21 @@ export function createConsultationEvaluationController({
     inputInst.className = "form-control form-control-sm pc-prescription-item-instructions";
     inputInst.maxLength = 2000;
     inputInst.placeholder = "Ej: Administrar con alimento";
+    inputInst.id = `prescription-item-${itemId}-instructions`;
+    labelInst.htmlFor = inputInst.id;
     inputInst.value = initialData.instructions || initialData.specificInstructions || "";
     colInst.append(labelInst, inputInst);
+
+    const controlsWithValidation = [inputName, inputQty, selectBatch, inputDose, inputFreq, inputDur, inputRoute, inputInst];
+    controlsWithValidation.forEach((ctrl) => {
+      const clearErr = () => {
+        if (ctrl.getAttribute("aria-invalid") === "true") {
+          clearControlError(ctrl, `${ctrl.id}-error`);
+        }
+      };
+      ctrl.addEventListener("input", clearErr);
+      ctrl.addEventListener("change", clearErr);
+    });
 
     let rowSelectionEpoch = 0;
 
@@ -1987,6 +2092,12 @@ export function createConsultationEvaluationController({
       if (selectedProductId) {
         colQty.hidden = false;
         colBatch.hidden = false;
+        inputQty.disabled = false;
+        selectBatch.disabled = false;
+        inputQty.removeAttribute("tabindex");
+        selectBatch.removeAttribute("tabindex");
+        inputQty.required = true;
+
         const selectedOpt = selectProduct.selectedOptions[0];
         const catalogProductName = selectedOpt?.dataset?.name || "";
         if (catalogProductName) {
@@ -2046,9 +2157,16 @@ export function createConsultationEvaluationController({
         // Cambio a medicamento externo
         colQty.hidden = true;
         colBatch.hidden = true;
+        inputQty.disabled = true;
+        selectBatch.disabled = true;
+        inputQty.tabIndex = -1;
+        selectBatch.tabIndex = -1;
+        inputQty.required = false;
         inputQty.value = "";
         selectBatch.value = "";
         stockBadge.hidden = true;
+        clearControlError(inputQty, `${inputQty.id}-error`);
+        clearControlError(selectBatch, `${selectBatch.id}-error`);
       }
     }
 
@@ -2068,13 +2186,19 @@ export function createConsultationEvaluationController({
     const rows = elements.prescriptionItemsContainer.querySelectorAll(".pc-prescription-item-row");
     const count = rows.length;
     rows.forEach((row, index) => {
+      const itemNumber = index + 1;
+      row.setAttribute("role", "group");
+      row.setAttribute("aria-label", `Medicamento ${itemNumber}`);
+
       const badge = row.querySelector(".pc-prescription-item-badge");
       if (badge) {
-        badge.textContent = `Medicamento #${index + 1}`;
+        badge.textContent = `Medicamento #${itemNumber}`;
       }
       const removeBtn = row.querySelector(".pc-prescription-item-remove-btn");
       if (removeBtn) {
         removeBtn.disabled = count <= 1;
+        removeBtn.setAttribute("aria-label", `Eliminar Medicamento ${itemNumber}`);
+        removeBtn.title = `Eliminar Medicamento ${itemNumber}`;
       }
     });
   }
@@ -2089,6 +2213,9 @@ export function createConsultationEvaluationController({
     const len = elements.prescriptionGeneralInstructions?.value.length ?? 0;
     if (elements.prescriptionInstructionsCounter) {
       elements.prescriptionInstructionsCounter.textContent = `${len} / 2000`;
+    }
+    if (len <= 2000 && elements.prescriptionGeneralInstructions?.getAttribute("aria-invalid") === "true") {
+      clearControlError(elements.prescriptionGeneralInstructions, "prescription-general-instructions-error");
     }
   }
 
@@ -2142,13 +2269,13 @@ export function createConsultationEvaluationController({
         const rawQty = qtyInput?.value != null ? String(qtyInput.value).trim() : "";
         const parsedQty = parseFloat(rawQty);
         if (!rawQty || isNaN(parsedQty) || parsedQty <= 0) {
-          qtyInput?.setAttribute("aria-invalid", "true");
+          setControlError(qtyInput, `${qtyInput.id}-error`, "La cantidad debe ser mayor a 0.");
           rowHasError = true;
           if (!firstInvalidInput) firstInvalidInput = qtyInput;
         } else {
           const parts = rawQty.split(".");
           if (parts.length > 1 && parts[1].length > 3) {
-            qtyInput?.setAttribute("aria-invalid", "true");
+            setControlError(qtyInput, `${qtyInput.id}-error`, "La cantidad debe tener como máximo 3 decimales.");
             rowHasError = true;
             if (!firstInvalidInput) firstInvalidInput = qtyInput;
           } else {
@@ -2159,32 +2286,48 @@ export function createConsultationEvaluationController({
       }
 
       if (!nameVal || nameVal.length > 200) {
-        nameInput?.setAttribute("aria-invalid", "true");
+        setControlError(
+          nameInput,
+          `${nameInput.id}-error`,
+          !nameVal ? "El nombre del medicamento es obligatorio." : "El nombre no debe exceder 200 caracteres."
+        );
         rowHasError = true;
         if (!firstInvalidInput) firstInvalidInput = nameInput;
       }
       if (!doseVal || doseVal.length > 100) {
-        doseInput?.setAttribute("aria-invalid", "true");
+        setControlError(
+          doseInput,
+          `${doseInput.id}-error`,
+          !doseVal ? "La dosis es obligatoria." : "La dosis no debe exceder 100 caracteres."
+        );
         rowHasError = true;
         if (!firstInvalidInput) firstInvalidInput = doseInput;
       }
       if (!freqVal || freqVal.length > 100) {
-        freqInput?.setAttribute("aria-invalid", "true");
+        setControlError(
+          freqInput,
+          `${freqInput.id}-error`,
+          !freqVal ? "La frecuencia es obligatoria." : "La frecuencia no debe exceder 100 caracteres."
+        );
         rowHasError = true;
         if (!firstInvalidInput) firstInvalidInput = freqInput;
       }
       if (!durVal || durVal.length > 100) {
-        durInput?.setAttribute("aria-invalid", "true");
+        setControlError(
+          durInput,
+          `${durInput.id}-error`,
+          !durVal ? "La duración es obligatoria." : "La duración no debe exceder 100 caracteres."
+        );
         rowHasError = true;
         if (!firstInvalidInput) firstInvalidInput = durInput;
       }
       if (routeVal.length > 50) {
-        routeInput?.setAttribute("aria-invalid", "true");
+        setControlError(routeInput, `${routeInput.id}-error`, "La vía no debe exceder 50 caracteres.");
         rowHasError = true;
         if (!firstInvalidInput) firstInvalidInput = routeInput;
       }
       if (instVal.length > 2000) {
-        instInput?.setAttribute("aria-invalid", "true");
+        setControlError(instInput, `${instInput.id}-error`, "Las indicaciones específicas no deben exceder 2000 caracteres.");
         rowHasError = true;
         if (!firstInvalidInput) firstInvalidInput = instInput;
       }
@@ -2211,7 +2354,11 @@ export function createConsultationEvaluationController({
 
     const genInstVal = elements.prescriptionGeneralInstructions?.value.trim() ?? "";
     if (genInstVal.length > 2000) {
-      elements.prescriptionGeneralInstructions?.setAttribute("aria-invalid", "true");
+      setControlError(
+        elements.prescriptionGeneralInstructions,
+        "prescription-general-instructions-error",
+        "Las indicaciones generales no deben exceder los 2000 caracteres."
+      );
       if (!firstInvalidInput) firstInvalidInput = elements.prescriptionGeneralInstructions;
       showPrescriptionValidation("Las indicaciones generales no deben exceder los 2000 caracteres.");
       firstInvalidInput?.focus({ preventScroll: true });
@@ -2307,9 +2454,38 @@ export function createConsultationEvaluationController({
   function clearPrescriptionValidationErrors() {
     const rows = elements.prescriptionItemsContainer?.querySelectorAll(".pc-prescription-item-row") || [];
     rows.forEach(row => {
-      row.querySelectorAll("input, select").forEach(input => input.removeAttribute("aria-invalid"));
+      row.querySelectorAll(".pc-prescription-item-error").forEach(el => el.remove());
+      row.querySelectorAll("input, select").forEach(control => {
+        control.removeAttribute("aria-invalid");
+        control.classList.remove("is-invalid");
+        const describedBy = (control.getAttribute("aria-describedby") || "")
+          .split(/\s+/)
+          .filter(Boolean)
+          .filter(id => !id.endsWith("-error"));
+        if (describedBy.length > 0) {
+          control.setAttribute("aria-describedby", describedBy.join(" "));
+        } else {
+          control.removeAttribute("aria-describedby");
+        }
+      });
     });
-    elements.prescriptionGeneralInstructions?.removeAttribute("aria-invalid");
+
+    const genInstError = document.getElementById("prescription-general-instructions-error");
+    if (genInstError) genInstError.remove();
+    if (elements.prescriptionGeneralInstructions) {
+      elements.prescriptionGeneralInstructions.removeAttribute("aria-invalid");
+      elements.prescriptionGeneralInstructions.classList.remove("is-invalid");
+      const describedBy = (elements.prescriptionGeneralInstructions.getAttribute("aria-describedby") || "")
+        .split(/\s+/)
+        .filter(Boolean)
+        .filter(id => id !== "prescription-general-instructions-error");
+      if (describedBy.length > 0) {
+        elements.prescriptionGeneralInstructions.setAttribute("aria-describedby", describedBy.join(" "));
+      } else {
+        elements.prescriptionGeneralInstructions.removeAttribute("aria-describedby");
+      }
+    }
+
     if (elements.prescriptionValidation) elements.prescriptionValidation.hidden = true;
   }
 
