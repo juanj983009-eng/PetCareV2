@@ -7,5 +7,6 @@ public enum BranchStockStatus {
     AGOTADO,
     SIN_EXISTENCIAS,
     PROXIMO_A_VENCER,
-    VENCIDO
+    VENCIDO,
+    ALERTA_STOCK
 }

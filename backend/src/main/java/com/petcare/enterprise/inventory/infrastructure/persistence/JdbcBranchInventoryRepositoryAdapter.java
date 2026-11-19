@@ -1,10 +1,13 @@
 package com.petcare.enterprise.inventory.infrastructure.persistence;
 
+import com.petcare.enterprise.inventory.application.BranchAlertsSummary;
 import com.petcare.enterprise.inventory.application.BranchInventoryRepository;
 import com.petcare.enterprise.inventory.application.BranchInventoryUseCase.BranchStockSearch;
 import com.petcare.enterprise.inventory.application.BranchInventoryUseCase.SortDirection;
 import com.petcare.enterprise.inventory.application.BranchInventoryUseCase.SortField;
 import com.petcare.enterprise.inventory.application.BranchStockPage;
+import com.petcare.enterprise.inventory.application.BranchTenantInfo;
+import com.petcare.enterprise.inventory.application.ExpiredBatchCandidate;
 import com.petcare.enterprise.inventory.application.InventoryBranchOption;
 import com.petcare.enterprise.inventory.application.InventorySummary;
 import com.petcare.enterprise.inventory.domain.BranchStock;
@@ -32,11 +35,13 @@ class JdbcBranchInventoryRepositoryAdapter implements BranchInventoryRepository 
             WITH batch_summary AS (
                 SELECT
                     product_id,
-                    min(expiration_date) AS earliest_expiration
+                    min(expiration_date) AS earliest_expiration,
+                    count(*) FILTER (WHERE expiration_date < :today) AS expired_batch_count,
+                    count(*) FILTER (WHERE expiration_date >= :today AND expiration_date <= :expiryLimit) AS near_expiry_batch_count
                 FROM product_batches
                 WHERE tenant_id = :tenantId
                   AND branch_id = :branchId
-                  AND status = 'ACTIVO'
+                  AND status IN ('ACTIVO', 'VENCIDO')
                   AND available_quantity > 0
                   AND expiration_date IS NOT NULL
                 GROUP BY product_id
@@ -57,6 +62,8 @@ class JdbcBranchInventoryRepositoryAdapter implements BranchInventoryRepository 
                     bi.minimum_stock AS minimum_stock,
                     bi.maximum_stock AS maximum_stock,
                     bs.earliest_expiration AS applicable_expiration,
+                    COALESCE(bs.expired_batch_count, 0) AS expired_batch_count,
+                    COALESCE(bs.near_expiry_batch_count, 0) AS near_expiry_batch_count,
                     CASE
                         WHEN bi.id IS NULL THEN 'SIN_EXISTENCIAS'
                         WHEN bi.current_stock <= 0 THEN 'AGOTADO'
@@ -66,16 +73,16 @@ class JdbcBranchInventoryRepositoryAdapter implements BranchInventoryRepository 
                     END AS stock_status,
                     CASE
                         WHEN bs.earliest_expiration IS NULL THEN 'NO_APLICA'
-                        WHEN bs.earliest_expiration < :today THEN 'VENCIDO'
-                        WHEN bs.earliest_expiration <= :expiryLimit THEN 'PROXIMO_A_VENCER'
+                        WHEN bs.expired_batch_count > 0 OR bs.earliest_expiration < :today THEN 'VENCIDO'
+                        WHEN bs.near_expiry_batch_count > 0 OR bs.earliest_expiration <= :expiryLimit THEN 'PROXIMO_A_VENCER'
                         ELSE 'VIGENTE'
                     END AS expiration_status,
                     CASE
                         WHEN bi.id IS NULL THEN 'SIN_EXISTENCIAS'
-                        WHEN bs.earliest_expiration IS NOT NULL AND bs.earliest_expiration < :today THEN 'VENCIDO'
+                        WHEN bs.expired_batch_count > 0 OR (bs.earliest_expiration IS NOT NULL AND bs.earliest_expiration < :today) THEN 'VENCIDO'
                         WHEN bi.current_stock <= 0 THEN 'AGOTADO'
                         WHEN bi.minimum_stock > 0 AND bi.current_stock <= (bi.minimum_stock * 0.30) THEN 'CRITICO'
-                        WHEN bs.earliest_expiration IS NOT NULL AND bs.earliest_expiration <= :expiryLimit THEN 'PROXIMO_A_VENCER'
+                        WHEN bs.near_expiry_batch_count > 0 OR (bs.earliest_expiration IS NOT NULL AND bs.earliest_expiration <= :expiryLimit) THEN 'PROXIMO_A_VENCER'
                         WHEN bi.minimum_stock > 0 AND bi.current_stock <= bi.minimum_stock THEN 'BAJO'
                         ELSE 'NORMAL'
                     END AS computed_status
@@ -189,20 +196,54 @@ class JdbcBranchInventoryRepositoryAdapter implements BranchInventoryRepository 
                     count(*) FILTER (WHERE stock_status = 'CRITICO') AS critical_count,
                     count(*) FILTER (WHERE stock_status = 'AGOTADO') AS out_of_stock_count,
                     count(*) FILTER (WHERE stock_status = 'SIN_EXISTENCIAS') AS without_inv_count,
-                    count(*) FILTER (WHERE expiration_status = 'PROXIMO_A_VENCER') AS near_expiry_count,
-                    count(*) FILTER (WHERE expiration_status = 'VENCIDO') AS expired_count
+                    (
+                        SELECT count(*)
+                        FROM product_batches pb
+                        WHERE pb.tenant_id = :tenantId
+                          AND pb.branch_id = :branchId
+                          AND pb.status IN ('ACTIVO', 'VENCIDO')
+                          AND pb.available_quantity > 0
+                          AND pb.expiration_date IS NOT NULL
+                          AND pb.expiration_date >= :today
+                          AND pb.expiration_date <= :expiryLimit
+                    ) AS near_expiry_count,
+                    (
+                        SELECT count(*)
+                        FROM product_batches pb
+                        WHERE pb.tenant_id = :tenantId
+                          AND pb.branch_id = :branchId
+                          AND pb.status IN ('ACTIVO', 'VENCIDO')
+                          AND pb.available_quantity > 0
+                          AND pb.expiration_date IS NOT NULL
+                          AND pb.expiration_date < :today
+                    ) AS expired_count
                 FROM stock_rows
                 """;
 
-        InventorySummary summary = jdbc.queryForObject(summarySql, params, (rs, rowNum) -> new InventorySummary(
-                rs.getLong("total_count"),
-                rs.getLong("normal_count"),
-                rs.getLong("low_count"),
-                rs.getLong("critical_count"),
-                rs.getLong("out_of_stock_count"),
-                rs.getLong("without_inv_count"),
-                rs.getLong("near_expiry_count"),
-                rs.getLong("expired_count")));
+        InventorySummary summary = jdbc.queryForObject(summarySql, params, (rs, rowNum) -> {
+            long total = rs.getLong("total_count");
+            long normal = rs.getLong("normal_count");
+            long low = rs.getLong("low_count");
+            long critical = rs.getLong("critical_count");
+            long outOfStock = rs.getLong("out_of_stock_count");
+            long withoutInv = rs.getLong("without_inv_count");
+            long nearExpiryBatches = rs.getLong("near_expiry_count");
+            long expiredBatches = rs.getLong("expired_count");
+            return new InventorySummary(
+                    total,
+                    normal,
+                    low,
+                    critical,
+                    outOfStock,
+                    withoutInv,
+                    nearExpiryBatches,
+                    expiredBatches,
+                    nearExpiryBatches,
+                    expiredBatches,
+                    low,
+                    critical,
+                    outOfStock);
+        });
 
         if (summary == null) {
             summary = new InventorySummary(0, 0, 0, 0, 0, 0, 0, 0);
@@ -217,8 +258,12 @@ class JdbcBranchInventoryRepositoryAdapter implements BranchInventoryRepository 
 
         if (search.status() != null) {
             params.addValue("filterStatus", search.status().name());
-            if (search.status() == BranchStockStatus.PROXIMO_A_VENCER || search.status() == BranchStockStatus.VENCIDO) {
-                conditions.add("expiration_status = :filterStatus");
+            if (search.status() == BranchStockStatus.VENCIDO) {
+                conditions.add("(expired_batch_count > 0 OR expiration_status = 'VENCIDO')");
+            } else if (search.status() == BranchStockStatus.PROXIMO_A_VENCER) {
+                conditions.add("(near_expiry_batch_count > 0 OR expiration_status = 'PROXIMO_A_VENCER')");
+            } else if (search.status() == BranchStockStatus.ALERTA_STOCK) {
+                conditions.add("stock_status IN ('BAJO', 'CRITICO', 'AGOTADO')");
             } else {
                 conditions.add("stock_status = :filterStatus");
             }
@@ -291,6 +336,9 @@ class JdbcBranchInventoryRepositoryAdapter implements BranchInventoryRepository 
         Date expDateSql = rs.getDate("applicable_expiration");
         LocalDate applicableExpiration = expDateSql != null ? expDateSql.toLocalDate() : null;
 
+        long expiredBatchesCount = rs.getLong("expired_batch_count");
+        long nearExpiryBatchesCount = rs.getLong("near_expiry_batch_count");
+
         return BranchStock.create(
                 productId,
                 sku,
@@ -306,6 +354,133 @@ class JdbcBranchInventoryRepositoryAdapter implements BranchInventoryRepository 
                 minimumStock,
                 maximumStock,
                 applicableExpiration,
-                today);
+                today,
+                expiredBatchesCount,
+                nearExpiryBatchesCount);
+    }
+
+    @Override
+    public BranchAlertsSummary queryAlertsSummary(UUID tenantId, UUID branchId, String branchName, LocalDate today) {
+        LocalDate expiryLimit = today.plusDays(BranchStock.EXPIRATION_THRESHOLD_DAYS);
+
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("tenantId", tenantId)
+                .addValue("branchId", branchId)
+                .addValue("today", Date.valueOf(today))
+                .addValue("expiryLimit", Date.valueOf(expiryLimit));
+
+        String sql = BASE_STOCK_CTE + """
+                SELECT
+                    count(*) FILTER (WHERE stock_status = 'BAJO') AS low_count,
+                    count(*) FILTER (WHERE stock_status = 'CRITICO') AS critical_count,
+                    count(*) FILTER (WHERE stock_status = 'AGOTADO') AS out_of_stock_count,
+                    (
+                        SELECT count(*)
+                        FROM product_batches pb
+                        WHERE pb.tenant_id = :tenantId
+                          AND pb.branch_id = :branchId
+                          AND pb.status IN ('ACTIVO', 'VENCIDO')
+                          AND pb.available_quantity > 0
+                          AND pb.expiration_date IS NOT NULL
+                          AND pb.expiration_date >= :today
+                          AND pb.expiration_date <= :expiryLimit
+                    ) AS near_expiry_batches_count,
+                    (
+                        SELECT count(*)
+                        FROM product_batches pb
+                        WHERE pb.tenant_id = :tenantId
+                          AND pb.branch_id = :branchId
+                          AND pb.status IN ('ACTIVO', 'VENCIDO')
+                          AND pb.available_quantity > 0
+                          AND pb.expiration_date IS NOT NULL
+                          AND pb.expiration_date < :today
+                    ) AS expired_batches_count
+                FROM stock_rows
+                """;
+
+        return jdbc.queryForObject(sql, params, (rs, rowNum) -> {
+            long low = rs.getLong("low_count");
+            long critical = rs.getLong("critical_count");
+            long outOfStock = rs.getLong("out_of_stock_count");
+            long nearExpiry = rs.getLong("near_expiry_batches_count");
+            long expired = rs.getLong("expired_batches_count");
+            long stockAlerts = low + critical + outOfStock;
+            long expAlerts = nearExpiry + expired;
+            long total = stockAlerts + expAlerts;
+            return new BranchAlertsSummary(
+                    branchId,
+                    branchName,
+                    low,
+                    critical,
+                    outOfStock,
+                    nearExpiry,
+                    expired,
+                    stockAlerts,
+                    expAlerts,
+                    total);
+        });
+    }
+
+    @Override
+    public List<BranchTenantInfo> findAllActiveBranches() {
+        return jdbc.query("""
+                SELECT tenant_id, id AS branch_id, time_zone
+                FROM branches
+                WHERE active = true
+                ORDER BY tenant_id, id
+                """,
+                Map.of(),
+                (rs, rowNum) -> new BranchTenantInfo(
+                        rs.getObject("tenant_id", UUID.class),
+                        rs.getObject("branch_id", UUID.class),
+                        rs.getString("time_zone")));
+    }
+
+    @Override
+    public List<ExpiredBatchCandidate> findExpiredActiveBatchesForUpdate(UUID tenantId, UUID branchId, LocalDate today) {
+        return jdbc.query("""
+                SELECT id, tenant_id, branch_id, product_id, batch_number, expiration_date, available_quantity
+                FROM product_batches
+                WHERE tenant_id = :tenantId
+                  AND branch_id = :branchId
+                  AND status = 'ACTIVO'
+                  AND available_quantity > 0
+                  AND expiration_date IS NOT NULL
+                  AND expiration_date < :today
+                ORDER BY product_id ASC, expiration_date ASC NULLS LAST, created_at ASC, id ASC
+                FOR UPDATE
+                """,
+                Map.of(
+                        "tenantId", tenantId,
+                        "branchId", branchId,
+                        "today", Date.valueOf(today)),
+                (rs, rowNum) -> new ExpiredBatchCandidate(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("tenant_id", UUID.class),
+                        rs.getObject("branch_id", UUID.class),
+                        rs.getObject("product_id", UUID.class),
+                        rs.getString("batch_number"),
+                        rs.getDate("expiration_date").toLocalDate(),
+                        rs.getBigDecimal("available_quantity")));
+    }
+
+    @Override
+    public void markBatchesAsExpired(UUID tenantId, UUID branchId, List<UUID> batchIds) {
+        if (batchIds == null || batchIds.isEmpty()) {
+            return;
+        }
+        jdbc.update("""
+                UPDATE product_batches
+                SET status = 'VENCIDO',
+                    updated_at = clock_timestamp()
+                WHERE tenant_id = :tenantId
+                  AND branch_id = :branchId
+                  AND id IN (:batchIds)
+                  AND status = 'ACTIVO'
+                """,
+                Map.of(
+                        "tenantId", tenantId,
+                        "branchId", branchId,
+                        "batchIds", batchIds));
     }
 }

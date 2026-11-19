@@ -10,7 +10,12 @@ import { createAppointmentsController } from "./appointments-controller.js";
 import { createConsultationEvaluationController } from "./consultation-evaluation-controller.js?v=images-20261026-01";
 import { createProductsController } from "./products-controller.js";
 
-const homeOverview = createHomeOverview({ document, client: apiClient });
+let productsController = null;
+const homeOverview = createHomeOverview({
+  document,
+  client: apiClient,
+  onOpenBranchInventory: (branchId, status) => productsController?.openWithBranchAndStatus(branchId, status)
+});
 
 const usersController = createUsersController({
   document,
@@ -19,7 +24,7 @@ const usersController = createUsersController({
 });
 const rolesController = createRolesController({ document, client: apiClient });
 const ownersController = createOwnersController({ document, client: apiClient });
-const productsController = createProductsController({ document, client: apiClient });
+productsController = createProductsController({ document, client: apiClient });
 let appointmentsController = null;
 const consultationEvaluationController = createConsultationEvaluationController({
   document,

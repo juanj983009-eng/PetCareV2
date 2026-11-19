@@ -138,11 +138,26 @@ public class InventoryConsumptionService implements InventoryConsumptionUseCase 
             }
         }
 
-        // 4. Procesar el consumo de cada ítem (lote específico o FEFO)
+        // 4. Pre-bloquear lotes disponibles en orden determinista por producto y fecha de vencimiento (FEFO)
         List<DispensationMovementResult> results = new ArrayList<>();
         Map<UUID, BigDecimal> batchRemaining = new HashMap<>();
         Map<UUID, InventoryEntryRepository.BatchStockInfo> lockedBatches = new HashMap<>();
+        Map<UUID, List<InventoryEntryRepository.BatchStockInfo>> candidateBatchesPerProduct = new HashMap<>();
 
+        for (UUID productId : sortedProductIds) {
+            InventoryEntryRepository.ProductStockInfo product = productInfos.get(productId);
+            if (product.requiresBatch()) {
+                List<InventoryEntryRepository.BatchStockInfo> candidates =
+                        consumptionRepository.lockAvailableBatchesForUpdate(tenantId, branchId, productId);
+                candidateBatchesPerProduct.put(productId, candidates);
+                for (InventoryEntryRepository.BatchStockInfo b : candidates) {
+                    lockedBatches.putIfAbsent(b.id(), b);
+                    batchRemaining.putIfAbsent(b.id(), b.availableQuantity());
+                }
+            }
+        }
+
+        // 5. Procesar el consumo de cada ítem (lote específico o asignación FEFO)
         for (ItemToConsume item : command.items()) {
             InventoryEntryRepository.ProductStockInfo product = productInfos.get(item.productId());
             UUID presId = item.prescriptionId();
@@ -188,14 +203,7 @@ public class InventoryConsumptionService implements InventoryConsumptionUseCase 
                 } else {
                     // Asignación FEFO automática (First-Expired, First-Out)
                     List<InventoryEntryRepository.BatchStockInfo> candidateBatches =
-                            consumptionRepository.lockAvailableBatchesForUpdate(tenantId, branchId, item.productId());
-
-                    for (InventoryEntryRepository.BatchStockInfo b : candidateBatches) {
-                        if (!lockedBatches.containsKey(b.id())) {
-                            lockedBatches.put(b.id(), b);
-                            batchRemaining.put(b.id(), b.availableQuantity());
-                        }
-                    }
+                            candidateBatchesPerProduct.getOrDefault(item.productId(), List.of());
 
                     BigDecimal remaining = item.quantity();
                     for (InventoryEntryRepository.BatchStockInfo batch : candidateBatches) {

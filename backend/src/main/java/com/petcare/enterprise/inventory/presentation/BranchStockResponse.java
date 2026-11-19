@@ -26,7 +26,12 @@ public record BranchStockResponse(
         LocalDate applicableExpirationDate,
         InventoryStockStatus stockStatus,
         InventoryExpirationStatus expirationStatus,
-        BranchStockStatus status) {
+        BranchStockStatus status,
+        long expiredBatchesCount,
+        long nearExpiryBatchesCount,
+        boolean hasExpiredBatch,
+        boolean hasNearExpiryBatch,
+        boolean hasStockAlert) {
 
     public static BranchStockResponse from(BranchStock stock) {
         return new BranchStockResponse(
@@ -46,6 +51,11 @@ public record BranchStockResponse(
                 stock.applicableExpirationDate(),
                 stock.stockStatus(),
                 stock.expirationStatus(),
-                stock.status());
+                stock.status(),
+                stock.expiredBatchesCount(),
+                stock.nearExpiryBatchesCount(),
+                stock.hasExpiredBatch(),
+                stock.hasNearExpiryBatch(),
+                stock.hasStockAlert());
     }
 }

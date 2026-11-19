@@ -2,7 +2,7 @@ import { applyDemoPatientPortrait } from "./demo-patient-portraits.js";
 import { ApiRequestError } from "./api-client.js";
 
 // Reads the existing, tenant-authorized schedule; never infers totals from a page.
-export function createHomeOverview({ document, client, now = () => new Date() }) {
+export function createHomeOverview({ document, client, now = () => new Date(), onOpenBranchInventory = null }) {
   const panel = document.querySelector("#home-appointments-panel");
   if (!panel) return { sessionReady() {}, sessionEnded() {}, refresh() {}, destroy() {} };
   const get = id => document.querySelector(`#${id}`);
@@ -312,17 +312,231 @@ export function createHomeOverview({ document, client, now = () => new Date() })
       }
     }
   }
+
+  let alertsGeneration = 0;
+  let alertsPermitted = false;
+  let cachedAlertBranches = [];
+
+  function clearAlerts() {
+    const card = get("home-inventory-alerts-card");
+    if (card) card.hidden = true;
+    const loading = get("home-alerts-loading");
+    if (loading) loading.hidden = true;
+    const error = get("home-alerts-error");
+    if (error) error.hidden = true;
+    const empty = get("home-alerts-empty");
+    if (empty) empty.hidden = true;
+    const body = get("home-alerts-body");
+    if (body) body.hidden = true;
+    const select = get("home-alerts-branch-select");
+    if (select) {
+      select.innerHTML = '<option value="">Cargando sedes…</option>';
+    }
+    const stockBadge = get("home-alert-stock-badge");
+    if (stockBadge) stockBadge.textContent = "0";
+    const nearExpiryBadge = get("home-alert-near-expiry-badge");
+    if (nearExpiryBadge) nearExpiryBadge.textContent = "0";
+    const expiredBadge = get("home-alert-expired-badge");
+    if (expiredBadge) expiredBadge.textContent = "0";
+    const criticalCount = get("home-count-critical");
+    if (criticalCount) criticalCount.textContent = "0";
+    const lowCount = get("home-count-low");
+    if (lowCount) lowCount.textContent = "0";
+    const outCount = get("home-count-out");
+    if (outCount) outCount.textContent = "0";
+    const breakdown = get("home-alert-stock-breakdown");
+    if (breakdown) breakdown.textContent = "0 críticos · 0 bajos · 0 agotados";
+    cachedAlertBranches = [];
+  }
+
+  async function loadAlertsForBranch(branchId) {
+    if (!branchId || !alertsPermitted) return;
+    const currentGen = ++alertsGeneration;
+    const loading = get("home-alerts-loading");
+    const error = get("home-alerts-error");
+    const empty = get("home-alerts-empty");
+    const body = get("home-alerts-body");
+
+    if (loading) loading.hidden = false;
+    if (error) error.hidden = true;
+    if (empty) empty.hidden = true;
+    if (body) body.hidden = true;
+
+    try {
+      const data = await client.requestJson(`/api/v1/inventory/branches/${encodeURIComponent(branchId)}/alerts`);
+      if (currentGen !== alertsGeneration || !alertsPermitted) return;
+
+      if (loading) loading.hidden = true;
+
+      const totalAlerts = Number(data.totalAlerts ?? 0);
+      if (totalAlerts === 0) {
+        if (empty) empty.hidden = false;
+        if (body) body.hidden = true;
+      } else {
+        if (empty) empty.hidden = true;
+        if (body) body.hidden = false;
+
+        const stockBadge = get("home-alert-stock-badge");
+        if (stockBadge) stockBadge.textContent = String(data.totalStockAlerts ?? 0);
+
+        const criticalCount = get("home-count-critical");
+        if (criticalCount) criticalCount.textContent = String(data.criticalStockProducts ?? 0);
+
+        const lowCount = get("home-count-low");
+        if (lowCount) lowCount.textContent = String(data.lowStockProducts ?? 0);
+
+        const outCount = get("home-count-out");
+        if (outCount) outCount.textContent = String(data.outOfStockProducts ?? 0);
+
+        const nearExpiryBadge = get("home-alert-near-expiry-badge");
+        if (nearExpiryBadge) nearExpiryBadge.textContent = String(data.nearExpiryBatches ?? 0);
+
+        const expiredBadge = get("home-alert-expired-badge");
+        if (expiredBadge) expiredBadge.textContent = String(data.expiredBatches ?? 0);
+      }
+    } catch (err) {
+      if (currentGen !== alertsGeneration || !alertsPermitted) return;
+      if (loading) loading.hidden = true;
+      if (body) body.hidden = true;
+      if (empty) empty.hidden = true;
+      if (error) {
+        error.hidden = false;
+        const errText = get("home-alerts-error-text");
+        if (errText) errText.textContent = err.message || "No se pudieron cargar las alertas de inventario.";
+      }
+    }
+  }
+
+  async function loadAlertBranches(preferredBranchId) {
+    if (!alertsPermitted) return;
+    const currentGen = ++alertsGeneration;
+    const select = get("home-alerts-branch-select");
+    const card = get("home-inventory-alerts-card");
+    const loading = get("home-alerts-loading");
+    const error = get("home-alerts-error");
+
+    if (card) card.hidden = false;
+    if (loading) loading.hidden = false;
+    if (error) error.hidden = true;
+
+    try {
+      const branches = await client.requestJson("/api/v1/inventory/branches");
+      if (currentGen !== alertsGeneration || !alertsPermitted) return;
+
+      cachedAlertBranches = Array.isArray(branches) ? branches : [];
+      if (!select) return;
+
+      select.replaceChildren();
+      if (cachedAlertBranches.length === 0) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "Sin sedes asignadas";
+        select.appendChild(opt);
+        if (loading) loading.hidden = true;
+        const empty = get("home-alerts-empty");
+        if (empty) {
+          empty.textContent = "Sin sedes asignadas para consultar alertas.";
+          empty.hidden = false;
+        }
+        return;
+      }
+
+      let selectedId = null;
+      for (const b of cachedAlertBranches) {
+        const opt = document.createElement("option");
+        opt.value = b.id;
+        opt.textContent = b.name;
+        select.appendChild(opt);
+        if (preferredBranchId && b.id === preferredBranchId) {
+          selectedId = b.id;
+        }
+      }
+
+      if (!selectedId && cachedAlertBranches.length > 0) {
+        selectedId = cachedAlertBranches[0].id;
+      }
+
+      select.value = selectedId;
+      await loadAlertsForBranch(selectedId);
+    } catch (err) {
+      if (currentGen !== alertsGeneration || !alertsPermitted) return;
+      if (loading) loading.hidden = true;
+      if (error) {
+        error.hidden = false;
+        const errText = get("home-alerts-error-text");
+        if (errText) errText.textContent = err.message || "No fue posible consultar las sedes de inventario.";
+      }
+    }
+  }
+
+  function openAlertsTarget(status) {
+    const select = get("home-alerts-branch-select");
+    const branchId = select ? select.value : "";
+    if (onOpenBranchInventory) {
+      onOpenBranchInventory(branchId, status);
+      return;
+    }
+    const navBtn = get("products-nav-button");
+    if (navBtn) navBtn.click();
+    const tabBtn = get("tab-branch-stocks");
+    if (tabBtn) tabBtn.click();
+    const branchFilter = get("stock-branch-filter");
+    const statusFilter = get("stock-status-filter");
+    if (branchFilter && branchId) {
+      branchFilter.value = branchId;
+    }
+    if (statusFilter) {
+      statusFilter.value = status || "";
+    }
+    if (branchFilter) {
+      branchFilter.dispatchEvent(new Event("change"));
+    }
+  }
+
+  const onAlertsRetry = () => {
+    const select = get("home-alerts-branch-select");
+    if (select && select.value) {
+      loadAlertsForBranch(select.value);
+    } else {
+      loadAlertBranches(null);
+    }
+  };
+
+  const onAlertsBranchChange = () => {
+    const select = get("home-alerts-branch-select");
+    if (select) loadAlertsForBranch(select.value);
+  };
+
+  const onStockAlertClick = () => openAlertsTarget("ALERTA_STOCK");
+  const onCriticalSublinkClick = () => openAlertsTarget("CRITICO");
+  const onLowSublinkClick = () => openAlertsTarget("BAJO");
+  const onOutSublinkClick = () => openAlertsTarget("AGOTADO");
+  const onNearExpiryAlertClick = () => openAlertsTarget("PROXIMO_A_VENCER");
+  const onExpiredAlertClick = () => openAlertsTarget("VENCIDO");
+
+  get("home-alerts-retry")?.addEventListener("click", onAlertsRetry);
+  get("home-alerts-branch-select")?.addEventListener("change", onAlertsBranchChange);
+  get("home-alert-link-stock")?.addEventListener("click", onStockAlertClick);
+  get("home-alert-sublink-critical")?.addEventListener("click", onCriticalSublinkClick);
+  get("home-alert-sublink-low")?.addEventListener("click", onLowSublinkClick);
+  get("home-alert-sublink-out")?.addEventListener("click", onOutSublinkClick);
+  get("home-alert-link-near-expiry")?.addEventListener("click", onNearExpiryAlertClick);
+  get("home-alert-link-expired")?.addEventListener("click", onExpiredAlertClick);
+
   function sessionEnded() {
     ++generation;
     ++activityGeneration;
+    ++alertsGeneration;
     permitted = false;
     busy = false;
     activityBusy = false;
+    alertsPermitted = false;
     clear();
     clearActivity();
+    clearAlerts();
     get("home-agenda-loading").hidden = true;
     panel.setAttribute("aria-busy", "false");
-    for (const id of ["home-appointments-panel", "home-daily-summary", "home-agenda-metrics", "home-activity-card"]) {
+    for (const id of ["home-appointments-panel", "home-daily-summary", "home-agenda-metrics", "home-activity-card", "home-inventory-alerts-card"]) {
       const el = get(id);
       if (el) el.hidden = true;
     }
@@ -342,6 +556,12 @@ export function createHomeOverview({ document, client, now = () => new Date() })
     if (permitted) {
       refresh();
       refreshActivity();
+    }
+    alertsPermitted = identity?.authorities?.includes("INVENTORY_READ") === true;
+    const alertsCard = get("home-inventory-alerts-card");
+    if (alertsCard) alertsCard.hidden = !alertsPermitted;
+    if (alertsPermitted) {
+      loadAlertBranches(identity?.profile?.branchId);
     }
   }
 
@@ -507,6 +727,14 @@ export function createHomeOverview({ document, client, now = () => new Date() })
     get("dashboard-nav-button")?.removeEventListener("click", refreshFromHome);
     get("home-activity-retry")?.removeEventListener("click", refreshActivity);
     get("home-activity-open-agenda")?.removeEventListener("click", openActivityAgenda);
+    get("home-alerts-retry")?.removeEventListener("click", onAlertsRetry);
+    get("home-alerts-branch-select")?.removeEventListener("change", onAlertsBranchChange);
+    get("home-alert-link-stock")?.removeEventListener("click", onStockAlertClick);
+    get("home-alert-sublink-critical")?.removeEventListener("click", onCriticalSublinkClick);
+    get("home-alert-sublink-low")?.removeEventListener("click", onLowSublinkClick);
+    get("home-alert-sublink-out")?.removeEventListener("click", onOutSublinkClick);
+    get("home-alert-link-near-expiry")?.removeEventListener("click", onNearExpiryAlertClick);
+    get("home-alert-link-expired")?.removeEventListener("click", onExpiredAlertClick);
   }
   return { sessionReady, sessionEnded, refresh, refreshActivity, destroy };
 }

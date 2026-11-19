@@ -928,6 +928,127 @@ test("14. Respuesta tardía de carga de productos activos o guardado de entrada 
   controller.sessionEnded();
 });
 
+test("HU-033: renderiza badges dobles si un producto tiene lotes vencidos y lotes por vencer simultáneamente", async () => {
+  const client = new MockInventoryClient();
+  client.stocksResponse = {
+    content: [
+      {
+        productId: "55555555-5555-4555-8555-555555555555",
+        sku: "MED-MULT-BATCH",
+        name: "Medicamento Multi-Lote",
+        category: "Antibióticos",
+        type: "MEDICAMENTO",
+        unitOfMeasure: "Frasco",
+        requiresBatch: true,
+        requiresPrescription: true,
+        productActive: true,
+        hasInventoryRecord: true,
+        currentStock: 25.00,
+        minimumStock: 10.00,
+        maximumStock: 50.00,
+        applicableExpirationDate: "2026-10-01",
+        stockStatus: "NORMAL",
+        expirationStatus: "VENCIDO",
+        status: "VENCIDO",
+        expiredBatchesCount: 2,
+        nearExpiryBatchesCount: 1,
+        hasExpiredBatch: true,
+        hasNearExpiryBatch: true,
+        hasStockAlert: false
+      }
+    ],
+    page: 0,
+    size: 20,
+    totalElements: 1,
+    totalPages: 1,
+    summary: {
+      totalProducts: 1,
+      normalStock: 1,
+      lowStock: 0,
+      criticalStock: 0,
+      outOfStock: 0,
+      withoutInventory: 0,
+      nearExpiryBatches: 1,
+      expiredBatches: 2,
+      lowStockProducts: 0,
+      criticalStockProducts: 0,
+      outOfStockProducts: 0
+    }
+  };
+
+  const controller = createProductsController({ document, client });
+  controller.sessionReady({ authorities: ["INVENTORY_READ"] });
+  controller.open();
+
+  await waitFor(() => document.querySelector("#stock-branch-filter")?.options.length > 1);
+  const branchSelect = document.querySelector("#stock-branch-filter");
+  branchSelect.value = sampleBranches[0].id;
+  branchSelect.dispatchEvent(new Event("change"));
+
+  await waitFor(() => document.querySelector("#stocks-table-body")?.children.length > 0);
+  const row = document.querySelector("#stocks-table-body tr");
+  assert(row, "Debe renderizar la fila del producto multi-lote");
+  const rowText = row.textContent;
+  assert(rowText.includes("Lote vencido (2)"), "Debe mostrar badge de lote vencido con conteo (2)");
+  assert(rowText.includes("Por vencer (1)"), "Debe mostrar badge de próximo a vencer con conteo (1)");
+
+  // KPI
+  assert(document.querySelector("#stock-kpi-near-expiry").textContent === "1", "KPI lotes por vencer debe ser 1");
+  assert(document.querySelector("#stock-kpi-expired").textContent === "2", "KPI lotes vencidos debe ser 2");
+
+  controller.sessionEnded();
+});
+
+test("HU-033: openWithBranchAndStatus selecciona la sucursal y el filtro de estado y ejecuta la búsqueda", async () => {
+  const client = new MockInventoryClient();
+  let requestedStockUrl = null;
+  client.stockRequestHandler = (input) => {
+    requestedStockUrl = input;
+    return Promise.resolve(sampleStocksResponse);
+  };
+
+  const controller = createProductsController({ document, client });
+  controller.sessionReady({ authorities: ["INVENTORY_READ"] });
+
+  await controller.openWithBranchAndStatus(sampleBranches[1].id, "PROXIMO_A_VENCER");
+
+  await waitFor(() => requestedStockUrl !== null);
+  assert(requestedStockUrl.includes(`branchId=${sampleBranches[1].id}`), "Debe consultar la sede indicada");
+  assert(requestedStockUrl.includes("status=PROXIMO_A_VENCER"), "Debe consultar con el filtro PROXIMO_A_VENCER");
+
+  const branchSelect = document.querySelector("#stock-branch-filter");
+  const statusSelect = document.querySelector("#stock-status-filter");
+  assert(branchSelect.value === sampleBranches[1].id, "El select de sede debe reflejar la sede seleccionada");
+  assert(statusSelect.value === "PROXIMO_A_VENCER", "El select de estado debe reflejar PROXIMO_A_VENCER");
+
+  controller.sessionEnded();
+});
+
+test("HU-033: openWithBranchAndStatus con ALERTA_STOCK filtra todos los productos con alerta de stock", async () => {
+  const client = new MockInventoryClient();
+  let requestedStockUrl = null;
+  client.stockRequestHandler = (input) => {
+    requestedStockUrl = input;
+    return Promise.resolve(sampleStocksResponse);
+  };
+
+  const controller = createProductsController({ document, client });
+  controller.sessionReady({ authorities: ["INVENTORY_READ"] });
+
+  await controller.openWithBranchAndStatus(sampleBranches[0].id, "ALERTA_STOCK");
+
+  await waitFor(() => requestedStockUrl !== null);
+  assert(requestedStockUrl.includes(`branchId=${sampleBranches[0].id}`), "Debe consultar la sede 0");
+  assert(requestedStockUrl.includes("status=ALERTA_STOCK"), "Debe consultar con el filtro ALERTA_STOCK");
+
+  const branchSelect = document.querySelector("#stock-branch-filter");
+  const statusSelect = document.querySelector("#stock-status-filter");
+  assert(branchSelect.value === sampleBranches[0].id, "El select de sede debe reflejar sede 0");
+  assert(statusSelect.value === "ALERTA_STOCK", "El select de estado debe reflejar ALERTA_STOCK");
+
+  controller.sessionEnded();
+});
+
 async function runAll() {
   const summaryEl = document.querySelector("#test-summary");
   const listEl = document.querySelector("#test-results");

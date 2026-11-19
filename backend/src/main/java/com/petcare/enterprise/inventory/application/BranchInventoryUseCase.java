@@ -10,6 +10,8 @@ public interface BranchInventoryUseCase {
 
     List<InventoryBranchOption> listAccessibleBranches();
 
+    BranchAlertsSummary getBranchAlertsSummary(UUID branchId);
+
     record BranchStockSearch(
             UUID branchId,
             String query,

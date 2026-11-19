@@ -22,7 +22,9 @@ public record BranchStock(
         LocalDate applicableExpirationDate,
         InventoryStockStatus stockStatus,
         InventoryExpirationStatus expirationStatus,
-        BranchStockStatus status) {
+        BranchStockStatus status,
+        long expiredBatchesCount,
+        long nearExpiryBatchesCount) {
 
     public static final int EXPIRATION_THRESHOLD_DAYS = 30;
     public static final BigDecimal CRITICAL_STOCK_RATIO = new BigDecimal("0.30");
@@ -37,6 +39,60 @@ public record BranchStock(
         Objects.requireNonNull(stockStatus, "stockStatus is required");
         Objects.requireNonNull(expirationStatus, "expirationStatus is required");
         Objects.requireNonNull(status, "status is required");
+    }
+
+    public BranchStock(
+            UUID productId,
+            String sku,
+            String name,
+            String category,
+            ProductType type,
+            String unitOfMeasure,
+            boolean requiresBatch,
+            boolean requiresPrescription,
+            boolean productActive,
+            boolean hasInventoryRecord,
+            BigDecimal currentStock,
+            BigDecimal minimumStock,
+            BigDecimal maximumStock,
+            LocalDate applicableExpirationDate,
+            InventoryStockStatus stockStatus,
+            InventoryExpirationStatus expirationStatus,
+            BranchStockStatus status) {
+        this(
+                productId,
+                sku,
+                name,
+                category,
+                type,
+                unitOfMeasure,
+                requiresBatch,
+                requiresPrescription,
+                productActive,
+                hasInventoryRecord,
+                currentStock,
+                minimumStock,
+                maximumStock,
+                applicableExpirationDate,
+                stockStatus,
+                expirationStatus,
+                status,
+                expirationStatus == InventoryExpirationStatus.VENCIDO ? 1L : 0L,
+                expirationStatus == InventoryExpirationStatus.PROXIMO_A_VENCER ? 1L : 0L);
+    }
+
+    public boolean hasExpiredBatch() {
+        return expiredBatchesCount > 0 || expirationStatus == InventoryExpirationStatus.VENCIDO;
+    }
+
+    public boolean hasNearExpiryBatch() {
+        return nearExpiryBatchesCount > 0 || expirationStatus == InventoryExpirationStatus.PROXIMO_A_VENCER;
+    }
+
+    public boolean hasStockAlert() {
+        return stockStatus == InventoryStockStatus.BAJO
+                || stockStatus == InventoryStockStatus.CRITICO
+                || stockStatus == InventoryStockStatus.AGOTADO;
     }
 
     public static BranchStock create(
@@ -55,9 +111,52 @@ public record BranchStock(
             BigDecimal maximumStock,
             LocalDate applicableExpirationDate,
             LocalDate today) {
+        return create(
+                productId,
+                sku,
+                name,
+                category,
+                type,
+                unitOfMeasure,
+                requiresBatch,
+                requiresPrescription,
+                productActive,
+                hasInventoryRecord,
+                currentStock,
+                minimumStock,
+                maximumStock,
+                applicableExpirationDate,
+                today,
+                0L,
+                0L);
+    }
+
+    public static BranchStock create(
+            UUID productId,
+            String sku,
+            String name,
+            String category,
+            ProductType type,
+            String unitOfMeasure,
+            boolean requiresBatch,
+            boolean requiresPrescription,
+            boolean productActive,
+            boolean hasInventoryRecord,
+            BigDecimal currentStock,
+            BigDecimal minimumStock,
+            BigDecimal maximumStock,
+            LocalDate applicableExpirationDate,
+            LocalDate today,
+            long expiredBatchesCount,
+            long nearExpiryBatchesCount) {
 
         InventoryStockStatus stockStatus = computeStockStatus(hasInventoryRecord, currentStock, minimumStock);
         InventoryExpirationStatus expirationStatus = computeExpirationStatus(applicableExpirationDate, today);
+        if (expiredBatchesCount > 0) {
+            expirationStatus = InventoryExpirationStatus.VENCIDO;
+        } else if (nearExpiryBatchesCount > 0 && expirationStatus != InventoryExpirationStatus.VENCIDO) {
+            expirationStatus = InventoryExpirationStatus.PROXIMO_A_VENCER;
+        }
         BranchStockStatus combinedStatus = computeCombinedStatus(stockStatus, expirationStatus);
 
         return new BranchStock(
@@ -77,7 +176,9 @@ public record BranchStock(
                 applicableExpirationDate,
                 stockStatus,
                 expirationStatus,
-                combinedStatus);
+                combinedStatus,
+                expiredBatchesCount,
+                nearExpiryBatchesCount);
     }
 
     public static InventoryStockStatus computeStockStatus(

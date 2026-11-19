@@ -66,4 +66,31 @@ public class BranchInventoryService implements BranchInventoryUseCase {
         boolean isAdmin = repository.isAdministrator(tenantId, userId);
         return repository.findAccessibleBranches(tenantId, userId, isAdmin);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BranchAlertsSummary getBranchAlertsSummary(UUID branchId) {
+        Objects.requireNonNull(branchId, "branchId is required");
+        AuditMetadata metadata = audit.requireTenantMetadata();
+        UUID tenantId = metadata.tenantId();
+        UUID userId = metadata.actorUserId();
+
+        InventoryBranchOption branch = repository.findBranch(tenantId, branchId)
+                .orElseThrow(BranchNotFoundException::new);
+
+        boolean isAdmin = repository.isAdministrator(tenantId, userId);
+        if (!repository.hasBranchAccess(tenantId, userId, branchId, isAdmin)) {
+            throw new BranchAccessDeniedException();
+        }
+
+        ZoneId zone;
+        try {
+            zone = ZoneId.of(branch.timeZone());
+        } catch (Exception ex) {
+            zone = ZoneId.of("UTC");
+        }
+        LocalDate today = LocalDate.ofInstant(clock.instant(), zone);
+
+        return repository.queryAlertsSummary(tenantId, branchId, branch.name(), today);
+    }
 }

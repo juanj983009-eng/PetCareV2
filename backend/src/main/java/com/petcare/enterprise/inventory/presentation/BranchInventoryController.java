@@ -43,6 +43,11 @@ public class BranchInventoryController {
                 .toList();
     }
 
+    @GetMapping("/branches/{branchId}/alerts")
+    public BranchAlertsSummaryResponse getBranchAlertsSummary(@PathVariable @NotNull UUID branchId) {
+        return BranchAlertsSummaryResponse.from(useCase.getBranchAlertsSummary(branchId));
+    }
+
     @GetMapping("/branches/{branchId}/products/{productId}/availability")
     public ProductAvailabilityResponse checkProductAvailability(
             @PathVariable @NotNull UUID branchId,

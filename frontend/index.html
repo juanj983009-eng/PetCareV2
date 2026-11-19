@@ -287,6 +287,79 @@
                 </div>
               </div>
 
+              <!-- Tarjeta de Alertas Operativas de Inventario (HU-033) -->
+              <section id="home-inventory-alerts-card" class="card bg-white mt-4 p-3 border-0 shadow-sm pc-home-alerts-card" aria-labelledby="home-alerts-title" hidden>
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2 border-bottom">
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="pc-alerts-icon text-warning fs-5" aria-hidden="true">⚠️</span>
+                    <div>
+                      <h3 id="home-alerts-title" class="h6 fw-semibold text-primary mb-0">Alertas de stock y vencimiento</h3>
+                      <p class="text-secondary small mb-0">Monitoreo de existencias y control de caducidad</p>
+                    </div>
+                  </div>
+                  <div class="d-flex align-items-center gap-2">
+                    <label for="home-alerts-branch-select" class="small text-secondary mb-0">Sede:</label>
+                    <select id="home-alerts-branch-select" class="form-select form-select-sm" style="min-width: 160px;" aria-label="Seleccionar sede para alertas">
+                      <option value="">Cargando sedes…</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div id="home-alerts-loading" class="py-3 text-center text-secondary small" role="status" hidden>
+                  <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Consultando alertas de inventario…
+                </div>
+                <div id="home-alerts-error" class="alert alert-danger my-3 py-2 px-3 small" role="alert" hidden>
+                  <span id="home-alerts-error-text">No se pudieron cargar las alertas de inventario.</span>
+                  <button type="button" id="home-alerts-retry" class="btn btn-sm btn-outline-danger ms-2">Reintentar</button>
+                </div>
+                <div id="home-alerts-empty" class="py-3 text-center text-success small" hidden>
+                  <span aria-hidden="true">✓</span> Sin alertas pendientes en esta sede.
+                </div>
+
+                <div id="home-alerts-body" class="row g-2 pt-3" hidden>
+                  <div class="col-12 col-md-4">
+                    <div class="card h-100 border p-2 bg-light">
+                      <div class="d-flex align-items-center justify-content-between mb-2">
+                        <button type="button" id="home-alert-link-stock" class="btn btn-sm btn-link text-decoration-none p-0 text-start">
+                          <span class="small fw-semibold text-dark d-block">Alertas de stock</span>
+                          <span class="text-muted smaller">Ver todos con alerta</span>
+                        </button>
+                        <span class="badge bg-warning text-dark fs-6 rounded-pill" id="home-alert-stock-badge">0</span>
+                      </div>
+                      <div class="d-flex flex-wrap gap-1 mt-auto pt-1 border-top" id="home-alert-stock-breakdown">
+                        <button type="button" id="home-alert-sublink-critical" class="btn btn-sm py-0 px-2 btn-outline-danger smaller" title="Ver productos con stock crítico">
+                          Críticos: <span id="home-count-critical">0</span>
+                        </button>
+                        <button type="button" id="home-alert-sublink-low" class="btn btn-sm py-0 px-2 btn-outline-warning text-dark smaller" title="Ver productos con stock bajo">
+                          Bajos: <span id="home-count-low">0</span>
+                        </button>
+                        <button type="button" id="home-alert-sublink-out" class="btn btn-sm py-0 px-2 btn-outline-secondary smaller" title="Ver productos agotados">
+                          Agotados: <span id="home-count-out">0</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="col-12 col-md-4">
+                    <button type="button" id="home-alert-link-near-expiry" class="pc-alert-pill btn btn-outline-warning w-100 text-start p-2 d-flex align-items-center justify-content-between">
+                      <div>
+                        <div class="small fw-semibold text-dark">Lotes por vencer (≤ 30d)</div>
+                        <div class="text-muted smaller">Requieren rotación prioritaria</div>
+                      </div>
+                      <span class="badge bg-warning text-dark fs-6 rounded-pill" id="home-alert-near-expiry-badge">0</span>
+                    </button>
+                  </div>
+                  <div class="col-12 col-md-4">
+                    <button type="button" id="home-alert-link-expired" class="pc-alert-pill btn btn-outline-danger w-100 text-start p-2 d-flex align-items-center justify-content-between">
+                      <div>
+                        <div class="small fw-semibold text-danger">Lotes vencidos</div>
+                        <div class="text-muted smaller">Excluidos de dispensación</div>
+                      </div>
+                      <span class="badge bg-danger text-white fs-6 rounded-pill" id="home-alert-expired-badge">0</span>
+                    </button>
+                  </div>
+                </div>
+              </section>
+
               <!-- Gráfico de Actividad de la clínica (HU-034 avance parcial) -->
               <section id="home-activity-card" class="card bg-white mt-4 pc-home-activity-card" aria-labelledby="home-activity-title" hidden>
                 <div class="pc-home-activity-header">
@@ -1657,6 +1730,7 @@
                         <label class="form-label small fw-semibold" for="stock-status-filter">Estado de existencias</label>
                         <select id="stock-status-filter" class="form-select" aria-label="Filtrar por estado">
                           <option value="">Todos los estados</option>
+                          <option value="ALERTA_STOCK">Con alerta de stock (Bajo, Crítico o Agotado)</option>
                           <option value="NORMAL">Stock normal</option>
                           <option value="BAJO">Stock bajo</option>
                           <option value="CRITICO">Stock crítico</option>

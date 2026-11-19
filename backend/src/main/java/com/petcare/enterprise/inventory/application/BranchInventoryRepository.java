@@ -17,4 +17,12 @@ public interface BranchInventoryRepository {
     boolean isAdministrator(UUID tenantId, UUID actorUserId);
 
     BranchStockPage queryStocks(UUID tenantId, UUID branchId, BranchStockSearch search, LocalDate today);
+
+    BranchAlertsSummary queryAlertsSummary(UUID tenantId, UUID branchId, String branchName, LocalDate today);
+
+    List<BranchTenantInfo> findAllActiveBranches();
+
+    List<ExpiredBatchCandidate> findExpiredActiveBatchesForUpdate(UUID tenantId, UUID branchId, LocalDate today);
+
+    void markBatchesAsExpired(UUID tenantId, UUID branchId, List<UUID> batchIds);
 }

@@ -10,7 +10,12 @@ public record InventorySummaryResponse(
         long outOfStock,
         long withoutInventory,
         long nearExpiry,
-        long expired) {
+        long expired,
+        long nearExpiryBatches,
+        long expiredBatches,
+        long lowStockProducts,
+        long criticalStockProducts,
+        long outOfStockProducts) {
 
     public static InventorySummaryResponse from(InventorySummary s) {
         return new InventorySummaryResponse(
@@ -21,6 +26,11 @@ public record InventorySummaryResponse(
                 s.outOfStock(),
                 s.withoutInventory(),
                 s.nearExpiry(),
-                s.expired());
+                s.expired(),
+                s.nearExpiryBatches(),
+                s.expiredBatches(),
+                s.lowStockProducts(),
+                s.criticalStockProducts(),
+                s.outOfStockProducts());
     }
 }

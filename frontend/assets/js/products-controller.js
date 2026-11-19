@@ -82,7 +82,8 @@ export function createProductsController({ document, client }) {
     openStockEntryModal,
     switchTab,
     searchStocks: (p) => searchStocks(p),
-    loadBranches
+    loadBranches,
+    openWithBranchAndStatus
   });
 
   function sessionReady(identity) {
@@ -265,6 +266,25 @@ export function createProductsController({ document, client }) {
     }
   }
 
+  async function openWithBranchAndStatus(branchId, status) {
+    if (!permitted) return;
+    open();
+    switchTab("branch-stocks");
+    if (!branchesLoaded) {
+      await loadBranches();
+    }
+    if (e.stockBranchFilter && branchId) {
+      e.stockBranchFilter.value = branchId;
+    }
+    if (e.stockStatusFilter) {
+      e.stockStatusFilter.value = status || "";
+    }
+    if (e.stockSearchQuery) {
+      e.stockSearchQuery.value = "";
+    }
+    await searchStocks(0);
+  }
+
   // ==========================================
   // BRANCH STOCKS (HU-028)
   // ==========================================
@@ -383,12 +403,12 @@ export function createProductsController({ document, client }) {
       e.stocksSummary.hidden = false;
       if (e.stockKpiTotal) e.stockKpiTotal.textContent = String(summary.totalProducts ?? 0);
       if (e.stockKpiNormal) e.stockKpiNormal.textContent = String(summary.normalStock ?? 0);
-      if (e.stockKpiLow) e.stockKpiLow.textContent = String(summary.lowStock ?? 0);
-      if (e.stockKpiCritical) e.stockKpiCritical.textContent = String(summary.criticalStock ?? 0);
-      if (e.stockKpiOut) e.stockKpiOut.textContent = String(summary.outOfStock ?? 0);
+      if (e.stockKpiLow) e.stockKpiLow.textContent = String(summary.lowStockProducts ?? summary.lowStock ?? 0);
+      if (e.stockKpiCritical) e.stockKpiCritical.textContent = String(summary.criticalStockProducts ?? summary.criticalStock ?? 0);
+      if (e.stockKpiOut) e.stockKpiOut.textContent = String(summary.outOfStockProducts ?? summary.outOfStock ?? 0);
       if (e.stockKpiWithout) e.stockKpiWithout.textContent = String(summary.withoutInventory ?? 0);
-      if (e.stockKpiNearExpiry) e.stockKpiNearExpiry.textContent = String(summary.nearExpiry ?? 0);
-      if (e.stockKpiExpired) e.stockKpiExpired.textContent = String(summary.expired ?? 0);
+      if (e.stockKpiNearExpiry) e.stockKpiNearExpiry.textContent = String(summary.nearExpiryBatches ?? summary.nearExpiry ?? 0);
+      if (e.stockKpiExpired) e.stockKpiExpired.textContent = String(summary.expiredBatches ?? summary.expired ?? 0);
     }
 
     if (items.length === 0) {
@@ -419,7 +439,7 @@ export function createProductsController({ document, client }) {
         const minStockDisplay = formatMinStockQuantity(item);
         const expDisplay = formatExpiration(item);
         const stockBadge = formatStockStatusBadge(item.stockStatus);
-        const expBadge = formatExpirationBadge(item.expirationStatus);
+        const expBadge = formatExpirationBadge(item.expirationStatus, item);
 
         tr.innerHTML = `
           <td>
@@ -457,7 +477,7 @@ export function createProductsController({ document, client }) {
           <div class="d-flex flex-wrap gap-2 mb-2">
             ${renderTypeBadge(item.type)}
             <span class="badge bg-light text-secondary border">${escapeHtml(item.category)}</span>
-            ${formatExpirationBadge(item.expirationStatus)}
+            ${formatExpirationBadge(item.expirationStatus, item)}
           </div>
           <div class="row g-2 small border-top pt-2">
             <div class="col-6">
@@ -543,7 +563,19 @@ export function createProductsController({ document, client }) {
     }
   }
 
-  function formatExpirationBadge(status) {
+  function formatExpirationBadge(status, item = null) {
+    if (item && item.expiredBatchesCount > 0 && item.nearExpiryBatchesCount > 0) {
+      return `<div class="d-flex flex-column gap-1">
+        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Lote vencido (${item.expiredBatchesCount})</span>
+        <span class="badge bg-warning-subtle text-warning border border-warning-subtle">Por vencer (${item.nearExpiryBatchesCount})</span>
+      </div>`;
+    }
+    if (item && item.expiredBatchesCount > 0) {
+      return '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Lote vencido</span>';
+    }
+    if (item && item.nearExpiryBatchesCount > 0) {
+      return '<span class="badge bg-warning-subtle text-warning border border-warning-subtle">Próximo a vencer (≤ 30 d)</span>';
+    }
     switch (status) {
       case "VIGENTE":
         return '<span class="badge bg-success-subtle text-success border border-success-subtle">Vigente</span>';
