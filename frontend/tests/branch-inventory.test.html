@@ -27,12 +27,12 @@
       <button id="new-stock-entry-button" hidden>Registrar entrada</button>
       <button id="new-product-button" hidden>Nuevo producto</button>
 
-      <ul id="inventory-tabs">
-        <li><button id="tab-branch-stocks" class="active">Existencias por sucursal</button></li>
-        <li><button id="tab-products-catalog">Catálogo de productos</button></li>
+      <ul id="inventory-tabs" role="tablist" aria-label="Pestañas de inventario">
+        <li role="presentation"><button id="tab-branch-stocks" class="active" role="tab" aria-controls="pane-branch-stocks" aria-selected="true" tabindex="0">Existencias por sucursal</button></li>
+        <li role="presentation"><button id="tab-products-catalog" role="tab" aria-controls="pane-products-catalog" aria-selected="false" tabindex="-1">Catálogo de productos</button></li>
       </ul>
 
-      <div id="pane-branch-stocks">
+      <div id="pane-branch-stocks" role="tabpanel" aria-labelledby="tab-branch-stocks" tabindex="0">
         <form id="stock-search-form">
           <select id="stock-branch-filter" required>
             <option value="">Selecciona una sucursal…</option>
@@ -91,7 +91,7 @@
         </nav>
       </div>
 
-      <div id="pane-products-catalog" hidden>
+      <div id="pane-products-catalog" role="tabpanel" aria-labelledby="tab-products-catalog" tabindex="-1" hidden>
         <form id="product-search-form">
           <input id="product-search-query" type="search">
           <select id="product-type-filter"><option value="">Todos</option></select>

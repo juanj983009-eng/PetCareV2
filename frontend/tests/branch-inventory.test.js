@@ -1846,6 +1846,347 @@ test("30. F03 - Error de guardado y reintento exitoso en el mismo formulario", a
   }
 });
 
+test("31. F04: Navegación de pestañas con teclado completo, retorno circular y foco distinto de selección hasta activar", async () => {
+  const client = new MockInventoryClient();
+  const controller = createProductsController({ document, client });
+
+  try {
+    controller.sessionReady({
+      authorities: ["INVENTORY_READ", "PRODUCT_READ"]
+    });
+    controller.open();
+
+    const tablist = document.querySelector("#inventory-tabs");
+    const tabStocks = document.querySelector("#tab-branch-stocks");
+    const tabCatalog = document.querySelector("#tab-products-catalog");
+    const paneStocks = document.querySelector("#pane-branch-stocks");
+    const paneCatalog = document.querySelector("#pane-products-catalog");
+
+    // Estado inicial: tablist y pestaña stocks seleccionada
+    assert(tablist.getAttribute("role") === "tablist", "Debe tener role=tablist");
+    assert(tablist.getAttribute("aria-label") === "Pestañas de inventario", "Debe tener nombre accesible");
+    assert(tabStocks.getAttribute("aria-selected") === "true", "Pestaña stocks debe estar seleccionada inicialmente");
+    assert(tabStocks.getAttribute("tabindex") === "0", "Pestaña activa debe tener tabindex=0");
+    assert(tabStocks.classList.contains("active"), "Pestaña activa debe tener clase active");
+    assert(tabCatalog.getAttribute("aria-selected") === "false", "Pestaña catálogo debe estar no seleccionada");
+    assert(tabCatalog.getAttribute("tabindex") === "-1", "Pestaña inactiva debe tener tabindex=-1");
+    assert(!tabCatalog.classList.contains("active"), "Pestaña inactiva no debe tener clase active");
+    assert(!paneStocks.hidden, "Panel stocks debe ser visible");
+    assert(paneCatalog.hidden, "Panel catálogo debe estar oculto");
+    assert(paneCatalog.getAttribute("tabindex") === "-1", "Panel inactivo debe tener tabindex=-1");
+
+    const initialCatalogCalls = client.calls.filter((c) => c.input.startsWith("/api/v1/products")).length;
+
+    // 1. Flecha derecha: mueve foco a catálogo sin activar
+    tabStocks.focus();
+    tabStocks.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+
+    assert(document.activeElement === tabCatalog, "Flecha derecha debe mover el foco a la pestaña de catálogo");
+    assert(tabCatalog.getAttribute("tabindex") === "0", "Pestaña enfocada debe tener tabindex=0");
+    assert(tabStocks.getAttribute("tabindex") === "-1", "Pestaña previa debe tener tabindex=-1");
+    // Foco distinto de selección:
+    assert(tabCatalog.getAttribute("aria-selected") === "false", "Catálogo NO debe estar seleccionado aún (activación manual)");
+    assert(tabStocks.getAttribute("aria-selected") === "true", "Stocks debe seguir seleccionado");
+    assert(!paneStocks.hidden, "Panel de stocks debe seguir visible");
+    assert(paneCatalog.hidden, "Panel de catálogo debe seguir oculto");
+    // Sin peticiones:
+    const catalogCallsAfterArrow = client.calls.filter((c) => c.input.startsWith("/api/v1/products")).length;
+    assert(catalogCallsAfterArrow === initialCatalogCalls, "Mover foco con flechas no debe lanzar peticiones");
+
+    // 2. Retorno circular: Flecha derecha desde última pestaña vuelve a la primera
+    tabCatalog.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    assert(document.activeElement === tabStocks, "Flecha derecha desde la última pestaña debe retornar circularmente a la primera");
+    assert(tabStocks.getAttribute("tabindex") === "0", "Stocks vuelve a tener tabindex=0");
+    assert(tabCatalog.getAttribute("tabindex") === "-1", "Catálogo vuelve a tener tabindex=-1");
+
+    // 3. Retorno circular inverso: Flecha izquierda desde primera pestaña va a la última
+    tabStocks.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
+    assert(document.activeElement === tabCatalog, "Flecha izquierda desde primera pestaña debe ir circularmente a la última");
+
+    // 4. Tecla Home: enfoca la primera pestaña permitida
+    tabCatalog.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true }));
+    assert(document.activeElement === tabStocks, "Tecla Home debe enfocar la primera pestaña permitida");
+
+    // 5. Tecla End: enfoca la última pestaña permitida
+    tabStocks.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true }));
+    assert(document.activeElement === tabCatalog, "Tecla End debe enfocar la última pestaña permitida");
+
+    // 6. Enter activa la pestaña enfocada
+    tabCatalog.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    assert(tabCatalog.getAttribute("aria-selected") === "true", "Enter debe activar la pestaña enfocada");
+    assert(tabCatalog.getAttribute("tabindex") === "0", "Catálogo activado debe tener tabindex=0");
+    assert(tabCatalog.classList.contains("active"), "Catálogo activado debe tener clase active");
+    assert(tabStocks.getAttribute("aria-selected") === "false", "Stocks debe quedar deseleccionado");
+    assert(tabStocks.getAttribute("tabindex") === "-1", "Stocks inactivo debe tener tabindex=-1");
+    assert(!tabStocks.classList.contains("active"), "Stocks inactivo no debe tener clase active");
+    assert(!paneCatalog.hidden, "Panel catálogo debe ser visible tras activación");
+    assert(paneCatalog.getAttribute("tabindex") === "0", "Panel activo debe tener tabindex=0");
+    assert(paneStocks.hidden, "Panel stocks debe estar oculto tras activación");
+    assert(paneStocks.getAttribute("tabindex") === "-1", "Panel inactivo debe tener tabindex=-1");
+
+    // Comprobar que tras Enter se disparó la carga de catálogo
+    await waitFor(() => client.calls.some((c) => c.input.startsWith("/api/v1/products")));
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("32. F04: Activación con Espacio y ausencia de peticiones duplicadas por clic o doble activación", async () => {
+  const client = new MockInventoryClient();
+  const controller = createProductsController({ document, client });
+
+  try {
+    controller.sessionReady({
+      authorities: ["INVENTORY_READ", "PRODUCT_READ"]
+    });
+    controller.open();
+
+    const tabStocks = document.querySelector("#tab-branch-stocks");
+    const tabCatalog = document.querySelector("#tab-products-catalog");
+
+    // Activar catálogo primero
+    tabCatalog.click();
+    await waitFor(() => client.calls.some((c) => c.input.startsWith("/api/v1/products")));
+    const initialProductCalls = client.calls.filter((c) => c.input.startsWith("/api/v1/products")).length;
+
+    // Presionar Enter en la pestaña de catálogo ya activa: no debe generar peticiones duplicadas
+    tabCatalog.focus();
+    tabCatalog.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    const productCallsAfterEnter = client.calls.filter((c) => c.input.startsWith("/api/v1/products")).length;
+    assert(productCallsAfterEnter === initialProductCalls, "Activar pestaña ya activa no debe disparar peticiones duplicadas");
+
+    // Navegar con flecha izquierda a stocks y activar con Espacio
+    tabCatalog.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
+    assert(document.activeElement === tabStocks, "Debe enfocar stocks");
+    assert(tabStocks.getAttribute("aria-selected") === "false", "Stocks no debe estar seleccionado antes de presionar Espacio");
+
+    const initialBranchCalls = client.calls.filter((c) => c.input === "/api/v1/inventory/branches").length;
+    tabStocks.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true }));
+
+    assert(tabStocks.getAttribute("aria-selected") === "true", "Espacio debe activar la pestaña enfocada");
+    assert(tabCatalog.getAttribute("aria-selected") === "false", "Catálogo queda deseleccionado");
+
+    const branchCallsAfterSpace = client.calls.filter((c) => c.input === "/api/v1/inventory/branches").length;
+    assert(branchCallsAfterSpace === initialBranchCalls, "No debe duplicar carga de sucursales si ya estaban cargadas");
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("33. F04: Único punto de entrada por Tab, restauración al salir y panel inactivo fuera del recorrido", async () => {
+  const client = new MockInventoryClient();
+  const controller = createProductsController({ document, client });
+
+  try {
+    controller.sessionReady({
+      authorities: ["INVENTORY_READ", "PRODUCT_READ"]
+    });
+    controller.open();
+
+    const tabStocks = document.querySelector("#tab-branch-stocks");
+    const tabCatalog = document.querySelector("#tab-products-catalog");
+    const paneStocks = document.querySelector("#pane-branch-stocks");
+    const paneCatalog = document.querySelector("#pane-products-catalog");
+
+    // Único punto de entrada por Tab en reposo
+    const tabStopCount = [tabStocks, tabCatalog].filter((t) => t.getAttribute("tabindex") === "0").length;
+    assert(tabStopCount === 1, `Debe haber exactamente un punto de entrada por Tab en el tablist, hubo: ${tabStopCount}`);
+    assert(tabStocks.getAttribute("tabindex") === "0", "El punto de entrada debe ser la pestaña seleccionada");
+
+    // Mover foco a catálogo sin activar
+    tabStocks.focus();
+    tabStocks.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    assert(document.activeElement === tabCatalog, "Foco en catálogo");
+    assert(tabCatalog.getAttribute("tabindex") === "0", "Catálogo tiene tabindex=0 temporalmente mientras tiene foco");
+
+    // Simular que el usuario hace Tab fuera del tablist (blur/focusout sin activar)
+    tabCatalog.dispatchEvent(new Event("blur"));
+    document.querySelector("#products-back-button").focus();
+
+    // En microtask, se debe restaurar el tabindex a la pestaña seleccionada
+    await new Promise((r) => queueMicrotask(r));
+
+    assert(tabStocks.getAttribute("tabindex") === "0", "Al salir del tablist, tabindex=0 debe restaurarse a la pestaña activa");
+    assert(tabCatalog.getAttribute("tabindex") === "-1", "La pestaña inactiva debe volver a tabindex=-1");
+
+    // El panel inactivo debe estar fuera del recorrido de foco (hidden y tabindex=-1)
+    assert(paneCatalog.hidden, "Panel catálogo inactivo debe tener hidden");
+    assert(paneCatalog.getAttribute("tabindex") === "-1", "Panel catálogo inactivo debe tener tabindex=-1");
+    assert(!paneStocks.hidden, "Panel stocks activo no debe tener hidden");
+    assert(paneStocks.getAttribute("tabindex") === "0", "Panel stocks activo debe tener tabindex=0");
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("34. F04: Permisos - solo PRODUCT_READ muestra una sola pestaña y navegación circular sobre sí misma", async () => {
+  const client = new MockInventoryClient();
+  const controller = createProductsController({ document, client });
+
+  try {
+    controller.sessionReady({
+      authorities: ["PRODUCT_READ"]
+    });
+    controller.open();
+
+    const tabStocks = document.querySelector("#tab-branch-stocks");
+    const tabCatalog = document.querySelector("#tab-products-catalog");
+    const paneStocks = document.querySelector("#pane-branch-stocks");
+    const paneCatalog = document.querySelector("#pane-products-catalog");
+
+    assert(tabStocks.hidden, "Pestaña stocks debe estar oculta");
+    assert(!tabCatalog.hidden, "Pestaña catálogo debe estar visible");
+    assert(tabCatalog.getAttribute("aria-selected") === "true", "Catálogo debe ser la pestaña activa");
+    assert(tabCatalog.getAttribute("tabindex") === "0", "Catálogo debe tener tabindex=0");
+    assert(tabStocks.getAttribute("tabindex") === "-1", "Stocks oculta debe tener tabindex=-1");
+
+    assert(!paneCatalog.hidden, "Panel catálogo debe ser visible");
+    assert(paneStocks.hidden, "Panel stocks debe estar oculto");
+
+    // Con una sola pestaña permitida: flechas izquierda/derecha/home/end se mantienen en catálogo
+    tabCatalog.focus();
+    tabCatalog.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    assert(document.activeElement === tabCatalog, "Flecha derecha debe mantenerse en catálogo");
+
+    tabCatalog.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
+    assert(document.activeElement === tabCatalog, "Flecha izquierda debe mantenerse en catálogo");
+
+    tabCatalog.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true }));
+    assert(document.activeElement === tabCatalog, "Home debe mantenerse en catálogo");
+
+    tabCatalog.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true }));
+    assert(document.activeElement === tabCatalog, "End debe mantenerse en catálogo");
+
+    // Intento programático de switchTab a branch-stocks sin permiso debe ser ignorado
+    controller.switchTab("branch-stocks");
+    assert(tabCatalog.getAttribute("aria-selected") === "true", "Catálogo debe continuar seleccionado");
+    assert(paneStocks.hidden, "Panel stocks debe permanecer oculto");
+    assert(!paneCatalog.hidden, "Panel catálogo debe permanecer visible");
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("35. F04: Permisos - solo INVENTORY_READ muestra una sola pestaña e ignora switchTab no autorizado", async () => {
+  const client = new MockInventoryClient();
+  const controller = createProductsController({ document, client });
+
+  try {
+    controller.sessionReady({
+      authorities: ["INVENTORY_READ"]
+    });
+    controller.open();
+
+    const tabStocks = document.querySelector("#tab-branch-stocks");
+    const tabCatalog = document.querySelector("#tab-products-catalog");
+    const paneStocks = document.querySelector("#pane-branch-stocks");
+    const paneCatalog = document.querySelector("#pane-products-catalog");
+
+    assert(!tabStocks.hidden, "Pestaña stocks debe estar visible");
+    assert(tabCatalog.hidden, "Pestaña catálogo debe estar oculta");
+    assert(tabStocks.getAttribute("aria-selected") === "true", "Stocks debe estar activo");
+    assert(!paneStocks.hidden, "Panel stocks visible");
+    assert(paneCatalog.hidden, "Panel catálogo oculto");
+
+    // Con una sola pestaña permitida: flechas se mantienen en stocks
+    tabStocks.focus();
+    tabStocks.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    assert(document.activeElement === tabStocks, "Flecha derecha se mantiene en stocks");
+
+    // Intento programático de switchTab a products-catalog sin permiso debe ser ignorado
+    controller.switchTab("products-catalog");
+    assert(tabStocks.getAttribute("aria-selected") === "true", "Stocks debe seguir seleccionado");
+    assert(!paneStocks.hidden, "Panel stocks sigue visible");
+    assert(paneCatalog.hidden, "Panel catálogo sigue oculto");
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("36. F04: Permisos - sin INVENTORY_READ ni PRODUCT_READ ambas pestañas quedan inactivas", async () => {
+  const client = new MockInventoryClient();
+  const controller = createProductsController({ document, client });
+
+  try {
+    controller.sessionReady({
+      authorities: ["CONSULTATION_READ"]
+    });
+
+    const tabStocks = document.querySelector("#tab-branch-stocks");
+    const tabCatalog = document.querySelector("#tab-products-catalog");
+    const paneStocks = document.querySelector("#pane-branch-stocks");
+    const paneCatalog = document.querySelector("#pane-products-catalog");
+
+    assert(tabStocks.hidden, "Pestaña stocks debe estar oculta");
+    assert(tabCatalog.hidden, "Pestaña catálogo debe estar oculta");
+    assert(paneStocks.hidden, "Panel stocks debe estar oculto");
+    assert(paneCatalog.hidden, "Panel catálogo debe estar oculto");
+    assert(tabStocks.getAttribute("aria-selected") === "false", "Stocks no seleccionado");
+    assert(tabCatalog.getAttribute("aria-selected") === "false", "Catálogo no seleccionado");
+
+    // Llamadas programáticas deben ser ignoradas
+    controller.switchTab("branch-stocks");
+    controller.switchTab("products-catalog");
+    assert(paneStocks.hidden, "Panel stocks sigue oculto");
+    assert(paneCatalog.hidden, "Panel catálogo sigue oculto");
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("37. F04: Navegación desde dashboard con openWithBranchAndStatus respeta permisos y no roba foco", async () => {
+  const client = new MockInventoryClient();
+  const controller = createProductsController({ document, client });
+
+  try {
+    controller.sessionReady({
+      authorities: ["INVENTORY_READ", "PRODUCT_READ"]
+    });
+
+    // Poner foco en un control externo antes de navegar desde dashboard
+    const backBtn = document.querySelector("#products-back-button");
+    backBtn.focus();
+
+    await controller.openWithBranchAndStatus(sampleBranches[1].id, "ALERTA_STOCK");
+
+    const tabStocks = document.querySelector("#tab-branch-stocks");
+    assert(tabStocks.getAttribute("aria-selected") === "true", "Stocks debe activarse");
+    assert(document.activeElement !== tabStocks, "Apertura programática no debe robar foco a la pestaña");
+
+    const branchFilter = document.querySelector("#stock-branch-filter");
+    const statusFilter = document.querySelector("#stock-status-filter");
+    assert(branchFilter.value === sampleBranches[1].id, "Sucursal seleccionada correctamente");
+    assert(statusFilter.value === "ALERTA_STOCK", "Filtro de estado aplicado correctamente");
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("38. F04: Ausencia de regresiones en F03 (búsqueda remota y modal de entrada en inventario)", async () => {
+  const client = new MockInventoryClient();
+  const controller = createProductsController({ document, client });
+
+  try {
+    controller.sessionReady({
+      authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"]
+    });
+    controller.open();
+
+    const newEntryBtn = document.querySelector("#new-stock-entry-button");
+    assert(!newEntryBtn.hidden, "Botón de nueva entrada debe estar visible con INVENTORY_ENTRY");
+
+    newEntryBtn.click();
+    const productSelect = document.querySelector("#stock-entry-product");
+    const searchInput = document.querySelector("#stock-entry-product-search");
+    await waitFor(() => productSelect.options.length > 1);
+
+    assert(searchInput !== null, "Input de búsqueda remota de F03 debe existir");
+    assert(productSelect.options.length > 1, "Selector de productos de F03 debe poblarse normalmente");
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
 async function runAll() {
   const summaryEl = document.querySelector("#test-summary");
   const listEl = document.querySelector("#test-results");

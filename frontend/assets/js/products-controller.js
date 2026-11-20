@@ -54,6 +54,12 @@ export function createProductsController({ document, client }) {
   e.back?.addEventListener("click", home);
   e.tabBranchStocks?.addEventListener("click", () => switchTab("branch-stocks"));
   e.tabProductsCatalog?.addEventListener("click", () => switchTab("products-catalog"));
+  e.tabBranchStocks?.addEventListener("keydown", handleTabKeydown);
+  e.tabProductsCatalog?.addEventListener("keydown", handleTabKeydown);
+  e.tabBranchStocks?.addEventListener("blur", handleTabBlur);
+  e.tabProductsCatalog?.addEventListener("blur", handleTabBlur);
+  e.inventoryTabs?.addEventListener("focusout", handleTablistFocusout);
+  syncInitialTabState();
 
   // Event Listeners - Products Catalog
   e.form?.addEventListener("submit", submit);
@@ -183,7 +189,11 @@ export function createProductsController({ document, client }) {
       currentActiveTab = "branch-stocks";
     } else if (hasProductRead) {
       currentActiveTab = "products-catalog";
+    } else {
+      currentActiveTab = null;
     }
+
+    syncTabAttributes();
 
     home();
   }
@@ -253,6 +263,7 @@ export function createProductsController({ document, client }) {
     stockState("initial");
     closeEditor({ restoreFocus: false });
     closeStockEntryDialog();
+    resetTabStateOnSessionEnd();
   }
 
   function open() {
@@ -262,7 +273,9 @@ export function createProductsController({ document, client }) {
     if (e.title) e.title.focus({ preventScroll: true });
 
     if (e.paneBranchStocks || e.paneProductsCatalog) {
-      switchTab(currentActiveTab);
+      if (currentActiveTab && isTabAuthorized(currentActiveTab)) {
+        switchTab(currentActiveTab);
+      }
     } else {
       // Direct catalog view when no tabs are defined (e.g. in products.test.html)
       if (hasProductRead) {
@@ -278,44 +291,252 @@ export function createProductsController({ document, client }) {
     if (e.notice) e.notice.hidden = true;
   }
 
-  function switchTab(targetTab) {
-    currentActiveTab = targetTab;
-    if (targetTab === "branch-stocks" && e.paneBranchStocks) {
-      if (e.tabBranchStocks) {
-        e.tabBranchStocks.classList.add("active");
-        e.tabBranchStocks.setAttribute("aria-selected", "true");
-      }
-      if (e.tabProductsCatalog) {
-        e.tabProductsCatalog.classList.remove("active");
-        e.tabProductsCatalog.setAttribute("aria-selected", "false");
-      }
-      e.paneBranchStocks.classList.add("show", "active");
+  // ==========================================
+  // INVENTORY TABS (F04 - Accessible Tabs)
+  // ==========================================
+
+  function syncInitialTabState() {
+    if (e.inventoryTabs && !e.inventoryTabs.getAttribute("aria-label")) {
+      e.inventoryTabs.setAttribute("role", "tablist");
+      e.inventoryTabs.setAttribute("aria-label", "Pestañas de inventario");
+    }
+    if (e.tabBranchStocks) {
+      e.tabBranchStocks.setAttribute("role", "tab");
+      e.tabBranchStocks.setAttribute("aria-controls", "pane-branch-stocks");
+      e.tabBranchStocks.setAttribute("aria-selected", "true");
+      e.tabBranchStocks.setAttribute("tabindex", "0");
+      e.tabBranchStocks.tabIndex = 0;
+      e.tabBranchStocks.classList.add("active");
+    }
+    if (e.tabProductsCatalog) {
+      e.tabProductsCatalog.setAttribute("role", "tab");
+      e.tabProductsCatalog.setAttribute("aria-controls", "pane-products-catalog");
+      e.tabProductsCatalog.setAttribute("aria-selected", "false");
+      e.tabProductsCatalog.setAttribute("tabindex", "-1");
+      e.tabProductsCatalog.tabIndex = -1;
+      e.tabProductsCatalog.classList.remove("active");
+    }
+    if (e.paneBranchStocks) {
+      e.paneBranchStocks.setAttribute("role", "tabpanel");
+      e.paneBranchStocks.setAttribute("aria-labelledby", "tab-branch-stocks");
+      e.paneBranchStocks.removeAttribute("hidden");
       e.paneBranchStocks.hidden = false;
-      if (e.paneProductsCatalog) {
-        e.paneProductsCatalog.classList.remove("show", "active");
-        e.paneProductsCatalog.hidden = true;
+      e.paneBranchStocks.setAttribute("tabindex", "0");
+      e.paneBranchStocks.tabIndex = 0;
+      e.paneBranchStocks.classList.add("show", "active");
+    }
+    if (e.paneProductsCatalog) {
+      e.paneProductsCatalog.setAttribute("role", "tabpanel");
+      e.paneProductsCatalog.setAttribute("aria-labelledby", "tab-products-catalog");
+      e.paneProductsCatalog.setAttribute("hidden", "true");
+      e.paneProductsCatalog.hidden = true;
+      e.paneProductsCatalog.setAttribute("tabindex", "-1");
+      e.paneProductsCatalog.tabIndex = -1;
+      e.paneProductsCatalog.classList.remove("show", "active");
+    }
+  }
+
+  function resetTabStateOnSessionEnd() {
+    currentActiveTab = "branch-stocks";
+    if (e.tabBranchStocks) {
+      e.tabBranchStocks.hidden = false;
+      e.tabBranchStocks.parentElement?.removeAttribute("hidden");
+    }
+    if (e.tabProductsCatalog) {
+      e.tabProductsCatalog.hidden = false;
+      e.tabProductsCatalog.parentElement?.removeAttribute("hidden");
+    }
+    syncInitialTabState();
+  }
+
+  function isTabAuthorized(tabId) {
+    if (tabId === "branch-stocks") return hasInventoryRead;
+    if (tabId === "products-catalog") return hasProductRead;
+    return false;
+  }
+
+  function isTabNavigable(el, tabId) {
+    if (!el || !isTabAuthorized(tabId)) return false;
+    if (el.hidden || el.disabled) return false;
+    if (el.getAttribute("aria-hidden") === "true") return false;
+    if (el.parentElement?.hidden || el.parentElement?.hasAttribute("hidden")) return false;
+    return true;
+  }
+
+  function getNavigableTabs() {
+    const list = [];
+    if (isTabNavigable(e.tabBranchStocks, "branch-stocks")) {
+      list.push({ id: "branch-stocks", element: e.tabBranchStocks });
+    }
+    if (isTabNavigable(e.tabProductsCatalog, "products-catalog")) {
+      list.push({ id: "products-catalog", element: e.tabProductsCatalog });
+    }
+    return list;
+  }
+
+  function focusNavigableTab(target) {
+    if (!target || !target.element) return;
+    const allTabs = [e.tabBranchStocks, e.tabProductsCatalog].filter(Boolean);
+    allTabs.forEach((tab) => {
+      const isTarget = tab === target.element;
+      tab.setAttribute("tabindex", isTarget ? "0" : "-1");
+      tab.tabIndex = isTarget ? 0 : -1;
+    });
+    target.element.focus();
+  }
+
+  function handleTabKeydown(event) {
+    const key = event.key;
+    if (
+      key !== "ArrowRight" &&
+      key !== "ArrowLeft" &&
+      key !== "Home" &&
+      key !== "End" &&
+      key !== "Enter" &&
+      key !== " " &&
+      key !== "Spacebar"
+    ) {
+      return;
+    }
+
+    const navigable = getNavigableTabs();
+    if (navigable.length === 0) return;
+
+    const currentTabId = event.currentTarget?.id === "tab-branch-stocks" ? "branch-stocks" : "products-catalog";
+    const currentIndex = navigable.findIndex((t) => t.id === currentTabId);
+    if (currentIndex === -1) return;
+
+    if (key === "ArrowRight") {
+      event.preventDefault();
+      const nextIndex = (currentIndex + 1) % navigable.length;
+      focusNavigableTab(navigable[nextIndex]);
+    } else if (key === "ArrowLeft") {
+      event.preventDefault();
+      const prevIndex = (currentIndex - 1 + navigable.length) % navigable.length;
+      focusNavigableTab(navigable[prevIndex]);
+    } else if (key === "Home") {
+      event.preventDefault();
+      focusNavigableTab(navigable[0]);
+    } else if (key === "End") {
+      event.preventDefault();
+      focusNavigableTab(navigable[navigable.length - 1]);
+    } else if (key === "Enter" || key === " " || key === "Spacebar") {
+      event.preventDefault();
+      switchTab(currentTabId);
+    }
+  }
+
+  function handleTabBlur() {
+    queueMicrotask(() => {
+      const activeEl = document.activeElement;
+      if (activeEl !== e.tabBranchStocks && activeEl !== e.tabProductsCatalog) {
+        resetTabIndicesToActive();
       }
+    });
+  }
+
+  function handleTablistFocusout(event) {
+    const related = event.relatedTarget;
+    if (!e.inventoryTabs || !e.inventoryTabs.contains(related)) {
+      resetTabIndicesToActive();
+    }
+  }
+
+  function resetTabIndicesToActive() {
+    const isStocks = currentActiveTab === "branch-stocks" && hasInventoryRead;
+    const isCatalog = currentActiveTab === "products-catalog" && hasProductRead;
+    if (e.tabBranchStocks) {
+      e.tabBranchStocks.setAttribute("tabindex", isStocks ? "0" : "-1");
+      e.tabBranchStocks.tabIndex = isStocks ? 0 : -1;
+    }
+    if (e.tabProductsCatalog) {
+      e.tabProductsCatalog.setAttribute("tabindex", isCatalog ? "0" : "-1");
+      e.tabProductsCatalog.tabIndex = isCatalog ? 0 : -1;
+    }
+  }
+
+  function syncTabAttributes() {
+    const isStocks = currentActiveTab === "branch-stocks" && hasInventoryRead;
+    const isCatalog = currentActiveTab === "products-catalog" && hasProductRead;
+
+    if (e.inventoryTabs && !e.inventoryTabs.getAttribute("aria-label")) {
+      e.inventoryTabs.setAttribute("role", "tablist");
+      e.inventoryTabs.setAttribute("aria-label", "Pestañas de inventario");
+    }
+
+    if (e.tabBranchStocks) {
+      e.tabBranchStocks.setAttribute("role", "tab");
+      e.tabBranchStocks.setAttribute("aria-controls", "pane-branch-stocks");
+      e.tabBranchStocks.setAttribute("aria-selected", isStocks ? "true" : "false");
+      e.tabBranchStocks.setAttribute("tabindex", isStocks ? "0" : "-1");
+      e.tabBranchStocks.tabIndex = isStocks ? 0 : -1;
+      if (isStocks) {
+        e.tabBranchStocks.classList.add("active");
+      } else {
+        e.tabBranchStocks.classList.remove("active");
+      }
+    }
+
+    if (e.tabProductsCatalog) {
+      e.tabProductsCatalog.setAttribute("role", "tab");
+      e.tabProductsCatalog.setAttribute("aria-controls", "pane-products-catalog");
+      e.tabProductsCatalog.setAttribute("aria-selected", isCatalog ? "true" : "false");
+      e.tabProductsCatalog.setAttribute("tabindex", isCatalog ? "0" : "-1");
+      e.tabProductsCatalog.tabIndex = isCatalog ? 0 : -1;
+      if (isCatalog) {
+        e.tabProductsCatalog.classList.add("active");
+      } else {
+        e.tabProductsCatalog.classList.remove("active");
+      }
+    }
+
+    if (e.paneBranchStocks) {
+      e.paneBranchStocks.setAttribute("role", "tabpanel");
+      e.paneBranchStocks.setAttribute("aria-labelledby", "tab-branch-stocks");
+      e.paneBranchStocks.hidden = !isStocks;
+      if (isStocks) {
+        e.paneBranchStocks.removeAttribute("hidden");
+        e.paneBranchStocks.setAttribute("tabindex", "0");
+        e.paneBranchStocks.tabIndex = 0;
+        e.paneBranchStocks.classList.add("show", "active");
+      } else {
+        e.paneBranchStocks.setAttribute("hidden", "true");
+        e.paneBranchStocks.setAttribute("tabindex", "-1");
+        e.paneBranchStocks.tabIndex = -1;
+        e.paneBranchStocks.classList.remove("show", "active");
+      }
+    }
+
+    if (e.paneProductsCatalog) {
+      e.paneProductsCatalog.setAttribute("role", "tabpanel");
+      e.paneProductsCatalog.setAttribute("aria-labelledby", "tab-products-catalog");
+      e.paneProductsCatalog.hidden = !isCatalog;
+      if (isCatalog) {
+        e.paneProductsCatalog.removeAttribute("hidden");
+        e.paneProductsCatalog.setAttribute("tabindex", "0");
+        e.paneProductsCatalog.tabIndex = 0;
+        e.paneProductsCatalog.classList.add("show", "active");
+      } else {
+        e.paneProductsCatalog.setAttribute("hidden", "true");
+        e.paneProductsCatalog.setAttribute("tabindex", "-1");
+        e.paneProductsCatalog.tabIndex = -1;
+        e.paneProductsCatalog.classList.remove("show", "active");
+      }
+    }
+  }
+
+  function switchTab(targetTab) {
+    if (!isTabAuthorized(targetTab)) return;
+
+    currentActiveTab = targetTab;
+    syncTabAttributes();
+
+    if (targetTab === "branch-stocks" && e.paneBranchStocks) {
       if (e.newProduct) e.newProduct.hidden = true;
       if (!branchesLoaded && !branchLoading && hasInventoryRead) {
         loadBranches();
       }
-    } else {
-      if (e.tabProductsCatalog) {
-        e.tabProductsCatalog.classList.add("active");
-        e.tabProductsCatalog.setAttribute("aria-selected", "true");
-      }
-      if (e.tabBranchStocks) {
-        e.tabBranchStocks.classList.remove("active");
-        e.tabBranchStocks.setAttribute("aria-selected", "false");
-      }
-      if (e.paneProductsCatalog) {
-        e.paneProductsCatalog.classList.add("show", "active");
-        e.paneProductsCatalog.hidden = false;
-      }
-      if (e.paneBranchStocks) {
-        e.paneBranchStocks.classList.remove("show", "active");
-        e.paneBranchStocks.hidden = true;
-      }
+    } else if (targetTab === "products-catalog") {
       if (e.newProduct) e.newProduct.hidden = !canCreate;
       if (hasProductRead && page === 0 && (!e.rows || e.rows.children.length === 0)) {
         search(0);
@@ -324,7 +545,7 @@ export function createProductsController({ document, client }) {
   }
 
   async function openWithBranchAndStatus(branchId, status) {
-    if (!permitted) return;
+    if (!permitted || !hasInventoryRead) return;
     open();
     switchTab("branch-stocks");
     if (!branchesLoaded) {
@@ -1554,6 +1775,7 @@ function elements(document) {
     notice: document.querySelector("#product-notice"),
 
     // Tabs
+    inventoryTabs: document.querySelector("#inventory-tabs"),
     tabBranchStocks: document.querySelector("#tab-branch-stocks"),
     tabProductsCatalog: document.querySelector("#tab-products-catalog"),
     paneBranchStocks: document.querySelector("#pane-branch-stocks"),

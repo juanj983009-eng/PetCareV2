@@ -1698,14 +1698,14 @@
                 <div id="product-notice" class="alert alert-success mt-2 mb-3" role="status" tabindex="-1" hidden></div>
 
                 <!-- Pestañas de inventario -->
-                <ul class="nav nav-tabs mb-4" id="inventory-tabs" role="tablist">
+                <ul class="nav nav-tabs mb-4" id="inventory-tabs" role="tablist" aria-label="Pestañas de inventario">
                   <li class="nav-item" role="presentation">
-                    <button class="nav-link active" id="tab-branch-stocks" data-bs-toggle="tab" data-bs-target="#pane-branch-stocks" type="button" role="tab" aria-controls="pane-branch-stocks" aria-selected="true">
+                    <button class="nav-link active" id="tab-branch-stocks" data-bs-toggle="tab" data-bs-target="#pane-branch-stocks" type="button" role="tab" aria-controls="pane-branch-stocks" aria-selected="true" tabindex="0">
                       Existencias por sucursal
                     </button>
                   </li>
                   <li class="nav-item" role="presentation">
-                    <button class="nav-link" id="tab-products-catalog" data-bs-toggle="tab" data-bs-target="#pane-products-catalog" type="button" role="tab" aria-controls="pane-products-catalog" aria-selected="false">
+                    <button class="nav-link" id="tab-products-catalog" data-bs-toggle="tab" data-bs-target="#pane-products-catalog" type="button" role="tab" aria-controls="pane-products-catalog" aria-selected="false" tabindex="-1">
                       Catálogo de productos
                     </button>
                   </li>
@@ -1713,7 +1713,7 @@
 
                 <div class="tab-content" id="inventory-tab-content">
                   <!-- PANE 1: Existencias por sucursal (HU-028) -->
-                  <div class="tab-pane fade show active" id="pane-branch-stocks" role="tabpanel" aria-labelledby="tab-branch-stocks">
+                  <div class="tab-pane fade show active" id="pane-branch-stocks" role="tabpanel" aria-labelledby="tab-branch-stocks" tabindex="0">
                     <!-- Filtros de existencias -->
                     <form id="stock-search-form" class="row g-2 align-items-end mb-4 pc-stock-search-bar" novalidate>
                       <div class="col-12 col-md-4">
@@ -1867,7 +1867,7 @@
                   </div>
 
                   <!-- PANE 2: Catálogo de productos (HU-027) -->
-                  <div class="tab-pane fade" id="pane-products-catalog" role="tabpanel" aria-labelledby="tab-products-catalog">
+                  <div class="tab-pane fade" id="pane-products-catalog" role="tabpanel" aria-labelledby="tab-products-catalog" tabindex="-1" hidden>
                     <!-- Barra de búsqueda y filtros -->
                     <form id="product-search-form" class="row g-2 align-items-end mb-4 pc-product-search-bar" novalidate>
                   <div class="col-12 col-md-4">
