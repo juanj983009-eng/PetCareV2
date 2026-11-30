@@ -79,14 +79,28 @@ Carpetas principales: **[`backend/`](backend/)** (API REST, seguridad y migracio
 ## Desarrollo y pruebas
 
 <div align="center">
-  <img src="frontend/assets/img/petcare-dev-tests.svg" width="860" alt="Entorno de desarrollo y pruebas de PetCare Enterprise: Docker Compose, Java 17, Maven Wrapper, JUnit 5, ArchUnit y Testcontainers PostgreSQL.">
+  <img src="frontend/assets/img/petcare-dev-tests.svg" width="860" alt="Desarrollo, pruebas y respaldos en PetCare Enterprise: Docker Compose, Maven Wrapper con JUnit 5, ArchUnit y Testcontainers, y scripts PowerShell de respaldo PostgreSQL.">
 </div>
 
-Para el entorno normal, copia `.env.example` a `.env` (fuera de Git) y ejecuta `docker compose up -d --build` (interfaz en el puerto **8081**). Las pruebas requieren **Java 17** y **Docker en ejecución** para Testcontainers:
+**Requisitos:** **Java 17** para el backend y **Docker Desktop** en ejecución para levantar contenedores y ejecutar pruebas de integración con Testcontainers. Los archivos `.env` y `.env.demo` se mantienen fuera de Git.
+
+**1. Entorno normal con Docker Compose** (interfaz en el puerto **8081**):
+
+```powershell
+Copy-Item .env.example .env
+docker compose up -d --build
+```
+
+**2. Suite de pruebas del backend:**
 
 ```powershell
 Set-Location backend
 .\mvnw.cmd test
 ```
 
-La demo usa un volumen PostgreSQL independiente; puedes validar respaldos locales en Windows con los scripts [de respaldo](scripts/backup-postgres.ps1) y [de verificación de restauración](scripts/verify-restore.ps1).
+**3. Respaldos locales en Windows** (la demo usa un volumen PostgreSQL independiente):
+
+<p align="center">
+  <a href="scripts/backup-postgres.ps1"><img src="frontend/assets/img/btn-backup-postgres.svg" height="36" alt="Script de respaldo (scripts/backup-postgres.ps1)"></a>
+  <a href="scripts/verify-restore.ps1"><img src="frontend/assets/img/btn-verify-restore.svg" height="36" alt="Verificar restauración (scripts/verify-restore.ps1)"></a>
+</p>

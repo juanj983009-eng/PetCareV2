@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="218" height="36" viewBox="0 0 218 36" role="img" aria-label="Verificar restauración de respaldo">
+  <defs>
+    <linearGradient id="br" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1b346c"/>
+      <stop offset="100%" stop-color="#112046"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="216" height="34" rx="9" fill="url(#br)" stroke="#4669b5" stroke-width="1.5"/>
+  <circle cx="18" cy="18" r="4" fill="#a2ec61"/>
+  <text x="30" y="22.5" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#ffffff">Verificar restauración</text>
+  <path d="M196 14l4 4-4 4m4-4h-8" fill="none" stroke="#a2ec61" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
