@@ -66,11 +66,11 @@ Copy-Item .env.demo.example .env.demo
 
 La interfaz web usa HTML, Bootstrap 5 y JavaScript ES modules con FullCalendar para la agenda.
 
-| Carpeta | Contenido |
-| --- | --- |
-| [backend/](backend/) | API REST, autorización, lógica de negocio y migraciones |
-| [frontend/](frontend/) | Interfaz clínica y configuración de Nginx |
-| [scripts/](scripts/) | Arranque, estado, respaldo y restauración local |
+<div align="center">
+  <img src="frontend/assets/img/petcare-repo-explorer.svg" width="860" alt="Explorador de carpetas de PetCare Enterprise: backend (API y migraciones), frontend (interfaz clínica y Nginx) y scripts (arranque y respaldos).">
+</div>
+
+Carpetas principales: **[`backend/`](backend/)** (API REST, seguridad y migraciones) · **[`frontend/`](frontend/)** (interfaz clínica y Nginx) · **[`scripts/`](scripts/)** (arranque, estado y respaldos).
 
 ## Desarrollo y pruebas
 
