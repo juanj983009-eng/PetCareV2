@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="152" height="34" viewBox="0 0 152 34" role="img" aria-label="Arquitectura">
+  <defs>
+    <linearGradient id="b3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1b346c"/>
+      <stop offset="100%" stop-color="#112046"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="150" height="32" rx="9" fill="url(#b3)" stroke="#4669b5" stroke-width="1.5"/>
+  <circle cx="18" cy="17" r="4" fill="#a2ec61"/>
+  <text x="30" y="21.5" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#ffffff">Arquitectura</text>
+</svg>

@@ -1,7 +1,13 @@
 <div align="center">
   <img src="frontend/assets/img/petcare-readme-banner.svg" width="860" alt="PetCare Enterprise, gestión clínica veterinaria. Recepción, agenda, consulta, receta e inventario.">
-  <p><a href="#demo-local">Demo local</a> · <a href="#seguridad">Seguridad</a> · <a href="#arquitectura">Arquitectura</a> · <a href="#desarrollo-y-pruebas">Pruebas</a></p>
 </div>
+
+<p align="center">
+  <a href="#demo-local"><img src="frontend/assets/img/btn-demo-local.svg" height="34" alt="Demo local"></a>
+  <a href="#seguridad"><img src="frontend/assets/img/btn-seguridad.svg" height="34" alt="Seguridad"></a>
+  <a href="#arquitectura"><img src="frontend/assets/img/btn-arquitectura.svg" height="34" alt="Arquitectura"></a>
+  <a href="#desarrollo-y-pruebas"><img src="frontend/assets/img/btn-pruebas.svg" height="34" alt="Pruebas"></a>
+</p>
 
 ## El recorrido de una cita
 
@@ -33,18 +39,24 @@ El flujo clínico conecta **Recepción**, **Agenda**, **Consulta**, **Receta** e
 
 Requiere **Docker Desktop** con Docker Compose. Desde PowerShell, en la raíz del repositorio:
 
+**1. Configura el entorno local** (copia la plantilla y completa las variables en `.env.demo`):
+
 ```powershell
 Copy-Item .env.demo.example .env.demo
 ```
 
-Completa las variables locales en `.env.demo` y levanta la demo:
+**2. Inicia la demo y comprueba el estado de los contenedores:**
 
 ```powershell
 .\scripts\demo-up.ps1
 .\scripts\demo-status.ps1
 ```
 
-Abre [PetCare en localhost](http://localhost:18081/) con la clínica, correo y contraseña configurados. Para detenerla conservando los datos, ejecuta `.\scripts\demo-down.ps1`.
+**3. Accede o detén la demo:** abre [PetCare en localhost](http://localhost:18081/) con la clínica, correo y contraseña configurados. Para detenerla conservando los datos:
+
+```powershell
+.\scripts\demo-down.ps1
+```
 
 ## Arquitectura
 
