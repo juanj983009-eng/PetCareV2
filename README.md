@@ -1,11 +1,6 @@
 <div align="center">
-  <img src="frontend/assets/img/petcare-isotipo.svg" width="48" height="48" alt="">
-  <h1>PetCare Enterprise</h1>
-  <p><strong>Gestión clínica veterinaria · MVP académico</strong></p>
-  <p>Agenda citas, atiende pacientes y conecta las recetas con el inventario de la clínica.</p>
-  <p><code>Java 17</code> · <code>Spring Boot 3.5</code> · <code>Spring Security</code> · <code>PostgreSQL 18</code></p>
+  <img src="frontend/assets/img/petcare-readme-banner.svg" width="860" alt="PetCare Enterprise, gestión clínica veterinaria. Recepción, agenda, consulta, receta e inventario.">
   <p><a href="#demo-local">Demo local</a> · <a href="#seguridad">Seguridad</a> · <a href="#arquitectura">Arquitectura</a> · <a href="#desarrollo-y-pruebas">Pruebas</a></p>
-  <img src="frontend/assets/img/home-hero-dog.webp" width="760" alt="Ilustración de PetCare con un perro y un estetoscopio">
 </div>
 
 ## El recorrido de una cita

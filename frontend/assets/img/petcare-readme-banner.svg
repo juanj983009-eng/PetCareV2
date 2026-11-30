@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="310" viewBox="0 0 860 310" role="img" aria-labelledby="title desc">
+  <title id="title">PetCare Enterprise</title>
+  <desc id="desc">Gestión veterinaria. Flujo clínico desde agenda hasta inventario.</desc>
+  <defs>
+    <linearGradient id="panel" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#142b61"/>
+      <stop offset="1" stop-color="#101b36"/>
+    </linearGradient>
+  </defs>
+  <style>
+    .mono { font-family: ui-monospace, Consolas, monospace; }
+    .heading { font-family: system-ui, sans-serif; }
+    .signal { animation: signal 3.4s ease-in-out infinite; }
+    .packet { animation: packet 4s linear infinite; }
+    @keyframes signal { 50% { opacity: .28; } }
+    @keyframes packet {
+      0% { transform: translateX(0); opacity: 0; }
+      12%, 88% { opacity: 1; }
+      100% { transform: translateX(570px); opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .signal, .packet { animation: none; }
+      .packet { opacity: 0; }
+    }
+  </style>
+  <rect x="1" y="1" width="858" height="308" rx="16" fill="#101b36" stroke="#34548f" stroke-width="2"/>
+  <path d="M17 2H843Q858 2 858 17V42H2V17Q2 2 17 2Z" fill="#17284f"/>
+  <path d="M2 42H858M2 68H858" stroke="#34548f"/>
+  <circle cx="25" cy="22" r="4" fill="#88aaff"/>
+  <circle cx="39" cy="22" r="4" fill="#5f83ec"/>
+  <circle cx="53" cy="22" r="4" fill="#a2ec61" class="signal"/>
+  <text x="74" y="26" fill="#dfeaff" font-size="12" class="mono">petcare / workspace</text>
+  <text x="827" y="26" fill="#afc5f3" font-size="11" text-anchor="end" class="mono">MVP ACADÉMICO</text>
+  <text x="36" y="59" fill="#a2ec61" font-size="11" class="mono">README.md</text>
+  <path d="M36 68h78" stroke="#a2ec61" stroke-width="2"/>
+  <rect x="25" y="84" width="810" height="201" rx="12" fill="url(#panel)" stroke="#34548f"/>
+  <text x="49" y="139" fill="#fff" font-size="43" font-weight="760" class="heading">PetCare <tspan fill="#a2ec61">Enterprise</tspan></text>
+  <text x="51" y="163" fill="#d1dfff" font-size="17" class="heading">Gestión clínica veterinaria</text>
+  <path d="M73 246H787" stroke="#6790e6" stroke-width="2" stroke-dasharray="5 6"/>
+  <circle cx="105" cy="246" r="4" fill="#a2ec61" class="packet"/>
+  <g class="mono" font-size="13" fill="#e9f0ff" text-anchor="middle">
+    <rect x="49" y="199" width="132" height="38" rx="7" fill="#172c58" stroke="#5c83d1"/>
+    <text x="115" y="223">RECEPCIÓN</text>
+    <rect x="206" y="199" width="132" height="38" rx="7" fill="#172c58" stroke="#5c83d1"/>
+    <text x="272" y="223">AGENDA</text>
+    <rect x="363" y="199" width="132" height="38" rx="7" fill="#172c58" stroke="#5c83d1"/>
+    <text x="429" y="223">CONSULTA</text>
+    <rect x="520" y="199" width="132" height="38" rx="7" fill="#172c58" stroke="#5c83d1"/>
+    <text x="586" y="223">RECETA</text>
+    <rect x="677" y="199" width="132" height="38" rx="7" fill="#172c58" stroke="#5c83d1"/>
+    <text x="743" y="223">INVENTARIO</text>
+  </g>
+  <text x="51" y="265" fill="#afc5f3" font-size="11" class="mono">SPRING SECURITY  /  JWT  /  2FA</text>
+  <text x="807" y="265" fill="#afc5f3" font-size="11" text-anchor="end" class="mono">JAVA 17  /  POSTGRESQL</text>
+</svg>
