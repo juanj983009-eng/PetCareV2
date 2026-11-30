@@ -9,14 +9,11 @@
   <img src="frontend/assets/img/petcare-appointment-flow.svg" width="860" alt="Flujo de una cita en PetCare Enterprise: Recepción, Agenda, Consulta, Receta e Inventario y auditoría.">
 </div>
 
-| Área | Qué puedes hacer |
-| --- | --- |
-| **Recepción** | Registrar propietarios y pacientes. Agendar una cita con la sede y el veterinario asignado. |
-| **Atención clínica** | Consultar el historial del paciente, registrar la evaluación y el diagnóstico, y emitir una receta. |
-| **Inventario** | Consultar existencias por sucursal, gestionar lotes y revisar movimientos, stock bajo y vencimientos. |
-| **Administración** | Gestionar usuarios, roles y permisos de la clínica. |
+El flujo clínico conecta **Recepción**, **Agenda**, **Consulta**, **Receta** e **Inventario y auditoría**, con acceso controlado por permisos y sede:
 
-Los avisos internos muestran recordatorios preventivos y cambios de Agenda: llegada del paciente, cancelación y reprogramación. El acceso se controla por permisos y sede.
+- **Atención e historial:** consulta de antecedentes, evaluación, diagnóstico y receta médica en la misma atención.
+- **Inventario por sede:** existencias, lotes, movimientos compensatorios, alertas de stock bajo y vencimientos.
+- **Administración y avisos:** gestión de usuarios/roles y recordatorios internos de prevención, llegada, cancelación o reprogramación.
 
 ## Seguridad
 
@@ -24,15 +21,9 @@ Los avisos internos muestran recordatorios preventivos y cambios de Agenda: lleg
   <img src="frontend/assets/img/petcare-security-architecture.svg" width="860" alt="Arquitectura de seguridad de PetCare Enterprise: inicio de sesión y 2FA, validación JWT, roles y permisos, aislamiento por clínica y auditoría.">
 </div>
 
-| Control | Implementación |
-| --- | --- |
-| **Inicio de sesión** | Identificador de clínica, correo y contraseña. Si 2FA está activa, se verifica el código de la app autenticadora antes de emitir el JWT de acceso. |
-| **JWT** | Spring Security verifica la firma, el emisor y la expiración. La vigencia local predeterminada es de una hora. |
-| **Permisos** | El backend autoriza las operaciones según los roles y permisos de la cuenta. Retomar una consulta también exige ser el veterinario asignado. |
-| **Aislamiento** | El backend obtiene la clínica de la identidad autenticada y limita las operaciones a ese contexto. |
-| **Auditoría** | Se registran eventos de autenticación y operaciones sensibles, como cambios de permisos y acciones clínicas. |
-
-Configuración de seguridad y expiración del JWT en [`application.yml`](backend/src/main/resources/application.yml).
+- **Acceso y 2FA:** inicio de sesión por clínica, correo y contraseña; si 2FA está activa, se valida el código TOTP antes de emitir el JWT.
+- **Permisos y clínica:** el backend autoriza por rol/permiso, exige ser el veterinario asignado para retomar consultas y deriva el contexto de clínica únicamente del token autenticado.
+- **Auditoría y configuración:** registro append-only de eventos de acceso y acciones sensibles; vigencia del JWT y parámetros en [`application.yml`](backend/src/main/resources/application.yml).
 
 ## Demo local
 
@@ -40,20 +31,20 @@ Configuración de seguridad y expiración del JWT en [`application.yml`](backend
   <img src="frontend/assets/img/petcare-demo-local.svg" width="860" alt="Pasos para ejecutar la demo local de PetCare Enterprise con Docker: configurar .env.demo, ejecutar demo-up.ps1, verificar demo-status.ps1 y abrir localhost:18081.">
 </div>
 
-Necesitas **Docker Desktop** con Docker Compose. Desde PowerShell, en la raíz del repositorio:
+Requiere **Docker Desktop** con Docker Compose. Desde PowerShell, en la raíz del repositorio:
 
 ```powershell
 Copy-Item .env.demo.example .env.demo
 ```
 
-Completa los valores locales en `.env.demo` y levanta la demo:
+Completa las variables locales en `.env.demo` y levanta la demo:
 
 ```powershell
 .\scripts\demo-up.ps1
 .\scripts\demo-status.ps1
 ```
 
-Abre [PetCare en localhost](http://localhost:18081/) e inicia sesión con la clínica, correo y contraseña configurados. Para detener los servicios conservando los datos, ejecuta `.\scripts\demo-down.ps1`.
+Abre [PetCare en localhost](http://localhost:18081/) con la clínica, correo y contraseña configurados. Para detenerla conservando los datos, ejecuta `.\scripts\demo-down.ps1`.
 
 ## Arquitectura
 
@@ -61,12 +52,12 @@ Abre [PetCare en localhost](http://localhost:18081/) e inicia sesión con la cl�
   <img src="frontend/assets/img/petcare-architecture.svg" width="860" alt="Arquitectura de PetCare Enterprise: Navegador, Nginx, Spring Security, API REST en Spring Boot, Flyway y PostgreSQL 18.">
 </div>
 
-El backend es un monolito modular con dominios para identidad, clínicas, agenda, atención clínica, inventario y auditoría. La interfaz usa HTML, Bootstrap y JavaScript, con FullCalendar para la agenda.
+La interfaz web usa HTML, Bootstrap 5 y JavaScript ES modules con FullCalendar para la agenda.
 
 | Carpeta | Contenido |
 | --- | --- |
-| [backend/](backend/) | API, autorización, lógica de negocio y migraciones |
-| [frontend/](frontend/) | Interfaz y configuración de Nginx |
+| [backend/](backend/) | API REST, autorización, lógica de negocio y migraciones |
+| [frontend/](frontend/) | Interfaz clínica y configuración de Nginx |
 | [scripts/](scripts/) | Arranque, estado, respaldo y restauración local |
 
 ## Desarrollo y pruebas
@@ -75,13 +66,11 @@ El backend es un monolito modular con dominios para identidad, clínicas, agenda
   <img src="frontend/assets/img/petcare-dev-tests.svg" width="860" alt="Entorno de desarrollo y pruebas de PetCare Enterprise: Docker Compose, Java 17, Maven Wrapper, JUnit 5, ArchUnit y Testcontainers PostgreSQL.">
 </div>
 
-Para el entorno habitual, copia `.env.example` a `.env` y ejecuta `docker compose up -d --build`. La interfaz usa el puerto **8081** por defecto. Los archivos de entorno locales se mantienen fuera de Git.
-
-El backend incluye Maven Wrapper y requiere Java 17. Las pruebas de integración con Testcontainers requieren Docker en ejecución.
+Para el entorno normal, copia `.env.example` a `.env` (fuera de Git) y ejecuta `docker compose up -d --build` (interfaz en el puerto **8081**). Las pruebas requieren **Java 17** y **Docker en ejecución** para Testcontainers:
 
 ```powershell
 Set-Location backend
 .\mvnw.cmd test
 ```
 
-La demo usa un volumen PostgreSQL independiente. Los scripts [de respaldo](scripts/backup-postgres.ps1) y [de verificación de restauración](scripts/verify-restore.ps1) permiten comprobar los respaldos locales en Windows.
+La demo usa un volumen PostgreSQL independiente; puedes validar respaldos locales en Windows con los scripts [de respaldo](scripts/backup-postgres.ps1) y [de verificación de restauración](scripts/verify-restore.ps1).
