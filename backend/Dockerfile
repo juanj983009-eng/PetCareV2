@@ -16,7 +16,9 @@ RUN apt-get update \
     && apt-get install --no-install-recommends --yes curl \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system --gid 10001 petcare \
-    && useradd --system --uid 10001 --gid petcare --home-dir /app --shell /usr/sbin/nologin petcare
+    && useradd --system --uid 10001 --gid petcare --home-dir /app --shell /usr/sbin/nologin petcare \
+    && mkdir -p /var/lib/petcare/account-media \
+    && chown -R petcare:petcare /var/lib/petcare
 
 WORKDIR /app
 

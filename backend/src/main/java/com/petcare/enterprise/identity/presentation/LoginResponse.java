@@ -9,18 +9,22 @@ record LoginResponse(
         String accessToken,
         String tokenType,
         Instant expiresAt,
-        Identity identity) {
+        Identity identity,
+        boolean requiresTwoFactor,
+        String challengeToken) {
 
     static LoginResponse from(LoginResult result) {
         return new LoginResponse(
                 result.accessToken(),
-                "Bearer",
+                result.requiresTwoFactor() ? null : "Bearer",
                 result.expiresAt(),
                 new Identity(
                         result.userId(),
                         result.tenantId(),
                         result.branchId(),
-                        result.authorities()));
+                        result.authorities()),
+                result.requiresTwoFactor(),
+                result.challengeToken());
     }
 
     record Identity(UUID userId, UUID tenantId, UUID branchId, Set<String> authorities) {

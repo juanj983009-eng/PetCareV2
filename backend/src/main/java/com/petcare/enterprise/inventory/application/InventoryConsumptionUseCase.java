@@ -98,4 +98,50 @@ public interface InventoryConsumptionUseCase {
     List<AvailableBatchSummary> findAvailableBatches(UUID tenantId, UUID branchId, UUID productId);
 
     void validateItemPreAvailability(UUID tenantId, UUID branchId, UUID productId, BigDecimal quantity, UUID specifiedBatchId);
+
+    record ConsumeClinicalStockCommand(
+            UUID tenantId,
+            UUID branchId,
+            String sourceType,
+            UUID sourceId,
+            UUID productId,
+            BigDecimal quantity,
+            UUID specifiedBatchId,
+            UUID actorUserId,
+            UUID correlationId) {
+    }
+
+    record ClinicalDispensationMovementResult(
+            UUID dispensationId,
+            String sourceType,
+            UUID sourceId,
+            UUID branchId,
+            UUID productId,
+            UUID batchId,
+            String batchNumber,
+            LocalDate expirationDate,
+            BigDecimal quantity,
+            UUID movementId,
+            Instant dispensedAt) {
+    }
+
+    List<ClinicalDispensationMovementResult> consumeForClinicalAdministration(ConsumeClinicalStockCommand command);
+
+    record ClinicalMaterialRequest(
+            UUID productId,
+            BigDecimal quantity,
+            UUID specifiedBatchId) {
+    }
+
+    record ConsumeClinicalBatchCommand(
+            UUID tenantId,
+            UUID branchId,
+            String sourceType,
+            UUID sourceId,
+            List<ClinicalMaterialRequest> items,
+            UUID actorUserId,
+            UUID correlationId) {
+    }
+
+    List<ClinicalDispensationMovementResult> consumeForClinicalAdministrationBatch(ConsumeClinicalBatchCommand command);
 }

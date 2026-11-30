@@ -72,7 +72,10 @@
         <div id="patients-validation" role="alert" tabindex="-1" hidden></div>
         <div id="patients-forbidden" role="alert" tabindex="-1" hidden>No tienes permisos (PATIENT_READ).</div>
         <div id="patients-loading" role="status" aria-live="polite" hidden>Consultando…</div>
-        <div id="patients-empty" role="status" hidden>No se encontraron pacientes.</div>
+        <div id="patients-empty" role="status" hidden>
+          <span>No se encontraron pacientes.</span>
+          <button id="patients-empty-clear-btn" type="button">Limpiar búsqueda</button>
+        </div>
         <div id="patients-error" role="alert" hidden>
           <span id="patients-error-message">Error</span>
           <button id="retry-patients" type="button">Reintentar</button>

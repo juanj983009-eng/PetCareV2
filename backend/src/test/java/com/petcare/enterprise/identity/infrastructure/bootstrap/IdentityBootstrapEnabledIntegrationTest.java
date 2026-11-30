@@ -49,7 +49,7 @@ class IdentityBootstrapEnabledIntegrationTest extends PostgreSqlIntegrationTest 
         assertThat(count("users", "email = 'bootstrap@example.test'")).isOne();
         assertThat(count("roles", "tenant_id = (SELECT id FROM tenants WHERE slug = 'enabled-bootstrap-fixture') AND name = 'ADMINISTRADOR'")).isOne();
         assertThat(count("permissions", "code = 'DASHBOARD_VIEW'")).isOne();
-        assertThat(count("user_roles", "true")).isOne();
+        assertThat(count("user_roles", "tenant_id = (SELECT id FROM tenants WHERE slug = 'enabled-bootstrap-fixture')")).isOne();
         assertThat(jdbcTemplate.queryForList("""
                 SELECT p.code
                 FROM role_permissions rp
@@ -61,14 +61,22 @@ class IdentityBootstrapEnabledIntegrationTest extends PostgreSqlIntegrationTest 
                 """, String.class))
                 .containsExactly(
                         "APPOINTMENT_CANCEL", "APPOINTMENT_CREATE", "APPOINTMENT_READ", "APPOINTMENT_RESCHEDULE", "APPOINTMENT_STATUS_UPDATE",
+                        "CLINICAL_DOCUMENT_READ", "CLINICAL_DOCUMENT_UPLOAD", "CLINICAL_NOTE_READ",
                         "DASHBOARD_VIEW",
+                        "DEWORMING_READ",
                         "INVENTORY_ENTRY", "INVENTORY_READ",
+                        "NOTIFICATION_MANAGE", "NOTIFICATION_READ",
                         "OWNER_CREATE", "OWNER_READ", "OWNER_UPDATE",
                         "PATIENT_CREATE", "PATIENT_READ", "PATIENT_UPDATE",
+                        "PROCEDURE_READ",
                         "PRODUCT_CREATE", "PRODUCT_READ", "PRODUCT_UPDATE",
                         "ROLE_MANAGE", "ROLE_READ",
-                        "USER_MANAGE", "USER_READ");
-        assertThat(count("user_branches", "primary_branch = true")).isOne();
+                        "TREATMENT_READ",
+                        "USER_MANAGE", "USER_READ",
+                        "VACCINATION_READ");
+        assertThat(count(
+                "user_branches",
+                "tenant_id = (SELECT id FROM tenants WHERE slug = 'enabled-bootstrap-fixture') AND primary_branch = true")).isOne();
     }
 
     private Map<String, Object> row() {

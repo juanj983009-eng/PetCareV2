@@ -358,6 +358,11 @@ public class AppointmentScheduleService implements AppointmentScheduleUseCase, A
                     || (targetStatus == AppointmentStatus.NO_ASISTIO && current.endsAt().isAfter(now))) {
                 throw new InvalidAppointmentStatusTransitionException(currentStatus.name(), targetStatus.name());
             }
+            if (targetStatus == AppointmentStatus.EN_ESPERA
+                    && isAppointmentFromPastBranchDay(tenantId, current.branchId(), current.startsAt(), now)) {
+                throw new InvalidAppointmentStatusTransitionException(
+                        "No se puede registrar la llegada porque la fecha de la cita ya pasó según la zona horaria de la sede. Reprográmala para atender al paciente.");
+            }
 
             boolean updated = repository.updateStatusConditionally(
                     tenantId,
@@ -446,6 +451,10 @@ public class AppointmentScheduleService implements AppointmentScheduleUseCase, A
                 .orElseThrow(AppointmentResourceNotFoundException::new);
 
         AppointmentStatus currentStatus = AppointmentStatus.valueOf(current.status());
+        if (currentStatus == AppointmentStatus.EN_ESPERA) {
+            throw new InvalidAppointmentStatusTransitionException(
+                    "Esta cita tiene una llegada registrada. Si fue un error, corrige el registro de llegada antes de reprogramarla.");
+        }
         if (currentStatus != AppointmentStatus.PROGRAMADA
                 && currentStatus != AppointmentStatus.CONFIRMADA) {
             throw new InvalidAppointmentStatusTransitionException(
@@ -611,6 +620,259 @@ public class AppointmentScheduleService implements AppointmentScheduleUseCase, A
                 targetStatus.name(),
                 metadata.actorUserId(),
                 metadata.correlationId()));
+
+        return updatedSummary;
+    }
+
+    @Override
+    @Transactional
+    public AppointmentSummary rescheduleNoShow(RescheduleAppointmentCommand command) {
+        AuditMetadata metadata = audit.requireTenantMetadata();
+        UUID tenantId = metadata.tenantId();
+
+        if (command == null) {
+            throw new InvalidAppointmentScheduleQueryException(
+                    "appointment",
+                    "Los datos de la reprogramación son obligatorios.");
+        }
+        if (command.appointmentId() == null) {
+            throw new InvalidAppointmentScheduleQueryException(
+                    "appointmentId",
+                    "El identificador de la cita original es obligatorio.");
+        }
+        if (command.branchId() == null) {
+            throw new InvalidAppointmentScheduleQueryException(
+                    "branchId",
+                    "La sucursal es obligatoria.");
+        }
+        if (command.veterinarianId() == null) {
+            throw new InvalidAppointmentScheduleQueryException(
+                    "veterinarianId",
+                    "El veterinario es obligatorio.");
+        }
+
+        AppointmentSummary original = repository.findById(tenantId, command.appointmentId())
+                .orElseThrow(AppointmentResourceNotFoundException::new);
+
+        if (!AppointmentStatus.NO_ASISTIO.name().equals(original.status())) {
+            throw new InvalidAppointmentStatusTransitionException(
+                    "Solo se puede generar una nueva cita desde una cita en estado No asistió.");
+        }
+
+        BranchOption branch = repository.findActiveBranchById(tenantId, command.branchId())
+                .orElseThrow(AppointmentResourceNotFoundException::new);
+
+        VeterinarianEligibility veterinarian = repository
+                .findActiveUserEligibility(tenantId, command.veterinarianId(), command.branchId())
+                .orElseThrow(AppointmentResourceNotFoundException::new);
+
+        if (!veterinarian.hasVeterinarianRole()) {
+            throw new InvalidAppointmentScheduleQueryException(
+                    "veterinarianId",
+                    "El usuario seleccionado no posee el rol VETERINARIO en el tenant.");
+        }
+        if (!veterinarian.assignedToBranch()) {
+            throw new InvalidAppointmentScheduleQueryException(
+                    "veterinarianId",
+                    "El veterinario seleccionado no tiene asignación explícita a la sucursal.");
+        }
+
+        ZoneId branchZone;
+        try {
+            branchZone = ZoneId.of(branch.timeZone());
+        } catch (Exception exception) {
+            throw new InvalidAppointmentScheduleQueryException(
+                    "branchId",
+                    "La zona horaria configurada en la sucursal no es válida.");
+        }
+        LocalDateTime startLocal = parseLocalDateTime(
+                command.startsAtLocal(),
+                "startsAtLocal",
+                "La fecha y hora de inicio deben usar el formato local YYYY-MM-DDTHH:mm.");
+        LocalDateTime endLocal = parseLocalDateTime(
+                command.endsAtLocal(),
+                "endsAtLocal",
+                "La fecha y hora de término deben usar el formato local YYYY-MM-DDTHH:mm.");
+
+        Instant startsAt = resolveInstantInBranchZone(startLocal, branchZone, "startsAtLocal");
+        Instant endsAt = resolveInstantInBranchZone(endLocal, branchZone, "endsAtLocal");
+
+        if (!endsAt.isAfter(startsAt)) {
+            throw new InvalidAppointmentScheduleQueryException(
+                    "endsAtLocal",
+                    "La fecha y hora de término deben ser posteriores a la de inicio.");
+        }
+
+        if (repository.hasOverlappingActiveAppointment(tenantId, veterinarian.id(), startsAt, endsAt)) {
+            throw new AppointmentTimeConflictException();
+        }
+
+        Instant now = clock.instant();
+        AppointmentSummary created;
+        try {
+            created = repository.insertAppointment(new NewAppointmentRecord(
+                    UUID.randomUUID(),
+                    tenantId,
+                    branch.id(),
+                    branch.name(),
+                    original.patientId(),
+                    original.patientName(),
+                    veterinarian.id(),
+                    veterinarian.fullName(),
+                    startsAt,
+                    endsAt,
+                    original.appointmentType(),
+                    AppointmentStatus.PROGRAMADA.name(),
+                    "Reprogramada desde inasistencia",
+                    null,
+                    metadata.actorUserId(),
+                    now,
+                    original.id()));
+        } catch (DataIntegrityViolationException exception) {
+            throw new AppointmentTimeConflictException();
+        }
+
+        auditWriter.append(new AuditRecord(
+                UUID.randomUUID(),
+                tenantId,
+                metadata.actorUserId(),
+                branch.id(),
+                "APPOINTMENT",
+                created.id(),
+                "APPOINTMENT_NO_SHOW_RESCHEDULED",
+                now,
+                null,
+                metadata.correlationId(),
+                Map.of("originalAppointmentId", original.id().toString(), "originalStatus", original.status()),
+                Map.of(
+                        "appointmentId", created.id().toString(),
+                        "rescheduledFromAppointmentId", original.id().toString(),
+                        "branchId", branch.id().toString(),
+                        "veterinarianId", veterinarian.id().toString(),
+                        "startsAt", startsAt.toString(),
+                        "endsAt", endsAt.toString(),
+                        "status", created.status())));
+
+        eventPublisher.publish(new AppointmentCreated(
+                tenantId,
+                created.id(),
+                created.branchId(),
+                created.patientId(),
+                created.veterinarianId(),
+                metadata.actorUserId(),
+                created.startsAt(),
+                created.endsAt(),
+                created.appointmentType(),
+                created.status(),
+                metadata.correlationId()));
+
+        return created;
+    }
+
+    @Override
+    @Transactional
+    public AppointmentSummary correctArrival(CorrectArrivalCommand command) {
+        AuditMetadata metadata = audit.requireTenantMetadata();
+        UUID tenantId = metadata.tenantId();
+
+        if (command == null || command.appointmentId() == null) {
+            throw new InvalidAppointmentScheduleQueryException(
+                    "appointmentId",
+                    "El identificador de la cita es obligatorio.");
+        }
+
+        String trimmedReason = command.reason() == null ? "" : command.reason().trim();
+        if (trimmedReason.length() < 3 || trimmedReason.length() > 500) {
+            throw new InvalidAppointmentScheduleQueryException(
+                    "reason",
+                    "El motivo de corrección debe tener entre 3 y 500 caracteres.");
+        }
+
+        AppointmentSummary current = repository.findById(tenantId, command.appointmentId())
+                .orElseThrow(AppointmentResourceNotFoundException::new);
+
+        AppointmentStatus currentStatus = AppointmentStatus.valueOf(current.status());
+        if (currentStatus != AppointmentStatus.EN_ESPERA) {
+            throw new InvalidAppointmentStatusTransitionException(
+                    "Solo se puede corregir el registro de llegada cuando la cita está en estado En espera.");
+        }
+
+        if (repository.hasConsultationForAppointment(tenantId, current.id())) {
+            throw new InvalidAppointmentStatusTransitionException(
+                    "No se puede corregir la llegada porque ya existe una consulta iniciada para esta cita.");
+        }
+
+        String previousStatusName = repository.findLatestStatusBeforeTransitionTo(
+                        tenantId,
+                        current.id(),
+                        AppointmentStatus.EN_ESPERA.name())
+                .orElse(null);
+
+        if (!AppointmentStatus.PROGRAMADA.name().equals(previousStatusName)
+                && !AppointmentStatus.CONFIRMADA.name().equals(previousStatusName)) {
+            throw new InvalidAppointmentStatusTransitionException(
+                    "No se pudo determinar con certeza el estado anterior a la llegada en el historial de la cita. Se conserva el estado actual.");
+        }
+
+        AppointmentStatus targetStatus = AppointmentStatus.valueOf(previousStatusName);
+        Instant now = clock.instant();
+
+        boolean updated = repository.correctArrivalConditionally(
+                tenantId,
+                current.id(),
+                AppointmentStatus.EN_ESPERA.name(),
+                targetStatus.name(),
+                now);
+
+        if (!updated) {
+            if (repository.hasConsultationForAppointment(tenantId, current.id())) {
+                throw new InvalidAppointmentStatusTransitionException(
+                        "No se puede corregir la llegada porque ya existe una consulta iniciada para esta cita.");
+            }
+            throw new AppointmentConcurrentModificationException();
+        }
+
+        AppointmentSummary updatedSummary = new AppointmentSummary(
+                current.id(),
+                current.startsAt(),
+                current.endsAt(),
+                current.appointmentType(),
+                targetStatus.name(),
+                current.patientId(),
+                current.patientName(),
+                current.branchId(),
+                current.branchName(),
+                current.veterinarianId(),
+                current.veterinarianFullName());
+
+        repository.insertStatusHistory(new AppointmentStatusHistoryRecord(
+                UUID.randomUUID(),
+                tenantId,
+                updatedSummary.id(),
+                AppointmentStatus.EN_ESPERA.name(),
+                targetStatus.name(),
+                metadata.actorUserId(),
+                now,
+                metadata.correlationId()));
+
+        auditWriter.append(new AuditRecord(
+                UUID.randomUUID(),
+                tenantId,
+                metadata.actorUserId(),
+                updatedSummary.branchId(),
+                "APPOINTMENT",
+                updatedSummary.id(),
+                "APPOINTMENT_ARRIVAL_CORRECTED",
+                now,
+                null,
+                metadata.correlationId(),
+                Map.of("status", AppointmentStatus.EN_ESPERA.name()),
+                Map.of(
+                        "appointmentId", updatedSummary.id().toString(),
+                        "status", targetStatus.name(),
+                        "reason", trimmedReason,
+                        "correctedBy", metadata.actorUserId().toString(),
+                        "correctedAt", now.toString())));
 
         return updatedSummary;
     }
@@ -821,25 +1083,63 @@ public class AppointmentScheduleService implements AppointmentScheduleUseCase, A
         return trimmed;
     }
 
+    private static final int MAX_DATE_RANGE_DAYS = 31;
+
+    private static LocalDate parseRequiredIsoDate(String raw, String field, String missingMessage) {
+        if (raw == null || raw.isBlank()) {
+            throw new InvalidAppointmentScheduleQueryException(field, missingMessage);
+        }
+        String trimmed = raw.trim();
+        if (!trimmed.matches("^\\d{4}-\\d{2}-\\d{2}$")) {
+            throw new InvalidAppointmentScheduleQueryException(
+                    field,
+                    "La fecha debe tener el formato YYYY-MM-DD.");
+        }
+        try {
+            return LocalDate.parse(trimmed);
+        } catch (DateTimeParseException exception) {
+            throw new InvalidAppointmentScheduleQueryException(
+                    field,
+                    "La fecha proporcionada no es una fecha calendario válida.");
+        }
+    }
+
     private static NormalizedAppointmentQuery normalize(AppointmentScheduleQuery query) {
-        if (query == null || query.date() == null || query.date().isBlank()) {
+        if (query == null) {
             throw new InvalidAppointmentScheduleQueryException(
                     "date",
                     "La fecha de consulta es obligatoria en formato YYYY-MM-DD.");
         }
-        String trimmedDate = query.date().trim();
-        if (!trimmedDate.matches("^\\d{4}-\\d{2}-\\d{2}$")) {
-            throw new InvalidAppointmentScheduleQueryException(
+        boolean hasStart = query.startDate() != null && !query.startDate().isBlank();
+        boolean hasEnd = query.endDate() != null && !query.endDate().isBlank();
+        LocalDate startDate;
+        LocalDate endDate;
+        if (hasStart || hasEnd) {
+            startDate = parseRequiredIsoDate(
+                    query.startDate(),
+                    "startDate",
+                    "La fecha inicial del período es obligatoria en formato YYYY-MM-DD.");
+            endDate = parseRequiredIsoDate(
+                    query.endDate(),
+                    "endDate",
+                    "La fecha final del período es obligatoria en formato YYYY-MM-DD.");
+            if (endDate.isBefore(startDate)) {
+                throw new InvalidAppointmentScheduleQueryException(
+                        "endDate",
+                        "La fecha final del período no puede ser anterior a la fecha inicial.");
+            }
+            if (java.time.temporal.ChronoUnit.DAYS.between(startDate, endDate) > MAX_DATE_RANGE_DAYS) {
+                throw new InvalidAppointmentScheduleQueryException(
+                        "endDate",
+                        "El período consultado no puede superar " + (MAX_DATE_RANGE_DAYS + 1) + " días.");
+            }
+        } else {
+            LocalDate parsedDate = parseRequiredIsoDate(
+                    query.date(),
                     "date",
-                    "La fecha debe tener el formato YYYY-MM-DD.");
-        }
-        LocalDate parsedDate;
-        try {
-            parsedDate = LocalDate.parse(trimmedDate);
-        } catch (DateTimeParseException exception) {
-            throw new InvalidAppointmentScheduleQueryException(
-                    "date",
-                    "La fecha proporcionada no es una fecha calendario válida.");
+                    "La fecha de consulta es obligatoria en formato YYYY-MM-DD.");
+            startDate = parsedDate;
+            endDate = parsedDate;
         }
 
         UUID branchId = parseOptionalUuid(
@@ -850,6 +1150,10 @@ public class AppointmentScheduleService implements AppointmentScheduleUseCase, A
                 query.veterinarianId(),
                 "veterinarianId",
                 "El identificador de veterinario no es un UUID válido.");
+        UUID patientId = parseOptionalUuid(
+                query.patientId(),
+                "patientId",
+                "El identificador de paciente no es un UUID válido.");
 
         if (query.page() < 0) {
             throw new InvalidAppointmentScheduleQueryException(
@@ -871,13 +1175,30 @@ public class AppointmentScheduleService implements AppointmentScheduleUseCase, A
                     "La dirección de ordenamiento no está permitida.");
         }
 
+        String normalizedStatus = null;
+        if (query.status() != null && !query.status().isBlank()) {
+            try {
+                normalizedStatus = AppointmentStatus.valueOf(query.status().trim().toUpperCase(Locale.ROOT)).name();
+            } catch (IllegalArgumentException exception) {
+                throw new InvalidAppointmentScheduleQueryException("status", "El estado de cita no está permitido.");
+            }
+        }
+
+        String normalizedSearch = (query.search() == null || query.search().isBlank())
+                ? null
+                : query.search().trim();
+
         return new NormalizedAppointmentQuery(
-                parsedDate,
+                startDate,
+                endDate,
                 branchId,
                 veterinarianId,
+                patientId,
                 query.page(),
                 query.size(),
-                "asc".equals(normalizedDirection));
+                "asc".equals(normalizedDirection),
+                normalizedStatus,
+                normalizedSearch);
     }
 
     @Override
@@ -891,7 +1212,9 @@ public class AppointmentScheduleService implements AppointmentScheduleUseCase, A
             return Optional.empty();
         }
         AppointmentSummary current = found.get();
-        boolean branchActive = repository.findActiveBranchById(tenantId, current.branchId()).isPresent();
+        Optional<BranchOption> branchOption = repository.findActiveBranchById(tenantId, current.branchId());
+        boolean branchActive = branchOption.isPresent();
+        String branchTimeZone = branchOption.map(BranchOption::timeZone).orElse(DEFAULT_REFERENCE_ZONE.getId());
         Optional<VeterinarianEligibility> vetEligibility = repository.findActiveUserEligibility(
                 tenantId,
                 current.veterinarianId(),
@@ -905,6 +1228,7 @@ public class AppointmentScheduleService implements AppointmentScheduleUseCase, A
                 tenantId,
                 current.branchId(),
                 current.branchName(),
+                branchTimeZone,
                 branchActive,
                 current.patientId(),
                 current.veterinarianId(),
@@ -913,6 +1237,23 @@ public class AppointmentScheduleService implements AppointmentScheduleUseCase, A
                 current.status(),
                 current.startsAt(),
                 current.endsAt()));
+    }
+
+    private boolean isAppointmentFromPastBranchDay(UUID tenantId, UUID branchId, Instant startsAt, Instant now) {
+        if (startsAt == null) {
+            return false;
+        }
+        ZoneId branchZone = repository.findActiveBranchById(tenantId, branchId)
+                .map(BranchOption::timeZone)
+                .map(tz -> {
+                    try {
+                        return ZoneId.of(tz);
+                    } catch (Exception ignored) {
+                        return DEFAULT_REFERENCE_ZONE;
+                    }
+                })
+                .orElse(DEFAULT_REFERENCE_ZONE);
+        return startsAt.atZone(branchZone).toLocalDate().isBefore(now.atZone(branchZone).toLocalDate());
     }
 
     @Override

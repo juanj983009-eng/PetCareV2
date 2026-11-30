@@ -102,8 +102,10 @@ final class SpringSecurityTenantContext implements TenantContext, AuthenticatedS
             return null;
         }
         var userRecord = identityRepository.findUserProfile(tenantId, userId).orElse(null);
+        String firstName = userRecord != null ? userRecord.firstName() : "";
+        String lastName = userRecord != null ? userRecord.lastName() : "";
         String displayName = userRecord != null
-                ? (userRecord.firstName() + " " + userRecord.lastName()).trim()
+                ? (firstName + " " + lastName).trim()
                 : "";
         String email = userRecord != null ? userRecord.email() : "";
         List<String> roles = userRecord != null ? userRecord.roles() : List.of();
@@ -119,7 +121,23 @@ final class SpringSecurityTenantContext implements TenantContext, AuthenticatedS
                     .orElse(null);
         }
 
-        return new UserProfile(displayName, email, roles, clinicName, branchName);
+        String coverPreset = userRecord != null && userRecord.coverPreset() != null
+                ? userRecord.coverPreset()
+                : "azul-petcare";
+        boolean hasAvatar = userRecord != null && userRecord.hasAvatar();
+        boolean hasCustomCover = userRecord != null && userRecord.hasCustomCover();
+
+        return new UserProfile(
+                firstName,
+                lastName,
+                displayName,
+                email,
+                roles,
+                clinicName,
+                branchName,
+                coverPreset,
+                hasAvatar,
+                hasCustomCover);
     }
 
     private static Authentication currentAuthentication() {

@@ -264,6 +264,14 @@ class JdbcBranchInventoryRepositoryAdapter implements BranchInventoryRepository 
                 conditions.add("(near_expiry_batch_count > 0 OR expiration_status = 'PROXIMO_A_VENCER')");
             } else if (search.status() == BranchStockStatus.ALERTA_STOCK) {
                 conditions.add("stock_status IN ('BAJO', 'CRITICO', 'AGOTADO')");
+            } else if (search.status() == BranchStockStatus.ALERTAS_OPERATIVAS) {
+                conditions.add("""
+                        (stock_status IN ('BAJO', 'CRITICO', 'AGOTADO')
+                         OR expired_batch_count > 0
+                         OR expiration_status = 'VENCIDO'
+                         OR near_expiry_batch_count > 0
+                         OR expiration_status = 'PROXIMO_A_VENCER')
+                        """);
             } else {
                 conditions.add("stock_status = :filterStatus");
             }

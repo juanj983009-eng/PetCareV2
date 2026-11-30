@@ -2,8 +2,10 @@ package com.petcare.enterprise.inventory.presentation;
 
 import com.petcare.enterprise.inventory.application.BranchAccessDeniedException;
 import com.petcare.enterprise.inventory.application.BranchNotFoundException;
+import com.petcare.enterprise.inventory.application.PhysicalInventoryCountNotFoundException;
 import com.petcare.enterprise.inventory.application.ProductNotFoundException;
 import com.petcare.enterprise.inventory.application.ProductSkuAlreadyExistsException;
+import com.petcare.enterprise.inventory.application.StalePhysicalCountException;
 import com.petcare.enterprise.inventory.domain.BatchExpiredException;
 import com.petcare.enterprise.inventory.domain.BatchNotFoundException;
 import com.petcare.enterprise.inventory.domain.BatchRequiredException;
@@ -15,6 +17,7 @@ import com.petcare.enterprise.inventory.domain.ProductInactiveException;
 import com.petcare.enterprise.shared.infrastructure.web.error.ApiErrorCode;
 import com.petcare.enterprise.shared.infrastructure.web.error.ApiErrorResponse;
 import com.petcare.enterprise.shared.infrastructure.web.error.ApiErrorResponseFactory;
+import com.petcare.enterprise.shared.infrastructure.web.error.ApiFieldError;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -123,5 +126,37 @@ public class ProductExceptionHandler {
                 HttpStatus.NOT_FOUND,
                 ApiErrorCode.RESOURCE_NOT_FOUND,
                 exception.getMessage() != null ? exception.getMessage() : "El lote no fue encontrado.");
+    }
+
+    @ExceptionHandler(PhysicalInventoryCountNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handlePhysicalCountNotFound(PhysicalInventoryCountNotFoundException exception) {
+        return errors.response(
+                HttpStatus.NOT_FOUND,
+                ApiErrorCode.RESOURCE_NOT_FOUND,
+                exception.getMessage() != null ? exception.getMessage() : "No se encontró el conteo físico solicitado.");
+    }
+
+    @ExceptionHandler(StalePhysicalCountException.class)
+    public ResponseEntity<ApiErrorResponse> handleStalePhysicalCount(StalePhysicalCountException exception) {
+        var fieldErrors = exception.getChangedItems().stream()
+                .map(item -> {
+                    String key = item.batchId() != null
+                            ? item.productId() + ":" + item.batchId()
+                            : item.productId().toString();
+                    String target = item.batchNumber() != null
+                            ? item.productName() + " (Lote " + item.batchNumber() + ")"
+                            : item.productName();
+                    return new ApiFieldError(
+                            key,
+                            target + ": saldo esperado " + item.expectedSystemQuantity()
+                                    + ", saldo actual " + item.actualSystemQuantity() + ".",
+                            "STALE_BALANCE");
+                })
+                .toList();
+        return errors.response(
+                HttpStatus.CONFLICT,
+                ApiErrorCode.CONFLICT,
+                exception.getMessage(),
+                fieldErrors);
     }
 }

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fase 2 — Vacunación y Desparasitación</title>
+    <link rel="stylesheet" href="../assets/css/app.css">
+  </head>
+  <body>
+    <main class="container py-4">
+      <h1 class="h4 mb-2">Fase 2 — Pruebas de Vacunación y Desparasitación</h1>
+      <p id="test-summary" class="text-secondary">Ejecutando…</p>
+      <ol id="test-results" class="mb-4"></ol>
+
+      <div id="patient-profile-vaccinations-card">
+        <span id="patient-profile-vaccinations-count" hidden>0</span>
+        <button id="patient-vaccination-add-button" type="button" hidden>+ Registrar vacuna</button>
+        <div id="patient-profile-vaccinations-loading" hidden></div>
+        <div id="patient-profile-vaccinations-error" hidden><div id="patient-profile-vaccinations-error-message"></div><p id="patient-profile-vaccinations-error-correlation" hidden></p><button id="retry-patient-vaccinations" type="button"></button></div>
+        <div id="patient-profile-vaccinations-empty" hidden>Sin vacunaciones registradas.</div>
+        <div id="patient-profile-vaccinations-list" hidden></div>
+      </div>
+
+      <div id="patient-profile-dewormings-card">
+        <span id="patient-profile-dewormings-count" hidden>0</span>
+        <button id="patient-deworming-add-button" type="button" hidden>+ Registrar desparasitación</button>
+        <div id="patient-profile-dewormings-loading" hidden></div>
+        <div id="patient-profile-dewormings-error" hidden><div id="patient-profile-dewormings-error-message"></div><p id="patient-profile-dewormings-error-correlation" hidden></p><button id="retry-patient-dewormings" type="button"></button></div>
+        <div id="patient-profile-dewormings-empty" hidden>Sin desparasitaciones registradas.</div>
+        <div id="patient-profile-dewormings-list" hidden></div>
+      </div>
+
+      <dialog id="preventive-care-dialog">
+        <h3 id="preventive-dialog-title"></h3>
+        <button id="preventive-dialog-close-button" type="button"></button>
+        <div id="preventive-context-patient-name"></div>
+        <div id="preventive-dialog-error" hidden><div id="preventive-dialog-error-message"></div></div>
+        <form id="preventive-care-form">
+          <select id="preventive-origin-select"><option value="DIRECTA_CLINICA">Directa</option><option value="HISTORICO_EXTERNO">Histórico externo</option></select>
+          <select id="preventive-status-select"><option value="ADMINISTRADA">Administrada</option><option value="PROGRAMADA">Programada</option></select>
+          <div id="preventive-deworming-type-wrap" hidden><select id="preventive-deworming-type-select"><option value="INTERNA">Interna</option><option value="EXTERNA">Externa</option></select></div>
+          <input id="preventive-name-input">
+          <label id="preventive-manufacturer-label"></label><input id="preventive-manufacturer-input">
+          <div id="preventive-inventory-section"><select id="preventive-product-select"><option value="prod-1">Vacuna</option></select><input id="preventive-inventory-qty-input" value="1"><input id="preventive-consume-checkbox" type="checkbox"></div>
+          <input id="preventive-batch-input"><input id="preventive-dose-qty-input"><input id="preventive-dose-unit-input"><input id="preventive-route-input">
+          <div id="preventive-weight-wrap" hidden><input id="preventive-weight-input"></div>
+          <input id="preventive-administered-date-input"><input id="preventive-next-due-input">
+          <div id="preventive-external-source-wrap" hidden><input id="preventive-external-source-input"></div>
+          <input id="preventive-adverse-input"><textarea id="preventive-notes-input"></textarea>
+          <div id="preventive-correction-wrap" hidden><input id="preventive-correction-reason-input"></div>
+          <button id="preventive-cancel-button" type="button"></button>
+          <button id="preventive-submit-button" type="submit"></button>
+        </form>
+      </dialog>
+
+      <dialog id="preventive-detail-dialog">
+        <h3 id="preventive-detail-title"></h3>
+        <button id="preventive-detail-close-button" type="button"></button>
+        <dl id="preventive-detail-body"></dl>
+        <button id="preventive-detail-ok-button" type="button"></button>
+      </dialog>
+    </main>
+
+    <script type="module">
+      import { run } from "./phase2-preventive-care.test.js";
+      run();
+    </script>
+  </body>
+</html>

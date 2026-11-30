@@ -1,6 +1,8 @@
 package com.petcare.enterprise.identity.presentation;
 
 import com.petcare.enterprise.identity.application.InvalidCredentialsException;
+import com.petcare.enterprise.identity.application.SelfAccountValidationException;
+import com.petcare.enterprise.identity.application.TwoFactorLockedException;
 import com.petcare.enterprise.identity.application.UserManagementException;
 import com.petcare.enterprise.identity.application.RoleManagementException;
 import com.petcare.enterprise.shared.infrastructure.web.error.ApiErrorCode;
@@ -32,6 +34,26 @@ class IdentityExceptionHandler {
                 HttpStatus.UNAUTHORIZED,
                 ApiErrorCode.INVALID_CREDENTIALS,
                 "Las credenciales proporcionadas no son válidas.");
+    }
+
+    @ExceptionHandler(TwoFactorLockedException.class)
+    ResponseEntity<ApiErrorResponse> twoFactorLocked(TwoFactorLockedException exception) {
+        return errorFactory.response(
+                HttpStatus.TOO_MANY_REQUESTS,
+                ApiErrorCode.INVALID_CREDENTIALS,
+                exception.getMessage());
+    }
+
+    @ExceptionHandler(SelfAccountValidationException.class)
+    ResponseEntity<ApiErrorResponse> selfAccountValidation(SelfAccountValidationException exception) {
+        return errorFactory.response(
+                HttpStatus.BAD_REQUEST,
+                ApiErrorCode.VALIDATION_FAILED,
+                "Revisa los campos indicados.",
+                List.of(ApiFieldError.of(
+                        exception.field(),
+                        ApiFieldErrorCode.INVALID_VALUE,
+                        exception.getMessage())));
     }
 
     @ExceptionHandler(UserManagementException.class)

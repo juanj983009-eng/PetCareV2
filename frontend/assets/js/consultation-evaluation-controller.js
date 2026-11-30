@@ -1,9 +1,13 @@
 import { ApiRequestError } from "./api-client.js";
 import { applyDemoPatientPortrait } from "./demo-patient-portraits.js";
+import { registerRemoteSelectSearch } from "./custom-controls.js";
+import { showToast } from "./notifications-toast.js";
+import { getLocale } from "./i18n.js";
 
 const CONSULTATION_READ = "CONSULTATION_READ";
 const CONSULTATION_UPDATE = "CONSULTATION_UPDATE";
 const CONSULTATION_FINALIZE = "CONSULTATION_FINALIZE";
+const CLINICAL_ADDENDUM_CREATE = "CLINICAL_ADDENDUM_CREATE";
 
 export function createConsultationEvaluationController({
   document,
@@ -23,9 +27,13 @@ export function createConsultationEvaluationController({
   let canRead = false;
   let canUpdate = false;
   let canFinalize = false;
+  let canCreateAddendum = false;
+  let currentAddendums = [];
+  let isSavingAddendum = false;
   let currentUserId = null;
   let currentConsultationId = null;
   let currentConsultation = null;
+  let currentPatientProfile = null;
   let isSaving = false;
   let isFinalizing = false;
   let initialFormSnapshot = null;
@@ -34,6 +42,8 @@ export function createConsultationEvaluationController({
   let currentDiagnoses = [];
   let isSavingDiagnosis = false;
   let editingDiagnosisId = null;
+  let diagnosisInitialDraft = null;
+  let lastDiagnosisTriggerElement = null;
   let currentPrescriptions = [];
   let isSavingPrescription = false;
   let currentPrescriptionIdempotencyKey = null;
@@ -56,6 +66,18 @@ export function createConsultationEvaluationController({
   elements.finalizeDialog?.addEventListener("cancel", handleNativeDialogCancel);
   elements.form?.addEventListener("submit", handleSubmit);
   elements.reasonInput?.addEventListener("input", updateReasonCounter);
+  elements.addendumAddButton?.addEventListener("click", openAddendumDialog);
+  elements.addendumDialogCloseButton?.addEventListener("click", closeAddendumDialog);
+  elements.addendumCancelButton?.addEventListener("click", closeAddendumDialog);
+  elements.addendumContentInput?.addEventListener("input", () => {
+    if (elements.addendumContentCounter) {
+      elements.addendumContentCounter.textContent = `${elements.addendumContentInput.value.length} / 4000`;
+    }
+  });
+  elements.addendumForm?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    handleAddendumSubmit();
+  });
 
   const evaluationInputs = [
     elements.reasonInput,
@@ -76,11 +98,19 @@ export function createConsultationEvaluationController({
 
   elements.diagnosisAddButton?.addEventListener("click", handleOpenAddDiagnosis);
   elements.diagnosisCancelButton?.addEventListener("click", handleCloseDiagnosisForm);
+  elements.diagnosisDialog?.addEventListener("cancel", handleDiagnosisDialogCancel);
+  elements.diagnosisDialogCloseButton?.addEventListener("click", handleRequestCloseDiagnosisDialog);
+  elements.diagnosisDiscardStayButton?.addEventListener("click", hideDiagnosisDiscardConfirm);
+  elements.diagnosisDiscardConfirmButton?.addEventListener("click", handleCloseDiagnosisForm);
   elements.diagnosisForm?.addEventListener("submit", handleDiagnosisSubmit);
   elements.diagnosisDescriptionInput?.addEventListener("input", updateDiagnosisDescriptionCounter);
   elements.diagnosesRetryButton?.addEventListener("click", handleRetryDiagnoses);
   elements.prescriptionAddButton?.addEventListener("click", handleOpenPrescriptionForm);
   elements.prescriptionCancelButton?.addEventListener("click", handleClosePrescriptionForm);
+  elements.prescriptionDialog?.addEventListener("cancel", handlePrescriptionDialogCancel);
+  elements.prescriptionDialogCloseButton?.addEventListener("click", handleRequestClosePrescriptionDialog);
+  elements.prescriptionDiscardStayButton?.addEventListener("click", hidePrescriptionDiscardConfirm);
+  elements.prescriptionDiscardConfirmButton?.addEventListener("click", handleClosePrescriptionForm);
   elements.prescriptionForm?.addEventListener("submit", handlePrescriptionSubmit);
   elements.prescriptionAddItemRowButton?.addEventListener("click", handleAddPrescriptionItemRow);
   elements.prescriptionGeneralInstructions?.addEventListener("input", updatePrescriptionInstructionsCounter);
@@ -107,6 +137,7 @@ export function createConsultationEvaluationController({
     canRead = authorities.has(CONSULTATION_READ);
     canUpdate = authorities.has(CONSULTATION_UPDATE);
     canFinalize = authorities.has(CONSULTATION_FINALIZE);
+    canCreateAddendum = authorities.has(CLINICAL_ADDENDUM_CREATE);
     currentUserId = typeof identity?.userId === "string" && identity.userId.trim()
       ? identity.userId.trim()
       : null;
@@ -118,7 +149,12 @@ export function createConsultationEvaluationController({
     canRead = false;
     canUpdate = false;
     canFinalize = false;
+    canCreateAddendum = false;
     isFinalizing = false;
+    isSavingAddendum = false;
+    currentAddendums = [];
+    closeAddendumDialog();
+    renderAddendums([]);
     isReadOnly = false;
     activeBackHandler = null;
     initialFormSnapshot = null;
@@ -138,6 +174,8 @@ export function createConsultationEvaluationController({
     resetPrescriptionAlerts();
     currentDiagnoses = [];
     editingDiagnosisId = null;
+    diagnosisInitialDraft = null;
+    lastDiagnosisTriggerElement = null;
     currentPrescriptions = [];
     catalogProducts = [];
     catalogTotalPages = 1;
@@ -172,6 +210,7 @@ export function createConsultationEvaluationController({
   }
 
   function resetContext() {
+    currentPatientProfile = null;
     if (elements.contextAvatar) elements.contextAvatar.replaceChildren(...avatarFallback.map(node => node.cloneNode(true)));
     if (elements.contextPatient) elements.contextPatient.textContent = "—";
     if (elements.contextVeterinarian) elements.contextVeterinarian.textContent = "—";
@@ -179,6 +218,10 @@ export function createConsultationEvaluationController({
     if (elements.contextStatus) {
       elements.contextStatus.textContent = "BORRADOR";
       elements.contextStatus.className = "badge bg-secondary";
+    }
+    if (elements.contextSubmeta) {
+      elements.contextSubmeta.textContent = "";
+      elements.contextSubmeta.hidden = true;
     }
     resetPatientAlerts();
   }
@@ -251,6 +294,8 @@ export function createConsultationEvaluationController({
     resetPrescriptionAlerts();
     currentDiagnoses = [];
     editingDiagnosisId = null;
+    diagnosisInitialDraft = null;
+    lastDiagnosisTriggerElement = null;
     currentPrescriptions = [];
     catalogProducts = [];
     catalogTotalPages = 1;
@@ -283,7 +328,10 @@ export function createConsultationEvaluationController({
 
       currentConsultationId = consultationId;
       currentConsultation = consultation;
-      populateContext(consultation);
+      currentPatientProfile = (consultation.patientId && options?.patientProfile?.id === consultation.patientId)
+        ? options.patientProfile
+        : null;
+      populateContext(consultation, currentPatientProfile);
       populateForm(consultation);
       initialFormSnapshot = buildSnapshotFromConsultation(consultation);
 
@@ -329,6 +377,12 @@ export function createConsultationEvaluationController({
         if (elements.prescriptionAddButton) {
           elements.prescriptionAddButton.hidden = !(isEditable && isVetAssigned);
         }
+      }
+
+      currentAddendums = Array.isArray(consultation.addendums) ? consultation.addendums : [];
+      renderAddendums(currentAddendums);
+      if (elements.addendumAddButton) {
+        elements.addendumAddButton.hidden = !(canCreateAddendum && consultation.status === "FINALIZADA");
       }
 
       if (isReadOnly) {
@@ -555,7 +609,18 @@ export function createConsultationEvaluationController({
     };
   }
 
-  function populateContext(consultation) {
+  function formatContextDate(rawDate) {
+    if (!rawDate) return "";
+    const parsed = new Date(rawDate);
+    if (Number.isNaN(parsed.getTime())) return "";
+    return parsed.toLocaleDateString(getLocale(), {
+      day: "2-digit",
+      month: "short",
+      year: "numeric"
+    });
+  }
+
+  function populateContext(consultation, patientProfile = currentPatientProfile) {
     if (elements.contextAvatar) {
       elements.contextAvatar.replaceChildren(...avatarFallback.map(node => node.cloneNode(true)));
       applyDemoPatientPortrait(elements.contextAvatar, consultation.patientId);
@@ -574,6 +639,16 @@ export function createConsultationEvaluationController({
       elements.contextStatus.className = consultation.status === "BORRADOR"
         ? "badge bg-secondary"
         : "badge bg-success";
+    }
+    if (elements.contextSubmeta) {
+      const speciesMap = { CANINO: "Canino", FELINO: "Felino", AVE: "Ave", OTRO: "Otro" };
+      const rawSpecies = patientProfile?.species || consultation.patientSpecies || consultation.species || "";
+      const speciesLabel = speciesMap[String(rawSpecies).toUpperCase()] || (rawSpecies ? String(rawSpecies).trim() : "");
+      const breedLabel = (patientProfile?.breed || consultation.patientBreed || consultation.breed || "").trim();
+      const dateLabel = formatContextDate(consultation.startedAt || consultation.scheduledAt || consultation.createdAt);
+      const parts = [speciesLabel, breedLabel, dateLabel].filter(Boolean);
+      elements.contextSubmeta.textContent = parts.join(" · ");
+      elements.contextSubmeta.hidden = parts.length === 0;
     }
   }
 
@@ -885,6 +960,11 @@ export function createConsultationEvaluationController({
         currentPrescriptions = updated.prescriptions;
         renderPrescriptions(currentPrescriptions);
       }
+      currentAddendums = Array.isArray(updated.addendums) ? updated.addendums : [];
+      renderAddendums(currentAddendums);
+      if (elements.addendumAddButton) {
+        elements.addendumAddButton.hidden = !(canCreateAddendum && updated.status === "FINALIZADA");
+      }
       showNotice("Consulta finalizada correctamente. El expediente clínico se encuentra en modo de solo lectura.");
       elements.notice?.focus({ preventScroll: true });
     } catch (error) {
@@ -932,9 +1012,11 @@ export function createConsultationEvaluationController({
   }
 
   function showNotice(message) {
-    if (!elements.notice) return;
-    elements.notice.textContent = message;
-    elements.notice.hidden = false;
+    if (elements.notice) {
+      elements.notice.hidden = true;
+      elements.notice.textContent = "";
+    }
+    showToast({ variant: "success", message, document });
   }
 
   function showError(message, correlationSuffix = "") {
@@ -1036,11 +1118,19 @@ export function createConsultationEvaluationController({
     }
     elements.diagnosisAddButton?.removeEventListener("click", handleOpenAddDiagnosis);
     elements.diagnosisCancelButton?.removeEventListener("click", handleCloseDiagnosisForm);
+    elements.diagnosisDialog?.removeEventListener("cancel", handleDiagnosisDialogCancel);
+    elements.diagnosisDialogCloseButton?.removeEventListener("click", handleRequestCloseDiagnosisDialog);
+    elements.diagnosisDiscardStayButton?.removeEventListener("click", hideDiagnosisDiscardConfirm);
+    elements.diagnosisDiscardConfirmButton?.removeEventListener("click", handleCloseDiagnosisForm);
     elements.diagnosisForm?.removeEventListener("submit", handleDiagnosisSubmit);
     elements.diagnosisDescriptionInput?.removeEventListener("input", updateDiagnosisDescriptionCounter);
     elements.diagnosesRetryButton?.removeEventListener("click", handleRetryDiagnoses);
     elements.prescriptionAddButton?.removeEventListener("click", handleOpenPrescriptionForm);
     elements.prescriptionCancelButton?.removeEventListener("click", handleClosePrescriptionForm);
+    elements.prescriptionDialog?.removeEventListener("cancel", handlePrescriptionDialogCancel);
+    elements.prescriptionDialogCloseButton?.removeEventListener("click", handleRequestClosePrescriptionDialog);
+    elements.prescriptionDiscardStayButton?.removeEventListener("click", hidePrescriptionDiscardConfirm);
+    elements.prescriptionDiscardConfirmButton?.removeEventListener("click", handleClosePrescriptionForm);
     elements.prescriptionForm?.removeEventListener("submit", handlePrescriptionSubmit);
     elements.prescriptionAddItemRowButton?.removeEventListener("click", handleAddPrescriptionItemRow);
     elements.prescriptionGeneralInstructions?.removeEventListener("input", updatePrescriptionInstructionsCounter);
@@ -1213,61 +1303,186 @@ export function createConsultationEvaluationController({
     const isEditable = !isReadOnly && canUpdate && currentConsultation?.status === "BORRADOR";
     for (const diag of list) {
       const item = document.createElement("div");
-      item.className = "list-group-item d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 p-3";
+      item.className = "list-group-item pc-diagnosis-item";
       item.dataset.diagnosisId = diag.id;
 
-      const infoCol = document.createElement("div");
-      infoCol.className = "flex-grow-1";
+      const topRow = document.createElement("div");
+      topRow.className = "pc-diagnosis-item-top";
 
-      const headerDiv = document.createElement("div");
-      headerDiv.className = "d-flex flex-wrap align-items-center gap-2 mb-1";
+      const badgesWrap = document.createElement("div");
+      badgesWrap.className = "pc-diagnosis-item-badges";
 
       const typeBadge = document.createElement("span");
-      typeBadge.className = diag.diagnosisType === "DEFINITIVO"
-        ? "badge text-bg-primary"
-        : "badge text-bg-warning text-dark";
+      const isDefinitive = diag.diagnosisType === "DEFINITIVO";
+      typeBadge.className = isDefinitive
+        ? "badge pc-diagnosis-badge-definitive"
+        : "badge pc-diagnosis-badge-presumptive";
       typeBadge.textContent = diag.diagnosisType;
-      headerDiv.append(typeBadge);
+      badgesWrap.append(typeBadge);
 
       if (diag.code) {
         const codeBadge = document.createElement("span");
-        codeBadge.className = "badge text-bg-light border pc-data-mono";
+        codeBadge.className = "badge pc-diagnosis-code-badge pc-data-mono";
         codeBadge.textContent = diag.code;
-        headerDiv.append(codeBadge);
+        badgesWrap.append(codeBadge);
       }
 
-      infoCol.append(headerDiv);
-
-      const descP = document.createElement("p");
-      descP.className = "mb-1 fw-semibold text-break";
-      descP.textContent = diag.description;
-      infoCol.append(descP);
-
-      if (diag.notes) {
-        const notesP = document.createElement("p");
-        notesP.className = "mb-0 small text-secondary text-break";
-        notesP.textContent = diag.notes;
-        infoCol.append(notesP);
-      }
-
-      item.append(infoCol);
+      topRow.append(badgesWrap);
 
       if (isEditable) {
-        const actionCol = document.createElement("div");
-        actionCol.className = "flex-shrink-0";
         const editBtn = document.createElement("button");
         editBtn.type = "button";
-        editBtn.className = "btn btn-sm btn-outline-secondary";
+        editBtn.className = "btn btn-sm btn-outline-secondary pc-diagnosis-edit-btn";
         editBtn.textContent = "Editar";
         editBtn.dataset.action = "edit-diagnosis";
         editBtn.dataset.diagnosisId = diag.id;
-        editBtn.addEventListener("click", () => handleOpenEditDiagnosis(diag));
-        actionCol.append(editBtn);
-        item.append(actionCol);
+        editBtn.addEventListener("click", () => handleOpenEditDiagnosis(diag, editBtn));
+        topRow.append(editBtn);
+      }
+
+      item.append(topRow);
+
+      const descP = document.createElement("p");
+      descP.className = "pc-diagnosis-item-desc";
+      descP.textContent = diag.description;
+      item.append(descP);
+
+      const notesText = (diag.notes || "").trim();
+      if (notesText) {
+        if (notesText.length > 75) {
+          const details = document.createElement("details");
+          details.className = "pc-diagnosis-notes-details";
+          const summary = document.createElement("summary");
+          summary.className = "pc-diagnosis-notes-summary";
+          summary.textContent = "Ver observaciones";
+          const notesP = document.createElement("p");
+          notesP.className = "pc-diagnosis-item-notes mb-0 mt-1";
+          notesP.textContent = notesText;
+          details.append(summary, notesP);
+          item.append(details);
+        } else {
+          const notesP = document.createElement("p");
+          notesP.className = "pc-diagnosis-item-notes mb-0";
+          notesP.textContent = notesText;
+          item.append(notesP);
+        }
       }
 
       elements.diagnosesList.append(item);
     }
+  }
+
+  function getCurrentDiagnosisDraft() {
+    return {
+      diagnosisType: (elements.diagnosisTypeSelect?.value || "PRESUNTIVO").trim(),
+      code: (elements.diagnosisCodeInput?.value || "").trim(),
+      description: (elements.diagnosisDescriptionInput?.value || "").trim(),
+      notes: (elements.diagnosisNotesInput?.value || "").trim()
+    };
+  }
+
+  function hasDiagnosisDraftChanges() {
+    if (isSavingDiagnosis) return true;
+    const current = getCurrentDiagnosisDraft();
+    const baseline = diagnosisInitialDraft || {
+      diagnosisType: "PRESUNTIVO",
+      code: "",
+      description: "",
+      notes: ""
+    };
+    return (
+      current.diagnosisType !== baseline.diagnosisType ||
+      current.code !== baseline.code ||
+      current.description !== baseline.description ||
+      current.notes !== baseline.notes
+    );
+  }
+
+  function syncModalPatientContext(contextEl) {
+    if (!contextEl) return;
+    const patientName = (currentConsultation?.patientName || "").trim();
+    const submeta = (elements.contextSubmeta && !elements.contextSubmeta.hidden)
+      ? elements.contextSubmeta.textContent.trim()
+      : "";
+    const branchName = (currentConsultation?.branchName || "").trim();
+    const nameEl = contextEl.querySelector("#diagnosis-context-patient-name, #prescription-context-patient-name");
+    if (nameEl) {
+      const avatarEl = contextEl.querySelector("#diagnosis-context-avatar, #prescription-context-avatar");
+      const metaItemEl = contextEl.querySelector("#diagnosis-context-meta-item, #prescription-context-meta-item");
+      const metaTextEl = contextEl.querySelector("#diagnosis-context-meta-text, #prescription-context-meta-text");
+      const branchItemEl = contextEl.querySelector("#diagnosis-context-branch-item, #prescription-context-branch-item");
+      const branchTextEl = contextEl.querySelector("#diagnosis-context-branch-text, #prescription-context-branch-text");
+      nameEl.textContent = patientName || "Paciente";
+      if (avatarEl) {
+        avatarEl.textContent = (patientName || "PA").slice(0, 2).toUpperCase();
+      }
+      if (metaItemEl && metaTextEl) {
+        metaTextEl.textContent = submeta;
+        metaItemEl.hidden = !submeta;
+      }
+      if (branchItemEl && branchTextEl) {
+        branchTextEl.textContent = branchName;
+        branchItemEl.hidden = !branchName;
+      }
+      contextEl.hidden = !patientName && !submeta && !branchName;
+      return;
+    }
+    const parts = [];
+    if (patientName) parts.push(`Paciente: ${patientName}`);
+    if (submeta) parts.push(submeta);
+    if (branchName) parts.push(branchName);
+    contextEl.textContent = parts.join(" · ");
+    contextEl.hidden = parts.length === 0;
+  }
+
+  function openDiagnosisDialogModal() {
+    if (elements.diagnosisDiscardConfirm) {
+      elements.diagnosisDiscardConfirm.hidden = true;
+    }
+    syncModalPatientContext(elements.diagnosisDialogPatientContext);
+    if (elements.diagnosisForm) {
+      elements.diagnosisForm.hidden = false;
+    }
+    if (typeof elements.diagnosisDialog?.showModal === "function" && !elements.diagnosisDialog.open) {
+      try {
+        elements.diagnosisDialog.showModal();
+      } catch (_) {
+        // Fallback para entornos DOM sin implementación nativa de showModal
+      }
+    }
+    updateFinalizeButtonState();
+    elements.diagnosisDescriptionInput?.focus({ preventScroll: true });
+  }
+
+  function showDiagnosisDiscardConfirm() {
+    if (!elements.diagnosisDiscardConfirm) return;
+    elements.diagnosisDiscardConfirm.hidden = false;
+    elements.diagnosisDiscardStayButton?.focus({ preventScroll: true });
+  }
+
+  function hideDiagnosisDiscardConfirm() {
+    if (!elements.diagnosisDiscardConfirm) return;
+    elements.diagnosisDiscardConfirm.hidden = true;
+    elements.diagnosisDescriptionInput?.focus({ preventScroll: true });
+  }
+
+  function handleDiagnosisDialogCancel(event) {
+    event.preventDefault();
+    if (isSavingDiagnosis) return;
+    if (hasDiagnosisDraftChanges()) {
+      showDiagnosisDiscardConfirm();
+      return;
+    }
+    handleCloseDiagnosisForm();
+  }
+
+  function handleRequestCloseDiagnosisDialog() {
+    if (isSavingDiagnosis) return;
+    if (hasDiagnosisDraftChanges()) {
+      showDiagnosisDiscardConfirm();
+      return;
+    }
+    handleCloseDiagnosisForm();
   }
 
   function handleOpenAddDiagnosis() {
@@ -1275,6 +1490,7 @@ export function createConsultationEvaluationController({
     resetDiagnosisAlerts();
     clearDiagnosisValidationErrors();
     editingDiagnosisId = null;
+    lastDiagnosisTriggerElement = elements.diagnosisAddButton || document.activeElement || null;
     if (elements.diagnosisFormTitle) elements.diagnosisFormTitle.textContent = "Nuevo diagnóstico";
     if (elements.diagnosisIdInput) elements.diagnosisIdInput.value = "";
     if (elements.diagnosisTypeSelect) elements.diagnosisTypeSelect.value = "PRESUNTIVO";
@@ -1282,39 +1498,65 @@ export function createConsultationEvaluationController({
     if (elements.diagnosisDescriptionInput) elements.diagnosisDescriptionInput.value = "";
     if (elements.diagnosisDescriptionCounter) elements.diagnosisDescriptionCounter.textContent = "0 / 300";
     if (elements.diagnosisNotesInput) elements.diagnosisNotesInput.value = "";
-    if (elements.diagnosisForm) elements.diagnosisForm.hidden = false;
-    updateFinalizeButtonState();
-    elements.diagnosisDescriptionInput?.focus({ preventScroll: true });
+    diagnosisInitialDraft = {
+      diagnosisType: "PRESUNTIVO",
+      code: "",
+      description: "",
+      notes: ""
+    };
+    openDiagnosisDialogModal();
   }
 
-  function handleOpenEditDiagnosis(diag) {
+  function handleOpenEditDiagnosis(diag, triggerElement = null) {
     if (isReadOnly || !canUpdate || currentConsultation?.status !== "BORRADOR") return;
     resetDiagnosisAlerts();
     clearDiagnosisValidationErrors();
     editingDiagnosisId = diag.id;
+    lastDiagnosisTriggerElement = triggerElement || document.activeElement || elements.diagnosisAddButton || null;
+    const initialType = diag.diagnosisType || "PRESUNTIVO";
+    const initialCode = diag.code || "";
+    const initialDesc = diag.description || "";
+    const initialNotes = diag.notes || "";
     if (elements.diagnosisFormTitle) elements.diagnosisFormTitle.textContent = "Editar diagnóstico";
     if (elements.diagnosisIdInput) elements.diagnosisIdInput.value = diag.id;
-    if (elements.diagnosisTypeSelect) elements.diagnosisTypeSelect.value = diag.diagnosisType || "PRESUNTIVO";
-    if (elements.diagnosisCodeInput) elements.diagnosisCodeInput.value = diag.code || "";
+    if (elements.diagnosisTypeSelect) elements.diagnosisTypeSelect.value = initialType;
+    if (elements.diagnosisCodeInput) elements.diagnosisCodeInput.value = initialCode;
     if (elements.diagnosisDescriptionInput) {
-      elements.diagnosisDescriptionInput.value = diag.description || "";
+      elements.diagnosisDescriptionInput.value = initialDesc;
       if (elements.diagnosisDescriptionCounter) {
-        elements.diagnosisDescriptionCounter.textContent = `${(diag.description || "").length} / 300`;
+        elements.diagnosisDescriptionCounter.textContent = `${initialDesc.length} / 300`;
       }
     }
-    if (elements.diagnosisNotesInput) elements.diagnosisNotesInput.value = diag.notes || "";
-    if (elements.diagnosisForm) elements.diagnosisForm.hidden = false;
-    updateFinalizeButtonState();
-    elements.diagnosisDescriptionInput?.focus({ preventScroll: true });
+    if (elements.diagnosisNotesInput) elements.diagnosisNotesInput.value = initialNotes;
+    diagnosisInitialDraft = {
+      diagnosisType: initialType.trim(),
+      code: initialCode.trim(),
+      description: initialDesc.trim(),
+      notes: initialNotes.trim()
+    };
+    openDiagnosisDialogModal();
   }
 
   function handleCloseDiagnosisForm() {
+    const wasOpen = Boolean(elements.diagnosisDialog?.open || (elements.diagnosisForm && !elements.diagnosisForm.hidden));
+    const restoreTarget = lastDiagnosisTriggerElement;
     resetDiagnosisForm();
     resetDiagnosisAlerts();
+    if (!wasOpen) return;
+    if (restoreTarget && restoreTarget.isConnected && !restoreTarget.hidden && typeof restoreTarget.focus === "function") {
+      restoreTarget.focus({ preventScroll: true });
+    } else if (elements.diagnosisAddButton && !elements.diagnosisAddButton.hidden) {
+      elements.diagnosisAddButton.focus({ preventScroll: true });
+    }
   }
 
   function resetDiagnosisForm() {
     editingDiagnosisId = null;
+    diagnosisInitialDraft = null;
+    lastDiagnosisTriggerElement = null;
+    if (elements.diagnosisDiscardConfirm) {
+      elements.diagnosisDiscardConfirm.hidden = true;
+    }
     if (elements.diagnosisIdInput) elements.diagnosisIdInput.value = "";
     if (elements.diagnosisTypeSelect) elements.diagnosisTypeSelect.value = "PRESUNTIVO";
     if (elements.diagnosisCodeInput) elements.diagnosisCodeInput.value = "";
@@ -1322,6 +1564,13 @@ export function createConsultationEvaluationController({
     if (elements.diagnosisDescriptionCounter) elements.diagnosisDescriptionCounter.textContent = "0 / 300";
     if (elements.diagnosisNotesInput) elements.diagnosisNotesInput.value = "";
     if (elements.diagnosisForm) elements.diagnosisForm.hidden = true;
+    if (typeof elements.diagnosisDialog?.close === "function" && elements.diagnosisDialog.open) {
+      try {
+        elements.diagnosisDialog.close();
+      } catch (_) {
+        // Ignorar si el modal ya estaba cerrado
+      }
+    }
     clearDiagnosisValidationErrors();
     updateFinalizeButtonState();
   }
@@ -1330,6 +1579,8 @@ export function createConsultationEvaluationController({
     const len = elements.diagnosisDescriptionInput?.value.length ?? 0;
     if (elements.diagnosisDescriptionCounter) {
       elements.diagnosisDescriptionCounter.textContent = `${len} / 300`;
+      elements.diagnosisDescriptionCounter.classList.toggle("is-near-limit", len >= 260 && len < 300);
+      elements.diagnosisDescriptionCounter.classList.toggle("is-at-limit", len >= 300);
     }
   }
 
@@ -1454,6 +1705,8 @@ export function createConsultationEvaluationController({
     if (elements.diagnosisSaveButton) elements.diagnosisSaveButton.disabled = saving;
     if (elements.diagnosisSaveSpinner) elements.diagnosisSaveSpinner.hidden = !saving;
     if (elements.diagnosisCancelButton) elements.diagnosisCancelButton.disabled = saving;
+    if (elements.diagnosisDialogCloseButton) elements.diagnosisDialogCloseButton.disabled = saving;
+    if (elements.diagnosisDiscardConfirmButton) elements.diagnosisDiscardConfirmButton.disabled = saving;
     if (elements.diagnosisSaveLabel) {
       elements.diagnosisSaveLabel.textContent = saving ? "Guardando..." : "Guardar diagnóstico";
     }
@@ -1476,9 +1729,10 @@ export function createConsultationEvaluationController({
 
   function showDiagnosisNotice(message) {
     if (elements.diagnosisNotice) {
-      elements.diagnosisNotice.textContent = message;
-      elements.diagnosisNotice.hidden = false;
+      elements.diagnosisNotice.hidden = true;
+      elements.diagnosisNotice.textContent = "";
     }
+    showToast({ variant: "success", message, document });
   }
 
   function showDiagnosisError(message, correlation) {
@@ -1576,182 +1830,226 @@ export function createConsultationEvaluationController({
 
     for (const presc of list) {
       const card = document.createElement("div");
-      card.className = "card border rounded p-3 bg-white mb-2 pc-prescription-card";
+      card.className = "card border rounded p-2.5 bg-white pc-prescription-card";
       card.dataset.prescriptionId = presc.id;
 
-      // Header
-      const header = document.createElement("div");
-      header.className = "d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 pb-2 border-bottom";
+      const items = Array.isArray(presc.items) ? presc.items : [];
+      const itemCount = items.length;
+      const rawStatus = (presc.status || "EMITIDA").toUpperCase();
+      const statusLabel = rawStatus === "EMITIDA" ? "Emitida" : (presc.status || "Emitida");
 
-      const headerBadges = document.createElement("div");
-      headerBadges.className = "d-flex flex-wrap align-items-center gap-2";
+      // 1. Fila superior compacta: estado textual, cantidad de medicamentos y botón "Ver detalle"
+      const summaryTop = document.createElement("div");
+      summaryTop.className = "pc-prescription-summary-top";
+
+      const badgesGroup = document.createElement("div");
+      badgesGroup.className = "pc-prescription-summary-badges";
 
       const statusBadge = document.createElement("span");
-      statusBadge.className = "badge text-bg-success";
-      statusBadge.textContent = presc.status || "EMITIDA";
-      headerBadges.append(statusBadge);
+      statusBadge.className = rawStatus === "EMITIDA"
+        ? "badge pc-prescription-badge-issued"
+        : "badge pc-prescription-badge-neutral";
+      statusBadge.textContent = statusLabel;
+      badgesGroup.append(statusBadge);
 
-      const folioBadge = document.createElement("span");
-      folioBadge.className = "badge text-bg-light border pc-data-mono";
-      folioBadge.textContent = `Folio: ${(presc.id || "").substring(0, 8)}`;
-      headerBadges.append(folioBadge);
+      const countBadge = document.createElement("span");
+      countBadge.className = "badge pc-prescription-count-pill";
+      countBadge.textContent = `${itemCount} ${itemCount === 1 ? "medicamento" : "medicamentos"}`;
+      badgesGroup.append(countBadge);
+
+      summaryTop.append(badgesGroup);
+
+      const detailId = `prescription-detail-${presc.id || Math.random().toString(36).slice(2, 8)}`;
+      const toggleBtn = document.createElement("button");
+      toggleBtn.type = "button";
+      toggleBtn.className = "btn btn-sm btn-outline-primary pc-prescription-toggle-btn";
+      toggleBtn.textContent = "Ver detalle";
+      toggleBtn.setAttribute("aria-expanded", "false");
+      toggleBtn.setAttribute("aria-controls", detailId);
+      summaryTop.append(toggleBtn);
+
+      card.append(summaryTop);
+
+      // 2. Metadatos legibles: fecha/hora en español y folio/profesional secundarios (solo si existen)
+      const metaRow = document.createElement("div");
+      metaRow.className = "pc-prescription-summary-meta";
 
       if (presc.issuedAt) {
         const dateSpan = document.createElement("span");
-        dateSpan.className = "small text-secondary";
+        dateSpan.className = "pc-prescription-date";
         try {
           const date = new Date(presc.issuedAt);
-          dateSpan.textContent = date.toLocaleString();
+          dateSpan.textContent = isNaN(date.getTime())
+            ? presc.issuedAt
+            : date.toLocaleString(getLocale(), {
+              year: "numeric",
+              month: "short",
+              day: "numeric",
+              hour: "2-digit",
+              minute: "2-digit"
+            });
         } catch {
           dateSpan.textContent = presc.issuedAt;
         }
-        headerBadges.append(dateSpan);
+        metaRow.append(dateSpan);
       }
-      header.append(headerBadges);
 
-      const vetSpan = document.createElement("div");
-      vetSpan.className = "small text-secondary";
-      vetSpan.textContent = "Emitida por veterinario asignado";
-      header.append(vetSpan);
+      if (presc.id) {
+        const folioSpan = document.createElement("span");
+        folioSpan.className = "pc-prescription-secondary-meta pc-data-mono";
+        folioSpan.textContent = `Folio #${String(presc.id).substring(0, 8)}`;
+        folioSpan.title = `Folio completo: ${presc.id}`;
+        metaRow.append(folioSpan);
+      }
 
-      card.append(header);
+      const vetName = (presc.veterinarianFullName || presc.issuedByName || presc.prescriberName || "").trim();
+      if (vetName) {
+        const vetSpan = document.createElement("span");
+        vetSpan.className = "pc-prescription-secondary-meta";
+        vetSpan.textContent = vetName;
+        metaRow.append(vetSpan);
+      }
 
-      // Items Table
-      if (Array.isArray(presc.items) && presc.items.length > 0) {
-        const tableResponsive = document.createElement("div");
-        tableResponsive.className = "table-responsive mb-2";
+      if (metaRow.childElementCount > 0) {
+        card.append(metaRow);
+      }
 
-        const table = document.createElement("table");
-        table.className = "table table-sm table-bordered align-middle mb-0 small";
+      // 3. Vista previa breve de nombres de medicamentos
+      if (itemCount > 0) {
+        const MAX_MED_PREVIEW = 3;
+        const previewNames = items
+          .slice(0, MAX_MED_PREVIEW)
+          .map(it => it.medicationName || "Medicamento");
+        const previewDiv = document.createElement("div");
+        previewDiv.className = "pc-prescription-preview";
+        const previewText = previewNames.join(" · ");
+        previewDiv.textContent = itemCount > MAX_MED_PREVIEW
+          ? `${previewText} · y ${itemCount - MAX_MED_PREVIEW} más`
+          : previewText;
+        card.append(previewDiv);
+      }
 
-        const thead = document.createElement("thead");
-        thead.className = "table-light";
-        const trHead = document.createElement("tr");
+      // 4. Panel de detalle completo (oculto inicialmente, desplegable con "Ver detalle")
+      const detailPanel = document.createElement("div");
+      detailPanel.id = detailId;
+      detailPanel.className = "pc-prescription-detail-panel";
+      detailPanel.hidden = true;
 
-        const thMed = document.createElement("th");
-        thMed.scope = "col";
-        thMed.textContent = "Medicamento";
-        trHead.append(thMed);
+      if (itemCount > 0) {
+        const itemsList = document.createElement("div");
+        itemsList.className = "pc-prescription-detail-items";
 
-        const thDose = document.createElement("th");
-        thDose.scope = "col";
-        thDose.textContent = "Dosis";
-        trHead.append(thDose);
+        for (const item of items) {
+          const itemBox = document.createElement("div");
+          itemBox.className = "pc-prescription-detail-item";
 
-        const thFreq = document.createElement("th");
-        thFreq.scope = "col";
-        thFreq.textContent = "Frecuencia";
-        trHead.append(thFreq);
+          const itemHead = document.createElement("div");
+          itemHead.className = "pc-prescription-detail-item-head";
 
-        const thDur = document.createElement("th");
-        thDur.scope = "col";
-        thDur.textContent = "Duración";
-        trHead.append(thDur);
+          const medName = document.createElement("span");
+          medName.className = "pc-prescription-detail-med-name";
+          medName.textContent = item.medicationName || "Medicamento";
+          itemHead.append(medName);
 
-        const thRoute = document.createElement("th");
-        thRoute.scope = "col";
-        thRoute.textContent = "Vía";
-        trHead.append(thRoute);
-
-        const thInst = document.createElement("th");
-        thInst.scope = "col";
-        thInst.textContent = "Indicaciones específicas";
-        trHead.append(thInst);
-
-        const thStock = document.createElement("th");
-        thStock.scope = "col";
-        thStock.textContent = "Dispensación";
-        trHead.append(thStock);
-
-        thead.append(trHead);
-        table.append(thead);
-
-        const tbody = document.createElement("tbody");
-        for (const item of presc.items) {
-          const tr = document.createElement("tr");
-
-          const tdMed = document.createElement("td");
-          tdMed.className = "fw-semibold text-break";
-          tdMed.textContent = item.medicationName;
-          tr.append(tdMed);
-
-          const tdDose = document.createElement("td");
-          tdDose.textContent = item.dosage;
-          tr.append(tdDose);
-
-          const tdFreq = document.createElement("td");
-          tdFreq.textContent = item.frequency;
-          tr.append(tdFreq);
-
-          const tdDur = document.createElement("td");
-          tdDur.textContent = item.duration;
-          tr.append(tdDur);
-
-          const tdRoute = document.createElement("td");
-          tdRoute.textContent = item.route || "—";
-          tr.append(tdRoute);
-
-          const tdInst = document.createElement("td");
-          tdInst.className = "text-secondary text-break";
-          tdInst.textContent = item.instructions || item.specificInstructions || "—";
-          tr.append(tdInst);
-
-          const tdStock = document.createElement("td");
-          tdStock.className = "pc-prescription-item-dispensation-cell";
+          const dispBadge = document.createElement("span");
           if (item.dispensed) {
-            tdStock.innerHTML = `<span class="badge text-bg-success">Dispensado (${item.dispenseQuantity != null ? item.dispenseQuantity : "OK"})</span>`;
+            dispBadge.className = "badge pc-prescription-dispensed-badge";
+            dispBadge.textContent = `Dispensado (${item.dispenseQuantity != null ? item.dispenseQuantity : "OK"})`;
           } else if (item.productId) {
-            tdStock.innerHTML = `<span class="badge text-bg-warning-subtle text-warning-emphasis border">Pendiente dispensación (${item.dispenseQuantity != null ? item.dispenseQuantity : "—"})</span>`;
+            dispBadge.className = "badge pc-prescription-pending-badge";
+            dispBadge.textContent = `Pendiente dispensación (${item.dispenseQuantity != null ? item.dispenseQuantity : "—"})`;
           } else {
-            tdStock.innerHTML = '<span class="badge text-bg-light border text-secondary">Externo</span>';
+            dispBadge.className = "badge pc-prescription-external-badge";
+            dispBadge.textContent = "Externo";
           }
-          tr.append(tdStock);
+          itemHead.append(dispBadge);
+          itemBox.append(itemHead);
 
-          tbody.append(tr);
+          const dl = document.createElement("dl");
+          dl.className = "pc-prescription-detail-grid";
+          const fields = [
+            ["Dosis", item.dosage || "—"],
+            ["Frecuencia", item.frequency || "—"],
+            ["Duración", item.duration || "—"],
+            ["Vía", item.route || "—"]
+          ];
+          for (const [label, val] of fields) {
+            const group = document.createElement("div");
+            group.className = "pc-prescription-detail-field";
+            const dt = document.createElement("dt");
+            dt.textContent = label;
+            const dd = document.createElement("dd");
+            dd.textContent = val;
+            group.append(dt, dd);
+            dl.append(group);
+          }
+          itemBox.append(dl);
+
+          const specInst = (item.instructions || item.specificInstructions || "").trim();
+          const instRow = document.createElement("div");
+          instRow.className = "pc-prescription-detail-inst";
+          const instLabel = document.createElement("span");
+          instLabel.className = "pc-prescription-detail-inst-label";
+          instLabel.textContent = "Indicaciones: ";
+          const instText = document.createElement("span");
+          instText.className = specInst ? "pc-prescription-detail-inst-text" : "pc-prescription-detail-inst-empty";
+          instText.textContent = specInst || "Sin indicaciones específicas";
+          instRow.append(instLabel, instText);
+          itemBox.append(instRow);
+
+          itemsList.append(itemBox);
         }
-        table.append(tbody);
-        tableResponsive.append(table);
-        card.append(tableResponsive);
+        detailPanel.append(itemsList);
       }
 
-      // General Instructions
-      if (presc.generalInstructions) {
-        const genInstDiv = document.createElement("div");
-        genInstDiv.className = "p-2 rounded bg-light border mb-2 small";
-        const genInstTitle = document.createElement("strong");
-        genInstTitle.className = "d-block text-dark mb-1";
-        genInstTitle.textContent = "Indicaciones generales:";
-        genInstDiv.append(genInstTitle);
-        const genInstText = document.createElement("span");
-        genInstText.className = "text-secondary text-break";
-        genInstText.textContent = presc.generalInstructions;
-        genInstDiv.append(genInstText);
-        card.append(genInstDiv);
+      // Indicaciones generales (con estado vacío discreto cuando no existen)
+      const genText = (presc.generalInstructions || "").trim();
+      const genInstDiv = document.createElement("div");
+      genInstDiv.className = genText ? "pc-prescription-general-box" : "pc-prescription-general-empty";
+      if (genText) {
+        const genInstTitle = document.createElement("div");
+        genInstTitle.className = "pc-prescription-general-title";
+        genInstTitle.textContent = "Indicaciones generales";
+        const genInstBody = document.createElement("p");
+        genInstBody.className = "pc-prescription-general-text mb-0";
+        genInstBody.textContent = genText;
+        genInstDiv.append(genInstTitle, genInstBody);
+      } else {
+        genInstDiv.textContent = "Sin indicaciones generales registradas.";
       }
+      detailPanel.append(genInstDiv);
 
-      // Footer
+      // Footer de origen/dispensación
       const footer = document.createElement("div");
-      footer.className = "d-flex align-items-center justify-content-between pt-2 border-top small text-secondary";
+      footer.className = "pc-prescription-detail-footer";
       const footerDisclaimer = document.createElement("span");
       const footerBadge = document.createElement("span");
 
-      const hasCatalogItems = Array.isArray(presc.items) && presc.items.some(it => it.productId);
-      const allDispensed = hasCatalogItems && presc.items.filter(it => it.productId).every(it => it.dispensed);
+      const hasCatalogItems = items.some(it => it.productId);
+      const allDispensed = hasCatalogItems && items.filter(it => it.productId).every(it => it.dispensed);
 
       if (hasCatalogItems) {
         footerDisclaimer.textContent = allDispensed
           ? "Medicamentos dispensados de farmacia / almacén"
           : "Medicamentos vinculados a catálogo con consumo al finalizar";
-        footerBadge.className = allDispensed ? "badge text-bg-success" : "badge text-bg-info-subtle text-info-emphasis border";
+        footerBadge.className = allDispensed ? "badge pc-prescription-dispensed-badge" : "badge pc-prescription-pending-badge";
         footerBadge.textContent = allDispensed ? "Dispensación completada" : "Consumo pendiente de finalización";
       } else {
         footerDisclaimer.textContent = "Medicamentos externos al catálogo";
-        footerBadge.className = "badge text-bg-light border";
+        footerBadge.className = "badge pc-prescription-external-badge";
         footerBadge.textContent = "Sin dispensación de almacén";
       }
       footer.append(footerDisclaimer, footerBadge);
-      card.append(footer);
+      detailPanel.append(footer);
 
+      toggleBtn.addEventListener("click", () => {
+        const willOpen = detailPanel.hidden;
+        detailPanel.hidden = !willOpen;
+        toggleBtn.setAttribute("aria-expanded", String(willOpen));
+        toggleBtn.textContent = willOpen ? "Ocultar detalle" : "Ver detalle";
+      });
+
+      card.append(detailPanel);
       elements.prescriptionsList.append(card);
     }
   }
@@ -1780,18 +2078,102 @@ export function createConsultationEvaluationController({
     if (elements.prescriptionForm) {
       elements.prescriptionForm.hidden = false;
     }
+    if (elements.prescriptionDiscardConfirm) {
+      elements.prescriptionDiscardConfirm.hidden = true;
+    }
+    updatePrescriptionDialogPatientContext();
+    if (typeof elements.prescriptionDialog?.showModal === "function" && !elements.prescriptionDialog.open) {
+      try {
+        elements.prescriptionDialog.showModal();
+      } catch (_) {
+        // Fallback para entornos DOM sin implementación nativa de showModal
+      }
+    }
     updateFinalizeButtonState();
     const firstInput = elements.prescriptionItemsContainer?.querySelector(".pc-prescription-item-name");
     firstInput?.focus({ preventScroll: true });
   }
 
+  function updatePrescriptionDialogPatientContext() {
+    syncModalPatientContext(elements.prescriptionDialogPatientContext);
+  }
+
+  function hasPrescriptionDraftChanges() {
+    if (isSavingPrescription) return true;
+    if ((elements.prescriptionGeneralInstructions?.value || "").trim().length > 0) {
+      return true;
+    }
+    const rows = elements.prescriptionItemsContainer?.querySelectorAll(".pc-prescription-item-row") || [];
+    if (rows.length > 1) return true;
+    for (const row of rows) {
+      const selectors = [
+        ".pc-prescription-item-search",
+        ".pc-prescription-item-product",
+        ".pc-prescription-item-name",
+        ".pc-prescription-item-quantity",
+        ".pc-prescription-item-batch",
+        ".pc-prescription-item-dosage",
+        ".pc-prescription-item-frequency",
+        ".pc-prescription-item-duration",
+        ".pc-prescription-item-route",
+        ".pc-prescription-item-instructions"
+      ];
+      for (const sel of selectors) {
+        const ctrl = row.querySelector(sel);
+        if (ctrl && String(ctrl.value || "").trim().length > 0) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function showPrescriptionDiscardConfirm() {
+    if (!elements.prescriptionDiscardConfirm) return;
+    elements.prescriptionDiscardConfirm.hidden = false;
+    elements.prescriptionDiscardStayButton?.focus({ preventScroll: true });
+  }
+
+  function hidePrescriptionDiscardConfirm() {
+    if (!elements.prescriptionDiscardConfirm) return;
+    elements.prescriptionDiscardConfirm.hidden = true;
+    const firstInput = elements.prescriptionItemsContainer?.querySelector(".pc-prescription-item-name");
+    firstInput?.focus({ preventScroll: true });
+  }
+
+  function handlePrescriptionDialogCancel(event) {
+    event.preventDefault();
+    if (isSavingPrescription) return;
+    if (hasPrescriptionDraftChanges()) {
+      showPrescriptionDiscardConfirm();
+      return;
+    }
+    handleClosePrescriptionForm();
+  }
+
+  function handleRequestClosePrescriptionDialog() {
+    if (isSavingPrescription) return;
+    if (hasPrescriptionDraftChanges()) {
+      showPrescriptionDiscardConfirm();
+      return;
+    }
+    handleClosePrescriptionForm();
+  }
+
   function handleClosePrescriptionForm() {
+    const wasOpen = Boolean(elements.prescriptionDialog?.open || (elements.prescriptionForm && !elements.prescriptionForm.hidden));
     resetPrescriptionForm();
     resetPrescriptionAlerts();
+    if (wasOpen && elements.prescriptionAddButton && !elements.prescriptionAddButton.hidden) {
+      elements.prescriptionAddButton.focus({ preventScroll: true });
+    }
   }
 
   function resetPrescriptionForm() {
     currentPrescriptionIdempotencyKey = null;
+    if (elements.prescriptionDiscardConfirm) {
+      elements.prescriptionDiscardConfirm.hidden = true;
+    }
     if (elements.prescriptionGeneralInstructions) {
       elements.prescriptionGeneralInstructions.value = "";
     }
@@ -1803,6 +2185,13 @@ export function createConsultationEvaluationController({
     }
     if (elements.prescriptionForm) {
       elements.prescriptionForm.hidden = true;
+    }
+    if (typeof elements.prescriptionDialog?.close === "function" && elements.prescriptionDialog.open) {
+      try {
+        elements.prescriptionDialog.close();
+      } catch (_) {
+        // Ignore if already closed
+      }
     }
     clearPrescriptionValidationErrors();
     updateFinalizeButtonState();
@@ -1862,18 +2251,18 @@ export function createConsultationEvaluationController({
 
     // Top bar: badge & remove button
     const topBar = document.createElement("div");
-    topBar.className = "d-flex justify-content-between align-items-center mb-2";
+    topBar.className = "pc-prescription-item-top";
 
     const badge = document.createElement("span");
     badge.id = `prescription-item-${itemId}-badge`;
-    badge.className = "badge text-bg-secondary-subtle text-secondary-emphasis border pc-prescription-item-badge";
+    badge.className = "pc-prescription-item-badge";
     badge.textContent = "Medicamento";
     topBar.append(badge);
 
     const removeBtn = document.createElement("button");
     removeBtn.type = "button";
-    removeBtn.className = "btn btn-sm btn-outline-danger pc-prescription-item-remove-btn";
-    removeBtn.textContent = "Eliminar";
+    removeBtn.className = "btn pc-prescription-item-remove-btn";
+    removeBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>';
     removeBtn.title = "Eliminar medicamento";
     removeBtn.setAttribute("aria-label", "Eliminar medicamento");
     removeBtn.addEventListener("click", () => {
@@ -1906,20 +2295,87 @@ export function createConsultationEvaluationController({
     row.append(topBar);
 
     // Form fields grid
+    const bodyWrap = document.createElement("div");
+    bodyWrap.className = "pc-prescription-item-body";
     const grid = document.createElement("div");
     grid.className = "row g-2";
+    bodyWrap.append(grid);
 
     // 0. Product selector (Catálogo vs Externo) with remote search & pagination (F03)
     const colProduct = document.createElement("div");
     colProduct.className = "col-12 pc-prescription-item-product-col";
 
     const labelProduct = document.createElement("label");
-    labelProduct.className = "form-label small fw-semibold mb-1";
-    labelProduct.textContent = "Origen del medicamento / Catálogo";
+    labelProduct.className = "form-label small fw-semibold mb-0";
+    labelProduct.textContent = "Origen del medicamento";
     labelProduct.id = `prescription-item-${itemId}-product-label`;
 
+    const originToggle = document.createElement("div");
+    originToggle.className = "pc-prescription-origin-toggle";
+    originToggle.setAttribute("role", "group");
+    originToggle.setAttribute("aria-label", "Seleccionar origen del medicamento");
+
+    function createOriginOptionButton(labelText, descText, iconSvg, isSelected) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = isSelected ? "btn pc-origin-btn is-active" : "btn pc-origin-btn";
+      btn.setAttribute("aria-pressed", String(isSelected));
+
+      const lead = document.createElement("span");
+      lead.className = "pc-origin-lead";
+
+      const iconWrap = document.createElement("span");
+      iconWrap.className = "pc-origin-icon";
+      iconWrap.setAttribute("aria-hidden", "true");
+      iconWrap.innerHTML = iconSvg;
+
+      const textGroup = document.createElement("span");
+      textGroup.className = "min-w-0";
+
+      const textSpan = document.createElement("span");
+      textSpan.className = "pc-origin-label";
+      textSpan.textContent = labelText;
+
+      const descSpan = document.createElement("span");
+      descSpan.className = "pc-origin-desc";
+      descSpan.textContent = descText;
+
+      textGroup.append(textSpan, descSpan);
+      lead.append(iconWrap, textGroup);
+
+      const checkIcon = document.createElement("span");
+      checkIcon.className = "pc-origin-check";
+      checkIcon.setAttribute("aria-hidden", "true");
+      checkIcon.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+
+      btn.append(lead, checkIcon);
+      return btn;
+    }
+
+    const originCatalogBtn = createOriginOptionButton(
+      "Producto del catálogo",
+      "Vinculado al inventario",
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>',
+      true
+    );
+    const originExternalBtn = createOriginOptionButton(
+      "Medicamento externo",
+      "Sin consumo de existencias",
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>',
+      false
+    );
+
+    originToggle.append(originCatalogBtn, originExternalBtn);
+
+    const originHeader = document.createElement("div");
+    originHeader.className = "pc-prescription-item-origin-header";
+    originHeader.append(labelProduct, originToggle);
+
+    const catalogPanel = document.createElement("div");
+    catalogPanel.className = "pc-prescription-item-catalog-panel";
+
     const searchGroup = document.createElement("div");
-    searchGroup.className = "input-group input-group-sm mb-1 pc-prescription-item-search-group";
+    searchGroup.className = "input-group input-group-sm pc-prescription-item-search-group";
 
     const searchInput = document.createElement("input");
     searchInput.type = "search";
@@ -1938,13 +2394,21 @@ export function createConsultationEvaluationController({
     searchGroup.append(searchInput, searchBtn);
 
     const selectProduct = document.createElement("select");
-    selectProduct.className = "form-select form-select-sm pc-prescription-item-product";
+    selectProduct.className = "form-select pc-prescription-item-product";
     selectProduct.id = `prescription-item-${itemId}-product`;
+    selectProduct.dataset.searchable = "true";
+    selectProduct.dataset.searchPlaceholder = "Buscar en catálogo por nombre o SKU...";
     labelProduct.htmlFor = selectProduct.id;
     selectProduct.setAttribute("aria-describedby", `prescription-item-${itemId}-catalog-status`);
 
+    searchGroup.hidden = true;
+    const originControlsGrid = document.createElement("div");
+    originControlsGrid.className = "pc-prescription-item-origin-controls";
+    originControlsGrid.append(searchGroup, selectProduct);
+
     const paginationBar = document.createElement("div");
-    paginationBar.className = "d-flex align-items-center justify-content-between mt-1 pc-prescription-item-pagination";
+    paginationBar.className = "mt-1 pc-prescription-item-pagination";
+    paginationBar.hidden = true;
 
     const navButtonGroup = document.createElement("div");
     navButtonGroup.className = "btn-group btn-group-sm";
@@ -1984,7 +2448,7 @@ export function createConsultationEvaluationController({
     statusDiv.hidden = true;
 
     const errorDiv = document.createElement("div");
-    errorDiv.className = "alert alert-danger py-1 px-2 my-1 small d-flex justify-content-between align-items-center pc-prescription-item-catalog-error";
+    errorDiv.className = "alert alert-danger py-1 px-2 my-1 small pc-prescription-item-catalog-error";
     errorDiv.id = `prescription-item-${itemId}-catalog-error`;
     errorDiv.setAttribute("role", "alert");
     errorDiv.hidden = true;
@@ -1993,15 +2457,26 @@ export function createConsultationEvaluationController({
     errorSpan.className = "pc-prescription-item-catalog-error-text";
     errorSpan.textContent = "Error al cargar el catálogo de productos.";
 
+    const errorActions = document.createElement("div");
+    errorActions.className = "pc-prescription-item-catalog-error-actions";
+
     const retryBtn = document.createElement("button");
     retryBtn.type = "button";
     retryBtn.className = "btn btn-link btn-sm p-0 text-danger pc-prescription-item-catalog-retry-btn";
     retryBtn.textContent = "Reintentar";
     retryBtn.setAttribute("aria-label", "Reintentar carga de catálogo");
 
-    errorDiv.append(errorSpan, retryBtn);
+    const switchExternalBtn = document.createElement("button");
+    switchExternalBtn.type = "button";
+    switchExternalBtn.className = "btn btn-link btn-sm p-0 pc-prescription-item-use-external-btn";
+    switchExternalBtn.textContent = "Usar externo";
+    switchExternalBtn.setAttribute("aria-label", "Usar medicamento externo");
 
-    colProduct.append(labelProduct, searchGroup, selectProduct, paginationBar, statusDiv, errorDiv);
+    errorActions.append(retryBtn, switchExternalBtn);
+    errorDiv.append(errorSpan, errorActions);
+
+    catalogPanel.append(originControlsGrid, paginationBar, statusDiv, errorDiv);
+    colProduct.append(originHeader, catalogPanel);
 
     // Row-specific catalog state (F03)
     let rowQuery = "";
@@ -2013,21 +2488,55 @@ export function createConsultationEvaluationController({
     let rowCurrentProducts = catalogProducts.length > 0 ? [...catalogProducts] : [];
     let selectedProductData = null;
 
+    function updatePaginationControls() {
+      const hasMultiplePages = rowTotalPages > 1 && rowCurrentProducts.length > 0;
+      prevBtn.disabled = rowPage <= 0;
+      nextBtn.disabled = rowPage >= rowTotalPages - 1;
+      pageInfo.textContent = `Pág. ${rowTotalPages === 0 ? 0 : rowPage + 1}/${rowTotalPages || 1}`;
+      paginationBar.hidden = !hasMultiplePages;
+    }
+
+    function setCatalogPanelState(state, message = "") {
+      if (state === "loading") {
+        statusDiv.hidden = false;
+        statusDiv.dataset.catalogState = "loading";
+        statusDiv.textContent = message || "Cargando catálogo…";
+        errorDiv.hidden = true;
+        paginationBar.hidden = true;
+        return;
+      }
+      if (state === "error") {
+        statusDiv.hidden = true;
+        delete statusDiv.dataset.catalogState;
+        statusDiv.textContent = "";
+        errorDiv.hidden = false;
+        errorSpan.textContent = message || "Error al cargar el catálogo de productos.";
+        paginationBar.hidden = true;
+        return;
+      }
+      if (state === "empty") {
+        statusDiv.hidden = false;
+        statusDiv.dataset.catalogState = "empty";
+        statusDiv.textContent = message || "No hay productos activos en el catálogo.";
+        errorDiv.hidden = true;
+        paginationBar.hidden = true;
+        return;
+      }
+      statusDiv.hidden = true;
+      delete statusDiv.dataset.catalogState;
+      statusDiv.textContent = "";
+      errorDiv.hidden = true;
+      updatePaginationControls();
+    }
+
     if (isLoadingProducts) {
-      statusDiv.hidden = false;
-      statusDiv.textContent = "Cargando catálogo…";
-      errorDiv.hidden = true;
+      setCatalogPanelState("loading");
     } else if (catalogProductsError) {
-      statusDiv.hidden = true;
-      errorDiv.hidden = false;
-      errorSpan.textContent = catalogProductsError.message || "Error al cargar el catálogo de productos.";
+      setCatalogPanelState("error", catalogProductsError.message);
     } else if (catalogProductsLoaded && catalogProducts.length === 0) {
-      statusDiv.hidden = false;
-      statusDiv.textContent = "No hay productos activos en el catálogo.";
-      errorDiv.hidden = true;
+      setCatalogPanelState("empty");
     } else {
-      statusDiv.hidden = true;
-      errorDiv.hidden = true;
+      setCatalogPanelState("results");
     }
 
     if (initialData.productId) {
@@ -2056,7 +2565,7 @@ export function createConsultationEvaluationController({
 
       const optExternal = document.createElement("option");
       optExternal.value = "";
-      optExternal.textContent = "Medicamento externo (fuera de catálogo, sin dispensación)";
+      optExternal.textContent = "Buscar y seleccionar producto del catálogo...";
       selectProduct.append(optExternal);
 
       if (selectedProductData && !rowCurrentProducts.some((p) => p.id === selectedProductData.id)) {
@@ -2096,9 +2605,7 @@ export function createConsultationEvaluationController({
       const thisSessionEpoch = sessionEpoch;
       const thisConsultationId = currentConsultation?.id;
 
-      statusDiv.hidden = false;
-      statusDiv.textContent = "Cargando catálogo…";
-      errorDiv.hidden = true;
+      setCatalogPanelState("loading");
 
       try {
         const q = (query || "").trim();
@@ -2148,19 +2655,15 @@ export function createConsultationEvaluationController({
         rowCurrentProducts = items;
 
         if (items.length === 0) {
-          statusDiv.textContent = q
-            ? "No se encontraron productos en el catálogo para esta búsqueda."
-            : "No hay productos activos en el catálogo.";
-          statusDiv.hidden = false;
+          setCatalogPanelState(
+            "empty",
+            q
+              ? "No se encontraron productos en el catálogo para esta búsqueda."
+              : "No hay productos activos en el catálogo."
+          );
         } else {
-          statusDiv.hidden = true;
-          statusDiv.textContent = "";
+          setCatalogPanelState("results");
         }
-        errorDiv.hidden = true;
-
-        prevBtn.disabled = rowPage <= 0;
-        nextBtn.disabled = rowPage >= rowTotalPages - 1;
-        pageInfo.textContent = `Pág. ${rowTotalPages === 0 ? 0 : rowPage + 1}/${rowTotalPages || 1}`;
 
         if (rowQuery === "" && rowPage === 0) {
           catalogProducts = items;
@@ -2188,9 +2691,7 @@ export function createConsultationEvaluationController({
         ) {
           return;
         }
-        statusDiv.hidden = true;
-        errorDiv.hidden = false;
-        errorSpan.textContent = err?.message || "Error al cargar el catálogo de productos.";
+        setCatalogPanelState("error", err?.message || "Error al cargar el catálogo de productos.");
       }
     }
 
@@ -2199,21 +2700,14 @@ export function createConsultationEvaluationController({
         rowCurrentProducts = [...products];
         rowTotalPages = totalPages;
         rowTotalElements = totalElements;
-        statusDiv.hidden = true;
-        statusDiv.textContent = "";
-        errorDiv.hidden = true;
-        prevBtn.disabled = rowPage <= 0;
-        nextBtn.disabled = rowPage >= rowTotalPages - 1;
-        pageInfo.textContent = `Pág. ${rowTotalPages === 0 ? 0 : rowPage + 1}/${rowTotalPages || 1}`;
+        setCatalogPanelState("results");
         renderRowProductOptions();
       }
     };
 
     row._onCatalogInitialLoadStart = () => {
       if (rowQuery === "" && rowPage === 0) {
-        statusDiv.hidden = false;
-        statusDiv.textContent = "Cargando catálogo…";
-        errorDiv.hidden = true;
+        setCatalogPanelState("loading");
       }
     };
 
@@ -2222,22 +2716,14 @@ export function createConsultationEvaluationController({
         rowCurrentProducts = [];
         rowTotalPages = 1;
         rowTotalElements = 0;
-        statusDiv.hidden = false;
-        statusDiv.textContent = "No hay productos activos en el catálogo.";
-        errorDiv.hidden = true;
-        prevBtn.disabled = true;
-        nextBtn.disabled = true;
-        pageInfo.textContent = "Pág. 1/1";
+        setCatalogPanelState("empty");
         renderRowProductOptions();
       }
     };
 
     row._onCatalogInitialLoadError = (err) => {
       if (rowQuery === "" && rowPage === 0) {
-        statusDiv.hidden = true;
-        statusDiv.textContent = "";
-        errorDiv.hidden = false;
-        errorSpan.textContent = err?.message || "Error al cargar el catálogo de productos.";
+        setCatalogPanelState("error", err?.message || "Error al cargar el catálogo de productos.");
       }
     };
 
@@ -2265,13 +2751,11 @@ export function createConsultationEvaluationController({
     });
 
     renderRowProductOptions();
-    prevBtn.disabled = rowPage <= 0;
-    nextBtn.disabled = rowPage >= rowTotalPages - 1;
-    pageInfo.textContent = `Pág. ${rowTotalPages === 0 ? 0 : rowPage + 1}/${rowTotalPages || 1}`;
+    updatePaginationControls();
 
     // 1. Medication name
     const colName = document.createElement("div");
-    colName.className = "col-12 col-md-6";
+    colName.className = "col-12 col-md-6 pc-prescription-item-name-col";
     const labelName = document.createElement("label");
     labelName.className = "form-label small fw-semibold mb-1";
     labelName.innerHTML = 'Medicamento <span class="text-danger">*</span>';
@@ -2312,7 +2796,7 @@ export function createConsultationEvaluationController({
 
     // 2. Quantity (dispense quantity for catalog product)
     const colQty = document.createElement("div");
-    colQty.className = "col-6 col-md-3 pc-prescription-item-quantity-col";
+    colQty.className = "col-12 col-sm-4 col-md-4 pc-prescription-item-quantity-col";
     const labelQty = document.createElement("label");
     labelQty.className = "form-label small fw-semibold mb-1";
     labelQty.innerHTML = 'Cantidad <span class="text-danger">*</span>';
@@ -2329,7 +2813,7 @@ export function createConsultationEvaluationController({
 
     // 3. Batch selector (for catalog product)
     const colBatch = document.createElement("div");
-    colBatch.className = "col-12 col-md-3 pc-prescription-item-batch-col";
+    colBatch.className = "col-12 col-sm-8 col-md-8 pc-prescription-item-batch-col";
     const labelBatch = document.createElement("label");
     labelBatch.className = "form-label small fw-semibold mb-1 d-flex justify-content-between align-items-center";
     labelBatch.innerHTML = '<span>Lote</span>';
@@ -2351,7 +2835,7 @@ export function createConsultationEvaluationController({
 
     // 4. Dosage
     const colDose = document.createElement("div");
-    colDose.className = "col-12 col-md-6";
+    colDose.className = "col-12 col-md-6 pc-prescription-item-dosage-col";
     const labelDose = document.createElement("label");
     labelDose.className = "form-label small fw-semibold mb-1";
     labelDose.innerHTML = 'Dosis <span class="text-danger">*</span>';
@@ -2368,7 +2852,7 @@ export function createConsultationEvaluationController({
 
     // 5. Frequency
     const colFreq = document.createElement("div");
-    colFreq.className = "col-6 col-md-4";
+    colFreq.className = "col-12 col-sm-6 col-md-4 pc-prescription-item-frequency-col";
     const labelFreq = document.createElement("label");
     labelFreq.className = "form-label small fw-semibold mb-1";
     labelFreq.innerHTML = 'Frecuencia <span class="text-danger">*</span>';
@@ -2385,7 +2869,7 @@ export function createConsultationEvaluationController({
 
     // 6. Duration
     const colDur = document.createElement("div");
-    colDur.className = "col-6 col-md-4";
+    colDur.className = "col-12 col-sm-6 col-md-4 pc-prescription-item-duration-col";
     const labelDur = document.createElement("label");
     labelDur.className = "form-label small fw-semibold mb-1";
     labelDur.innerHTML = 'Duración <span class="text-danger">*</span>';
@@ -2402,7 +2886,7 @@ export function createConsultationEvaluationController({
 
     // 7. Route
     const colRoute = document.createElement("div");
-    colRoute.className = "col-12 col-md-4";
+    colRoute.className = "col-12 col-md-4 pc-prescription-item-route-col";
     const labelRoute = document.createElement("label");
     labelRoute.className = "form-label small fw-semibold mb-1";
     labelRoute.innerHTML = 'Vía <span class="text-secondary fw-normal">(opcional)</span>';
@@ -2418,7 +2902,7 @@ export function createConsultationEvaluationController({
 
     // 8. Specific instructions
     const colInst = document.createElement("div");
-    colInst.className = "col-12";
+    colInst.className = "col-12 pc-prescription-item-instructions-col";
     const labelInst = document.createElement("label");
     labelInst.className = "form-label small fw-semibold mb-1";
     labelInst.innerHTML = 'Indicaciones específicas <span class="text-secondary fw-normal">(opcional)</span>';
@@ -2538,11 +3022,36 @@ export function createConsultationEvaluationController({
       }
     }
 
+    function setOriginMode(mode) {
+      const isExternal = mode === "external";
+      originCatalogBtn.classList.toggle("is-active", !isExternal);
+      originExternalBtn.classList.toggle("is-active", isExternal);
+      originCatalogBtn.setAttribute("aria-pressed", String(!isExternal));
+      originExternalBtn.setAttribute("aria-pressed", String(isExternal));
+      catalogPanel.hidden = isExternal;
+      if (isExternal) {
+        selectedProductData = null;
+        selectProduct.value = "";
+        updateProductSelectionState();
+      }
+    }
+
+    originCatalogBtn.addEventListener("click", () => {
+      setOriginMode("catalog");
+    });
+    originExternalBtn.addEventListener("click", () => {
+      setOriginMode("external");
+    });
+    switchExternalBtn.addEventListener("click", () => {
+      setOriginMode("external");
+    });
+
     selectProduct.addEventListener("change", () => {
       const selectedId = selectProduct.value;
       if (!selectedId) {
         selectedProductData = null;
       } else {
+        setOriginMode("catalog");
         const found = rowCurrentProducts.find((p) => p.id === selectedId) ||
           (selectedProductData && selectedProductData.id === selectedId ? selectedProductData : null);
         if (found) {
@@ -2566,10 +3075,44 @@ export function createConsultationEvaluationController({
       }
       updateProductSelectionState();
     });
+    registerRemoteSelectSearch(selectProduct, async (query) => {
+      const params = new URLSearchParams({
+        active: "true",
+        page: "0",
+        size: String(rowPageSize),
+        sortBy: "name",
+        direction: "asc",
+        query
+      });
+      const response = await client.requestJson(`/api/v1/products?${params.toString()}`);
+      const items = Array.isArray(response?.content)
+        ? response.content
+        : (Array.isArray(response?.items) ? response.items : (Array.isArray(response) ? response : []));
+      for (const p of items) {
+        if (p && p.id && !rowCurrentProducts.some((existing) => existing.id === p.id)) {
+          rowCurrentProducts.push(p);
+        }
+      }
+      return items
+        .filter((p) => p && p.id && p.active !== false)
+        .map((p) => ({
+          value: p.id,
+          label: `${p.name} (${p.sku || "Sin SKU"}) — ${p.unitOfMeasure || "UNIDAD"}`,
+          title: p.name,
+          subtitle: [p.sku ? `SKU: ${p.sku}` : "", p.unitOfMeasure || p.uom].filter(Boolean).join(" · "),
+          initials: (p.name || "PR").trim().slice(0, 2).toUpperCase()
+        }));
+    });
+
+    if (initialData.medicationName && !initialData.productId) {
+      setOriginMode("external");
+    } else {
+      setOriginMode("catalog");
+    }
     updateProductSelectionState();
 
-    grid.append(colProduct, colName, colQty, colBatch, colDose, colFreq, colDur, colRoute, colInst);
-    row.append(grid);
+    grid.append(colProduct, colName, colDose, colQty, colBatch, colFreq, colDur, colRoute, colInst);
+    row.append(bodyWrap);
 
     elements.prescriptionItemsContainer.append(row);
     updatePrescriptionItemRowsState();
@@ -2910,9 +3453,10 @@ export function createConsultationEvaluationController({
 
   function showPrescriptionNotice(message) {
     if (elements.prescriptionNotice) {
-      elements.prescriptionNotice.textContent = message;
-      elements.prescriptionNotice.hidden = false;
+      elements.prescriptionNotice.hidden = true;
+      elements.prescriptionNotice.textContent = "";
     }
+    showToast({ variant: "success", message, document });
   }
 
   function showPrescriptionError(message, correlation) {
@@ -2927,6 +3471,158 @@ export function createConsultationEvaluationController({
   function showPrescriptionValidation(message) {
     if (elements.prescriptionValidationMessage) elements.prescriptionValidationMessage.textContent = message;
     if (elements.prescriptionValidation) elements.prescriptionValidation.hidden = false;
+  }
+
+  function renderAddendums(addendums) {
+    const items = Array.isArray(addendums) ? addendums : [];
+    if (elements.addendumsCounter) {
+      elements.addendumsCounter.textContent = String(items.length);
+    }
+    if (!elements.addendumsList || !elements.addendumsEmpty) return;
+    if (items.length === 0) {
+      elements.addendumsList.hidden = true;
+      elements.addendumsList.replaceChildren();
+      elements.addendumsEmpty.hidden = false;
+      return;
+    }
+    elements.addendumsEmpty.hidden = true;
+    elements.addendumsList.hidden = false;
+    elements.addendumsList.replaceChildren();
+
+    for (const item of items) {
+      const card = document.createElement("div");
+      card.className = "border rounded-3 p-2.5 bg-body-tertiary";
+
+      const meta = document.createElement("div");
+      meta.className = "d-flex flex-wrap justify-content-between align-items-center gap-1 mb-1";
+
+      const authorEl = document.createElement("strong");
+      authorEl.className = "small text-body";
+      authorEl.textContent = item.authorFullName || "Profesional";
+
+      const dateEl = document.createElement("span");
+      dateEl.className = "small text-secondary pc-data-mono";
+      dateEl.textContent = formatContextDate(item.createdAt);
+
+      meta.append(authorEl, dateEl);
+
+      const reasonEl = document.createElement("div");
+      reasonEl.className = "small fw-semibold text-primary-emphasis mb-1";
+      reasonEl.textContent = `Motivo: ${item.reason}`;
+
+      const contentEl = document.createElement("div");
+      contentEl.className = "small text-body-secondary";
+      contentEl.textContent = item.content;
+
+      card.append(meta, reasonEl, contentEl);
+      elements.addendumsList.append(card);
+    }
+  }
+
+  function openAddendumDialog() {
+    if (!elements.addendumDialog || !canCreateAddendum || currentConsultation?.status !== "FINALIZADA") {
+      return;
+    }
+    clearAddendumErrors();
+    if (elements.addendumReasonInput) elements.addendumReasonInput.value = "";
+    if (elements.addendumContentInput) elements.addendumContentInput.value = "";
+    if (elements.addendumContentCounter) elements.addendumContentCounter.textContent = "0 / 4000";
+    if (elements.addendumNotice) elements.addendumNotice.hidden = true;
+    if (typeof elements.addendumDialog.showModal === "function") {
+      elements.addendumDialog.showModal();
+    } else {
+      elements.addendumDialog.hidden = false;
+      elements.addendumDialog.setAttribute("open", "");
+    }
+    elements.addendumReasonInput?.focus({ preventScroll: true });
+  }
+
+  function closeAddendumDialog() {
+    if (!elements.addendumDialog) return;
+    clearAddendumErrors();
+    if (typeof elements.addendumDialog.close === "function" && elements.addendumDialog.open) {
+      elements.addendumDialog.close();
+    } else {
+      elements.addendumDialog.hidden = true;
+      elements.addendumDialog.removeAttribute("open");
+    }
+  }
+
+  function clearAddendumErrors() {
+    if (elements.addendumDialogError) elements.addendumDialogError.hidden = true;
+    if (elements.addendumDialogErrorMessage) elements.addendumDialogErrorMessage.textContent = "";
+    if (elements.addendumDialogErrorCorrelation) elements.addendumDialogErrorCorrelation.hidden = true;
+    [elements.addendumReasonError, elements.addendumContentError].forEach((el) => {
+      if (el) {
+        el.hidden = true;
+        el.textContent = "";
+      }
+    });
+  }
+
+  async function handleAddendumSubmit() {
+    if (!currentConsultationId || !canCreateAddendum || currentConsultation?.status !== "FINALIZADA" || isSavingAddendum) {
+      return;
+    }
+    clearAddendumErrors();
+    const reason = (elements.addendumReasonInput?.value || "").trim();
+    const content = (elements.addendumContentInput?.value || "").trim();
+
+    if (!reason) {
+      if (elements.addendumReasonError) {
+        elements.addendumReasonError.textContent = "La justificación de la adenda es obligatoria.";
+        elements.addendumReasonError.hidden = false;
+      }
+      elements.addendumReasonInput?.focus();
+      return;
+    }
+    if (!content) {
+      if (elements.addendumContentError) {
+        elements.addendumContentError.textContent = "El contenido de la adenda es obligatorio.";
+        elements.addendumContentError.hidden = false;
+      }
+      elements.addendumContentInput?.focus();
+      return;
+    }
+
+    isSavingAddendum = true;
+    if (elements.addendumSubmitButton) elements.addendumSubmitButton.disabled = true;
+    if (elements.addendumSubmitSpinner) elements.addendumSubmitSpinner.hidden = false;
+
+    try {
+      const created = await client.requestJson(
+        `/api/v1/consultations/${encodeURIComponent(currentConsultationId)}/addendums`,
+        { method: "POST", body: JSON.stringify({ reason, content }) }
+      );
+      currentAddendums = [...currentAddendums, created];
+      renderAddendums(currentAddendums);
+      closeAddendumDialog();
+      if (elements.addendumNotice) {
+        elements.addendumNotice.hidden = true;
+        elements.addendumNotice.textContent = "";
+      }
+      showToast({
+        variant: "success",
+        message: "Adenda clínica registrada correctamente sin alterar la consulta original.",
+        document
+      });
+    } catch (error) {
+      if (elements.addendumDialogError && elements.addendumDialogErrorMessage) {
+        elements.addendumDialogErrorMessage.textContent = error instanceof ApiRequestError
+          ? error.message
+          : "No fue posible registrar la adenda clínica.";
+        if (elements.addendumDialogErrorCorrelation) {
+          const corr = error instanceof ApiRequestError ? error.correlationId : "";
+          elements.addendumDialogErrorCorrelation.textContent = corr ? `Código de seguimiento: ${corr}` : "";
+          elements.addendumDialogErrorCorrelation.hidden = !corr;
+        }
+        elements.addendumDialogError.hidden = false;
+      }
+    } finally {
+      isSavingAddendum = false;
+      if (elements.addendumSubmitButton) elements.addendumSubmitButton.disabled = false;
+      if (elements.addendumSubmitSpinner) elements.addendumSubmitSpinner.hidden = true;
+    }
   }
 
   return {
@@ -2974,6 +3670,7 @@ function findElements(document) {
     contextVeterinarian: document.querySelector("#evaluation-context-veterinarian"),
     contextBranch: document.querySelector("#evaluation-context-branch"),
     contextStatus: document.querySelector("#evaluation-context-status"),
+    contextSubmeta: document.querySelector("#evaluation-context-submeta"),
     medicalAlertsBanner: document.querySelector("#evaluation-medical-alerts-banner"),
     allergiesRow: document.querySelector("#evaluation-allergies-row"),
     allergiesValue: document.querySelector("#evaluation-allergies-value"),
@@ -3002,6 +3699,12 @@ function findElements(document) {
     diagnosesRetryButton: document.querySelector("#evaluation-diagnoses-retry-button"),
     diagnosesEmpty: document.querySelector("#evaluation-diagnoses-empty"),
     diagnosisAddButton: document.querySelector("#diagnosis-add-button"),
+    diagnosisDialog: document.querySelector("#diagnosis-dialog"),
+    diagnosisDialogPatientContext: document.querySelector("#diagnosis-dialog-patient-context"),
+    diagnosisDialogCloseButton: document.querySelector("#diagnosis-dialog-close-button"),
+    diagnosisDiscardConfirm: document.querySelector("#diagnosis-discard-confirm"),
+    diagnosisDiscardStayButton: document.querySelector("#diagnosis-discard-stay-button"),
+    diagnosisDiscardConfirmButton: document.querySelector("#diagnosis-discard-confirm-button"),
     diagnosisForm: document.querySelector("#diagnosis-form"),
     diagnosisFormTitle: document.querySelector("#diagnosis-form-title"),
     diagnosisIdInput: document.querySelector("#diagnosis-id"),
@@ -3024,6 +3727,12 @@ function findElements(document) {
     prescriptionsCounter: document.querySelector("#evaluation-prescriptions-counter"),
     prescriptionAddButton: document.querySelector("#prescription-add-button"),
     prescriptionNotice: document.querySelector("#prescription-notice"),
+    prescriptionDialog: document.querySelector("#prescription-dialog"),
+    prescriptionDialogPatientContext: document.querySelector("#prescription-dialog-patient-context"),
+    prescriptionDialogCloseButton: document.querySelector("#prescription-dialog-close-button"),
+    prescriptionDiscardConfirm: document.querySelector("#prescription-discard-confirm"),
+    prescriptionDiscardStayButton: document.querySelector("#prescription-discard-stay-button"),
+    prescriptionDiscardConfirmButton: document.querySelector("#prescription-discard-confirm-button"),
     prescriptionError: document.querySelector("#prescription-error"),
     prescriptionErrorMessage: document.querySelector("#prescription-error-message"),
     prescriptionErrorCorrelation: document.querySelector("#prescription-error-correlation"),
@@ -3044,6 +3753,26 @@ function findElements(document) {
     prescriptionsLoadErrorCorrelation: document.querySelector("#evaluation-prescriptions-load-error-correlation"),
     prescriptionsRetryButton: document.querySelector("#evaluation-prescriptions-retry-button"),
     prescriptionsEmpty: document.querySelector("#evaluation-prescriptions-empty"),
-    prescriptionsList: document.querySelector("#evaluation-prescriptions-list")
+    prescriptionsList: document.querySelector("#evaluation-prescriptions-list"),
+    addendumsSection: document.querySelector("#evaluation-addendums-section"),
+    addendumsCounter: document.querySelector("#evaluation-addendums-counter"),
+    addendumAddButton: document.querySelector("#addendum-add-button"),
+    addendumNotice: document.querySelector("#addendum-notice"),
+    addendumsEmpty: document.querySelector("#evaluation-addendums-empty"),
+    addendumsList: document.querySelector("#evaluation-addendums-list"),
+    addendumDialog: document.querySelector("#addendum-dialog"),
+    addendumDialogCloseButton: document.querySelector("#addendum-dialog-close-button"),
+    addendumDialogError: document.querySelector("#addendum-dialog-error"),
+    addendumDialogErrorMessage: document.querySelector("#addendum-dialog-error-message"),
+    addendumDialogErrorCorrelation: document.querySelector("#addendum-dialog-error-correlation"),
+    addendumForm: document.querySelector("#addendum-form"),
+    addendumReasonInput: document.querySelector("#addendum-reason-input"),
+    addendumReasonError: document.querySelector("#addendum-reason-error"),
+    addendumContentInput: document.querySelector("#addendum-content-input"),
+    addendumContentCounter: document.querySelector("#addendum-content-counter"),
+    addendumContentError: document.querySelector("#addendum-content-error"),
+    addendumCancelButton: document.querySelector("#addendum-cancel-button"),
+    addendumSubmitButton: document.querySelector("#addendum-submit-button"),
+    addendumSubmitSpinner: document.querySelector("#addendum-submit-spinner")
   };
 }

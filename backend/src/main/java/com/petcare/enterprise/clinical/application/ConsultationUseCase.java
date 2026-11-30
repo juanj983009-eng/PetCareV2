@@ -34,6 +34,27 @@ public interface ConsultationUseCase {
 
     PrescriptionSummary issuePrescription(UUID consultationId, IssuePrescriptionCommand command);
 
+    List<ConsultationAddendumSummary> listAddendums(UUID consultationId);
+
+    ConsultationAddendumSummary getAddendum(UUID consultationId, UUID addendumId);
+
+    ConsultationAddendumSummary addAddendum(UUID consultationId, CreateAddendumCommand command);
+
+    record CreateAddendumCommand(
+            String reason,
+            String content) {
+    }
+
+    record ConsultationAddendumSummary(
+            UUID id,
+            UUID consultationId,
+            UUID authorUserId,
+            String authorFullName,
+            String reason,
+            String content,
+            Instant createdAt) {
+    }
+
     record StartConsultationResult(
             ConsultationSummary consultation,
             boolean created) {

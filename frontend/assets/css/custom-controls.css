@@ -1,0 +1,617 @@
+/* ==========================================================================
+   PetCare Enterprise — Sistema Unificado de Selectores, Calendarios y Hora
+   ========================================================================== */
+
+@keyframes pcDropdownIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pcDropdownInUp {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Native control visually hidden when enhanced, kept in DOM for form/ARIA/validation */
+.pc-enhanced-native-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+  pointer-events: none !important;
+}
+
+.pc-control-wrap {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.input-group > .pc-control-wrap {
+  flex: 1 1 auto;
+  width: 1%;
+  min-width: 0;
+}
+
+/* Closed Trigger (shared across Select, DatePicker, TimePicker) */
+.pc-control-trigger {
+  width: 100%;
+  min-height: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.75rem;
+  font-family: var(--bs-font-sans-serif, 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--pc-text, #17233C);
+  background-color: var(--pc-surface, #FFFFFF);
+  border: 1px solid var(--pc-border-strong, #CDD7EA);
+  border-radius: var(--pc-radius-sm, 8px);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.pc-control-trigger--sm {
+  min-height: 34px;
+  height: 34px;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.8rem;
+}
+
+.pc-control-trigger--pill {
+  border-radius: var(--pc-radius-pill, 9999px);
+  padding-left: 0.85rem;
+  padding-right: 0.75rem;
+}
+
+.pc-input-icon-wrap > .pc-input-icon {
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.pc-input-icon-wrap .pc-control-trigger {
+  padding-left: 2.125rem;
+  padding-right: 0.75rem;
+}
+
+.pc-input-icon-wrap .pc-control-trigger--sm {
+  padding-left: 2rem;
+  padding-right: 0.65rem;
+}
+
+.pc-input-icon-wrap .pc-control-trigger--pill {
+  padding-left: 2.2rem;
+  padding-right: 0.75rem;
+}
+
+.pc-control-trigger:hover:not(:disabled) {
+  border-color: rgba(36, 80, 245, 0.45);
+}
+
+.pc-control-trigger:focus,
+.pc-control-trigger:focus-visible,
+.pc-control-trigger[aria-expanded="true"] {
+  border-color: var(--pc-primary, #2450F5) !important;
+  box-shadow: 0 0 0 2px rgba(36, 80, 245, 0.16) !important;
+  outline: none !important;
+}
+
+.pc-control-trigger.is-invalid {
+  border-color: var(--pc-danger, #E4604E) !important;
+}
+
+.pc-control-trigger.is-invalid:focus,
+.pc-control-trigger.is-invalid[aria-expanded="true"] {
+  box-shadow: 0 0 0 2px rgba(228, 96, 78, 0.18) !important;
+}
+
+.pc-control-trigger:disabled {
+  background-color: var(--pc-surface-muted, #F8FAFD);
+  color: var(--pc-text-muted, #667085);
+  cursor: not-allowed;
+  opacity: 0.75;
+}
+
+.pc-control-trigger-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-control-trigger-text.is-placeholder {
+  color: var(--pc-text-subtle, #98A2B3);
+}
+
+.pc-control-trigger-icon {
+  flex-shrink: 0;
+  color: var(--pc-text-muted, #667085);
+  display: inline-flex;
+  align-items: center;
+  transition: transform 150ms ease, color 150ms ease;
+}
+
+.pc-control-trigger[aria-expanded="true"] .pc-control-trigger-icon--chevron {
+  transform: rotate(180deg);
+  color: var(--pc-primary, #2450F5);
+}
+
+/* Floating Portal Panel */
+.pc-control-portal {
+  position: fixed;
+  z-index: 2050;
+  background-color: var(--pc-surface, #FFFFFF);
+  border: 1px solid var(--pc-border, #E5EAF4);
+  border-radius: var(--pc-radius-md, 12px);
+  box-shadow: 0 12px 30px rgba(17, 28, 56, 0.14), 0 2px 6px rgba(17, 28, 56, 0.06);
+  font-family: var(--bs-font-sans-serif, 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif);
+  color: var(--pc-text, #17233C);
+  overflow: hidden;
+  animation: pcDropdownIn 140ms ease-out;
+}
+
+.pc-control-portal.is-above {
+  animation: pcDropdownInUp 140ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-control-portal,
+  .pc-control-portal.is-above {
+    animation: none;
+  }
+}
+
+/* Select Search Box */
+.pc-control-trigger[hidden] {
+  display: none !important;
+}
+
+.pc-select-search-wrap--inline {
+  padding: 0;
+  border-bottom: 0;
+  background-color: var(--pc-surface, #FFFFFF);
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 38px;
+  height: 38px;
+  border: 1px solid var(--pc-primary, #2450F5);
+  border-radius: var(--pc-radius-sm, 8px);
+  box-shadow: 0 0 0 2px rgba(36, 80, 245, 0.16);
+}
+
+.pc-select-search-wrap--inline .pc-select-search-icon {
+  left: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+}
+
+.pc-select-search-wrap--inline .pc-select-search-input {
+  height: 100%;
+  padding: 0.4rem 0.75rem 0.4rem 2.1rem;
+  font-size: 0.8125rem;
+  border: 0;
+  border-radius: var(--pc-radius-sm, 8px);
+  background: transparent;
+}
+
+.pc-select-search-wrap--inline .pc-select-search-input:focus {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.pc-select-search-wrap {
+  padding: 0.45rem 0.5rem;
+  border-bottom: 1px solid var(--pc-border, #E5EAF4);
+  background-color: var(--pc-surface-muted, #F8FAFD);
+  position: relative;
+}
+
+.pc-select-search-input {
+  width: 100%;
+  height: 32px;
+  padding: 0.25rem 0.6rem 0.25rem 1.85rem;
+  font-size: 0.8rem;
+  color: var(--pc-text, #17233C);
+  background-color: var(--pc-surface, #FFFFFF);
+  border: 1px solid var(--pc-border-strong, #CDD7EA);
+  border-radius: 6px;
+  outline: none;
+}
+
+.pc-select-search-input:focus {
+  border-color: var(--pc-primary, #2450F5);
+  box-shadow: 0 0 0 2px rgba(36, 80, 245, 0.14);
+}
+
+.pc-select-search-icon {
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--pc-text-subtle, #98A2B3);
+  pointer-events: none;
+}
+
+/* Options Listbox */
+.pc-select-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.35rem;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.pc-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 7px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--pc-text, #17233C);
+  cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.pc-select-option:hover:not(.is-disabled),
+.pc-select-option.is-highlighted:not(.is-disabled) {
+  background-color: var(--pc-surface-muted, #F8FAFD);
+}
+
+.pc-select-option.is-selected {
+  background-color: var(--pc-primary-soft, #E8EEFF);
+  color: var(--pc-primary, #2450F5);
+  font-weight: 600;
+}
+
+.pc-select-option.is-selected:hover,
+.pc-select-option.is-selected.is-highlighted {
+  background-color: var(--pc-primary-soft, #E8EEFF);
+}
+
+.pc-select-option.is-disabled {
+  color: var(--pc-text-subtle, #98A2B3);
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.pc-select-option-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-select-option-check {
+  flex-shrink: 0;
+  color: var(--pc-primary, #2450F5);
+  display: inline-flex;
+  align-items: center;
+}
+
+.pc-select-empty {
+  padding: 0.75rem;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--pc-text-muted, #667085);
+}
+
+/* Date Picker Panel */
+.pc-datepicker-portal {
+  width: 280px;
+  padding: 0.65rem;
+}
+
+.pc-datepicker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+
+.pc-datepicker-month-label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--pc-text, #17233C);
+  text-transform: capitalize;
+}
+
+.pc-datepicker-nav-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--pc-border, #E5EAF4);
+  border-radius: 7px;
+  background-color: var(--pc-surface-muted, #F8FAFD);
+  color: var(--pc-text, #17233C);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.pc-datepicker-nav-btn:hover {
+  background-color: var(--pc-primary-soft, #E8EEFF);
+  border-color: var(--pc-border-strong, #CDD7EA);
+  color: var(--pc-primary, #2450F5);
+}
+
+.pc-datepicker-nav-btn:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
+  outline-offset: 1px;
+}
+
+.pc-datepicker-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin-bottom: 0.25rem;
+}
+
+.pc-datepicker-weekday {
+  text-align: center;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--pc-text-muted, #667085);
+  padding: 0.2rem 0;
+}
+
+.pc-datepicker-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.pc-datepicker-day {
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--pc-text, #17233C);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease, border-color 110ms ease;
+}
+
+.pc-datepicker-day:hover:not(:disabled) {
+  background-color: var(--pc-primary-soft, #E8EEFF);
+  color: var(--pc-primary, #2450F5);
+}
+
+.pc-datepicker-day:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
+  outline-offset: -2px;
+}
+
+.pc-datepicker-day.is-outside {
+  color: var(--pc-text-subtle, #98A2B3);
+}
+
+.pc-datepicker-day.is-today:not(.is-selected) {
+  border-color: var(--pc-lime-hover, #73D92C);
+  background-color: var(--pc-lime-soft, #EEFFE2);
+  color: var(--pc-lime-text, #287A12);
+  font-weight: 700;
+}
+
+.pc-datepicker-day.is-selected {
+  background-color: var(--pc-primary, #2450F5) !important;
+  border-color: var(--pc-primary, #2450F5) !important;
+  color: #FFFFFF !important;
+  font-weight: 700;
+}
+
+.pc-datepicker-day:disabled {
+  color: var(--pc-text-subtle, #98A2B3);
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pc-datepicker-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--pc-border, #E5EAF4);
+}
+
+.pc-datepicker-action-btn {
+  border: 0;
+  background: transparent;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--pc-primary, #2450F5);
+  padding: 0.2rem 0.45rem;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.pc-datepicker-action-btn:hover {
+  background-color: var(--pc-primary-soft, #E8EEFF);
+}
+
+.pc-datepicker-action-btn--muted {
+  color: var(--pc-text-muted, #667085);
+}
+
+.pc-datepicker-action-btn--muted:hover {
+  background-color: var(--pc-surface-muted, #F8FAFD);
+  color: var(--pc-text, #17233C);
+}
+
+/* Time Picker Panel */
+.pc-timepicker-portal {
+  width: 190px;
+}
+
+.pc-timepicker-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.35rem;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.pc-timepicker-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.4rem 0.65rem;
+  border-radius: 7px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--pc-text, #17233C);
+  cursor: pointer;
+}
+
+.pc-timepicker-option:hover:not(.is-disabled),
+.pc-timepicker-option.is-highlighted:not(.is-disabled) {
+  background-color: var(--pc-surface-muted, #F8FAFD);
+}
+
+.pc-timepicker-option.is-selected {
+  background-color: var(--pc-primary-soft, #E8EEFF);
+  color: var(--pc-primary, #2450F5);
+  font-weight: 700;
+}
+
+/* Action Dropdown Menus (Bootstrap compatibility) */
+.dropdown-menu {
+  border-radius: var(--pc-radius-md, 12px) !important;
+  border: 1px solid var(--pc-border, #E5EAF4) !important;
+  box-shadow: 0 12px 30px rgba(17, 28, 56, 0.14) !important;
+  padding: 0.35rem !important;
+  background-color: var(--pc-surface, #FFFFFF) !important;
+}
+
+.dropdown-menu .dropdown-item {
+  border-radius: 7px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--pc-text, #17233C);
+  padding: 0.42rem 0.7rem;
+}
+
+.dropdown-menu .dropdown-item:hover,
+.dropdown-menu .dropdown-item:focus {
+  background-color: var(--pc-primary-soft, #E8EEFF);
+  color: var(--pc-primary, #2450F5);
+}
+
+.dropdown-menu .dropdown-item.text-danger:hover,
+.dropdown-menu .dropdown-item.text-danger:focus {
+  background-color: var(--pc-danger-soft, #FFF0ED);
+  color: var(--pc-danger, #E4604E);
+}
+
+/* Rich Option & Clear Button for Remote-Search Comboboxes */
+.pc-control-trigger-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: var(--pc-text-muted, #667085);
+  background: transparent;
+  flex-shrink: 0;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.pc-control-trigger-clear:hover {
+  background-color: var(--pc-primary-soft, #E8EEFF);
+  color: var(--pc-primary, #2450F5);
+}
+
+.pc-select-option-lead {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.pc-select-option-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background-color: var(--pc-primary-soft, #E8EEFF);
+  color: var(--pc-primary, #2450F5);
+  font-size: 0.68rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.pc-select-option.is-selected .pc-select-option-avatar {
+  background-color: var(--pc-primary, #2450F5);
+  color: #FFFFFF;
+}
+
+.pc-select-option-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.pc-select-option-subtitle {
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--pc-text-muted, #667085);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-select-option.is-selected .pc-select-option-subtitle {
+  color: var(--pc-primary-hover, #1638C8);
+}
+
+.pc-select-empty--error {
+  color: var(--pc-danger, #E4604E);
+}
+
+.pc-control-portal--wrap-options .pc-select-option-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

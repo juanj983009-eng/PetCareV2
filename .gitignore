@@ -111,3 +111,7 @@ scratch/
 
 # Private local project documentation
 /docs/
+
+# Local design exports
+/stitch_extracted/
+/stitch_petcare_enterprise_dashboard.zip

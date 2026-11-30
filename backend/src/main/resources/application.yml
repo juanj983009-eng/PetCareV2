@@ -13,6 +13,10 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: ${PETCARE_CLINICAL_DOCUMENTS_MAX_MULTIPART_SIZE:12MB}
+      max-request-size: ${PETCARE_CLINICAL_DOCUMENTS_MAX_REQUEST_SIZE:15MB}
   jackson:
     deserialization:
       fail-on-unknown-properties: true
@@ -35,7 +39,7 @@ petcare:
     jwt:
       secret: ${PETCARE_JWT_SECRET}
       issuer: ${PETCARE_JWT_ISSUER:https://petcare.local}
-      access-token-ttl: ${PETCARE_JWT_ACCESS_TOKEN_TTL:PT15M}
+      access-token-ttl: ${PETCARE_JWT_ACCESS_TOKEN_TTL:PT1H}
   bootstrap:
     enabled: ${PETCARE_BOOTSTRAP_ENABLED:false}
     tenant-name: ${PETCARE_BOOTSTRAP_TENANT_NAME:}
@@ -47,3 +51,16 @@ petcare:
     admin-last-name: ${PETCARE_BOOTSTRAP_ADMIN_LAST_NAME:}
     admin-email: ${PETCARE_BOOTSTRAP_ADMIN_EMAIL:}
     admin-password: ${PETCARE_BOOTSTRAP_ADMIN_PASSWORD:}
+  identity:
+    account-media:
+      storage-root: ${PETCARE_ACCOUNT_MEDIA_STORAGE_ROOT:${java.io.tmpdir}/petcare-account-media}
+      max-size-bytes: ${PETCARE_ACCOUNT_MEDIA_MAX_SIZE_BYTES:5242880}
+  clinical:
+    documents:
+      upload-enabled: ${PETCARE_CLINICAL_DOCUMENTS_UPLOAD_ENABLED:false}
+      max-size-bytes: ${PETCARE_CLINICAL_DOCUMENTS_MAX_SIZE_BYTES:10485760}
+      storage-root: ${PETCARE_CLINICAL_DOCUMENTS_STORAGE_ROOT:${java.io.tmpdir}/petcare-clinical-documents}
+      upload-rate-limit-per-minute: ${PETCARE_CLINICAL_DOCUMENTS_RATE_LIMIT_PER_MIN:20}
+  notifications:
+    scheduler-enabled: ${PETCARE_NOTIFICATIONS_SCHEDULER_ENABLED:false}
+    sync-cron: ${PETCARE_NOTIFICATIONS_SYNC_CRON:0 */15 * * * *}

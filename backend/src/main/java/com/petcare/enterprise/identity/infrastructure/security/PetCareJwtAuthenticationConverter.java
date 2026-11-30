@@ -19,6 +19,9 @@ final class PetCareJwtAuthenticationConverter implements Converter<Jwt, Abstract
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
         try {
+            if (JwtTokenService.PURPOSE_2FA_CHALLENGE.equals(jwt.getClaimAsString(JwtTokenService.PURPOSE))) {
+                throw invalidToken();
+            }
             UUID userId = requiredUuid(jwt.getClaimAsString(JwtTokenService.USER_ID));
             UUID tenantId = requiredUuid(jwt.getClaimAsString(JwtTokenService.TENANT_ID));
             UUID branchId = optionalUuid(jwt.getClaimAsString(JwtTokenService.BRANCH_ID));

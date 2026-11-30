@@ -21,6 +21,8 @@ final class JwtTokenService implements AccessTokenIssuer {
     static final String TENANT_ID = "tid";
     static final String BRANCH_ID = "bid";
     static final String AUTHORITIES = "authorities";
+    static final String PURPOSE = "purpose";
+    static final String PURPOSE_2FA_CHALLENGE = "2FA_CHALLENGE";
 
     private final JwtEncoder encoder;
     private final JwtProperties properties;

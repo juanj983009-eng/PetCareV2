@@ -1,0 +1,107 @@
+/**
+ * PetCare Enterprise — Sistema de Diseño Clínico
+ * Fuente única de tokens de diseño para toda la plataforma
+ */
+
+:root {
+  /* Marca y acciones principales */
+  --pc-primary: #2450F5;
+  --pc-primary-hover: #1638C8;
+  --pc-primary-soft: #E8EEFF;
+  --pc-primary-subtle: #F3F6FF;
+
+  /* Superficies y estructura */
+  --pc-page-bg: #F3F6FB;
+  --pc-ambient-canvas:
+    radial-gradient(60% 50% at 94% 6%, rgba(36, 80, 245, 0.055) 0%, rgba(36, 80, 245, 0) 64%),
+    radial-gradient(52% 46% at 8% 94%, rgba(54, 136, 247, 0.04) 0%, rgba(54, 136, 247, 0) 64%);
+  --pc-surface: #FFFFFF;
+  --pc-surface-muted: #F8FAFD;
+  --pc-border: #D5DFEE;
+  --pc-border-strong: #BFCDE2;
+
+  /* Tipografía */
+  --pc-text: #17233C;
+  --pc-text-muted: #667085;
+  --pc-text-subtle: #98A2B3;
+
+  /* Escala tipográfica unificada del dashboard */
+  --pc-font-card-title: 0.95rem;
+  --pc-font-card-subtitle: 0.8rem;
+  --pc-font-card-legend: 0.72rem;
+  --pc-font-empty-title: 0.8125rem;
+  --pc-font-empty-desc: 0.725rem;
+
+  /* Estados semánticos clínicos */
+  --pc-success: #20C977;
+  --pc-success-soft: #E8F9F0;
+  --pc-warning: #F2A93B;
+  --pc-warning-soft: #FFF6E4;
+  --pc-danger: #E4604E;
+  --pc-danger-soft: #FFF0ED;
+  --pc-info: #3688F7;
+  --pc-info-soft: #EAF4FF;
+
+  /* Acento de Vitalidad y Éxito Clínico — Verde Lima Controlado */
+  --pc-lime: #8BEF3D;
+  --pc-lime-hover: #73D92C;
+  --pc-lime-soft: #EEFFE2;
+  --pc-lime-text: #287A12;
+
+  /* Geometría y elevación */
+  --pc-radius-sm: 8px;
+  --pc-radius-md: 12px;
+  --pc-radius-lg: 16px;
+  --pc-radius-pill: 9999px;
+  --pc-shadow-card: 0 1px 3px rgba(23, 35, 60, 0.08), 0 6px 16px -4px rgba(23, 35, 60, 0.07);
+  --pc-shadow-inner: 0 1px 2px rgba(23, 35, 60, 0.04);
+  --pc-shadow-floating: 0 4px 10px rgba(17, 28, 56, 0.08), 0 18px 38px -6px rgba(17, 28, 56, 0.18);
+  --pc-shadow-hover: 0 2px 5px rgba(23, 35, 60, 0.09), 0 10px 22px -4px rgba(23, 35, 60, 0.11);
+
+  /* Estructura Sidebar (Azul Clínico Profundo) */
+  --pc-sidebar-bg: #2447A8;
+  --pc-sidebar-border: #3159B8;
+  --pc-sidebar-text: #DCE6FF;
+  --pc-sidebar-hover-bg: rgba(255, 255, 255, 0.15);
+  --pc-sidebar-active-bg: #FFFFFF;
+  --pc-sidebar-active-text: var(--pc-primary, #2450F5);
+
+  /* Mapeo de compatibilidad con tokens previos */
+  --pc-brand-rail: #1E3D94;
+  --pc-brand-sidebar: #2447A8;
+  --pc-brand-primary: var(--pc-primary);
+  --pc-brand-accent: var(--pc-primary-hover);
+  --pc-brand-surface: var(--pc-page-bg);
+  --pc-brand-surface-alt: var(--pc-surface-muted);
+  --pc-brand-card: var(--pc-surface);
+  --pc-brand-dark: var(--pc-text);
+  --pc-brand-muted: var(--pc-text-muted);
+  --pc-brand-border: var(--pc-border);
+  --pc-brand-light-blue: var(--pc-primary-soft);
+  --pc-bg-body: var(--pc-page-bg);
+  --pc-bg-surface: var(--pc-surface);
+  --pc-bg-subtle: var(--pc-primary-subtle);
+  --pc-text-main: var(--pc-text);
+  --pc-border-color: var(--pc-border);
+  --petcare-ink: var(--pc-text);
+  --petcare-primary: var(--pc-primary);
+  --petcare-surface: var(--pc-page-bg);
+
+  /* Variables Bootstrap 5 mapeadas al sistema */
+  --bs-primary: var(--pc-primary);
+  --bs-primary-rgb: 36, 80, 245;
+  --bs-body-bg: var(--pc-page-bg);
+  --bs-body-color: var(--pc-text);
+  --bs-body-color-rgb: 23, 35, 60;
+  --bs-border-color: var(--pc-border);
+  --bs-secondary-color: var(--pc-text-muted);
+  --bs-success: var(--pc-success);
+  --bs-success-rgb: 32, 201, 119;
+  --bs-warning: var(--pc-warning);
+  --bs-warning-rgb: 242, 169, 59;
+  --bs-danger: var(--pc-danger);
+  --bs-danger-rgb: 228, 96, 78;
+  --bs-info: var(--pc-info);
+  --bs-info-rgb: 54, 136, 247;
+  --bs-focus-ring-color: rgba(36, 80, 245, 0.25);
+}

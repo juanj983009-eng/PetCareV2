@@ -3,6 +3,7 @@ package com.petcare.enterprise.clinical.infrastructure.persistence;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.petcare.enterprise.clinical.application.ConsultationRepository;
 import com.petcare.enterprise.clinical.application.ConsultationResourceNotFoundException;
+import com.petcare.enterprise.clinical.application.ConsultationUseCase;
 import com.petcare.enterprise.clinical.application.ConsultationUseCase.ConsultationSummary;
 import com.petcare.enterprise.clinical.application.ConsultationUseCase.DiagnosisSummary;
 import com.petcare.enterprise.clinical.application.ConsultationUseCase.PatientConsultationDiagnosisSummary;
@@ -1166,5 +1167,97 @@ class JdbcConsultationRepositoryAdapter implements ConsultationRepository {
         PatientConsultationPrescriptionSummary toSummary() {
             return new PatientConsultationPrescriptionSummary(id, status, issuedAt, List.copyOf(items));
         }
+    }
+
+    @Override
+    public List<ConsultationUseCase.ConsultationAddendumSummary> findAddendums(UUID tenantId, UUID consultationId) {
+        String sql = """
+                SELECT
+                    ca.id,
+                    ca.consultation_id,
+                    ca.author_user_id,
+                    btrim(concat_ws(' ', u.first_name, u.last_name)) AS author_full_name,
+                    ca.reason,
+                    ca.content,
+                    ca.created_at
+                FROM consultation_addendums ca
+                JOIN users u ON u.tenant_id = ca.tenant_id AND u.id = ca.author_user_id
+                WHERE ca.tenant_id = :tenant_id
+                  AND ca.consultation_id = :consultation_id
+                ORDER BY ca.created_at ASC, ca.id ASC
+                """;
+        return jdbc.query(
+                sql,
+                new MapSqlParameterSource()
+                        .addValue("tenant_id", tenantId)
+                        .addValue("consultation_id", consultationId),
+                this::mapAddendumRow);
+    }
+
+    @Override
+    public Optional<ConsultationUseCase.ConsultationAddendumSummary> findAddendumById(
+            UUID tenantId,
+            UUID consultationId,
+            UUID addendumId) {
+        String sql = """
+                SELECT
+                    ca.id,
+                    ca.consultation_id,
+                    ca.author_user_id,
+                    btrim(concat_ws(' ', u.first_name, u.last_name)) AS author_full_name,
+                    ca.reason,
+                    ca.content,
+                    ca.created_at
+                FROM consultation_addendums ca
+                JOIN users u ON u.tenant_id = ca.tenant_id AND u.id = ca.author_user_id
+                WHERE ca.tenant_id = :tenant_id
+                  AND ca.consultation_id = :consultation_id
+                  AND ca.id = :id
+                """;
+        List<ConsultationUseCase.ConsultationAddendumSummary> rows = jdbc.query(
+                sql,
+                new MapSqlParameterSource()
+                        .addValue("tenant_id", tenantId)
+                        .addValue("consultation_id", consultationId)
+                        .addValue("id", addendumId),
+                this::mapAddendumRow);
+        return rows.stream().findFirst();
+    }
+
+    @Override
+    public void insertAddendum(
+            UUID id,
+            UUID tenantId,
+            UUID consultationId,
+            UUID authorUserId,
+            String reason,
+            String content,
+            Instant createdAt) {
+        String sql = """
+                INSERT INTO consultation_addendums (
+                    id, tenant_id, consultation_id, author_user_id, reason, content, created_at
+                ) VALUES (
+                    :id, :tenant_id, :consultation_id, :author_user_id, :reason, :content, :created_at
+                )
+                """;
+        jdbc.update(sql, new MapSqlParameterSource()
+                .addValue("id", id)
+                .addValue("tenant_id", tenantId)
+                .addValue("consultation_id", consultationId)
+                .addValue("author_user_id", authorUserId)
+                .addValue("reason", reason)
+                .addValue("content", content)
+                .addValue("created_at", Timestamp.from(createdAt)));
+    }
+
+    private ConsultationUseCase.ConsultationAddendumSummary mapAddendumRow(ResultSet rs, int rowNum) throws SQLException {
+        return new ConsultationUseCase.ConsultationAddendumSummary(
+                rs.getObject("id", UUID.class),
+                rs.getObject("consultation_id", UUID.class),
+                rs.getObject("author_user_id", UUID.class),
+                rs.getString("author_full_name"),
+                rs.getString("reason"),
+                rs.getString("content"),
+                rs.getTimestamp("created_at").toInstant());
     }
 }

@@ -340,10 +340,9 @@ async function runTests() {
   passed.push("5. Resumen distingue total filtrado de contactos en página y se limpia al cerrar sesión");
 
   ownersController.sessionReady({ authorities: ["OWNER_READ"] });
-  const beforeOpen = calls.length;
-  document.querySelector("#owners-nav-button").click();
-  assert(calls.length === beforeOpen, "Abrir Propietarios no debe consultar automáticamente");
   nextOwnerResponse = async () => ({ content: [sampleOwner], page: 0, size: 6, totalElements: 8, totalPages: 2 });
+  document.querySelector("#owners-nav-button").click();
+  await waitFor(() => !document.querySelector("#owners-content").hidden);
   document.querySelector("#owner-search").value = "";
   document.querySelector("#owner-search-form").dispatchEvent(new Event("submit", { cancelable: true }));
   await waitFor(() => !document.querySelector("#owners-content").hidden);
@@ -351,7 +350,7 @@ async function runTests() {
   assert(params.get("query") === "" && params.get("size") === "6", "Buscar vacío debe solicitar todos con tamaño 6");
   nextOwnerResponse = async () => ({ content: [sampleOwner], page: 1, size: 6, totalElements: 8, totalPages: 2 });
   document.querySelector("#owners-next-page").click();
-  await waitFor(() => document.querySelector("#owners-page-status").textContent.startsWith("Página 2 de"));
+  await waitFor(() => document.querySelector("#owners-page-status").textContent.includes("Página 2 de"));
   params = new URL(calls.at(-1).path, "http://test.local").searchParams;
   assert(params.get("page") === "1" && params.get("query") === "", "Siguiente debe conservar la búsqueda vacía");
   const beforeInvalid = calls.length;
@@ -365,6 +364,263 @@ async function runTests() {
   await waitFor(() => calls.length > beforeInvalid && !document.querySelector("#owners-content").hidden);
   assert(document.querySelector("#owner-search").checkValidity(), "Vaciar debe recuperar la validez tras un error");
   passed.push("6. Búsqueda vacía explícita, paginación de seis y rechazo de un carácter");
+
+  // 7. Selección en tabla y teclado sincroniza detalle lateral y aria-selected
+  const ownerRow = document.querySelector("#owners-table-body tr");
+  assert(Boolean(ownerRow), "Debe existir al menos una fila en la tabla de propietarios");
+  assert(ownerRow.getAttribute("aria-selected") === "false", "Fila debe iniciar deseleccionada");
+  assert(!document.querySelector("#owners-detail-placeholder").hidden, "Placeholder de detalle debe estar visible inicialmente");
+  assert(document.querySelector("#owners-detail-card").hidden, "Ficha de detalle debe estar oculta");
+
+  // Click on row
+  ownerRow.click();
+  assert(ownerRow.getAttribute("aria-selected") === "true", "Fila debe marcar aria-selected=true al seleccionarse");
+  assert(ownerRow.classList.contains("is-selected"), "Fila debe tener clase is-selected");
+  assert(document.querySelector("#owners-detail-placeholder").hidden, "Placeholder debe ocultarse al seleccionar");
+  assert(!document.querySelector("#owners-detail-card").hidden, "Ficha de detalle debe mostrarse");
+  assert(document.querySelector("#owners-detail-name").textContent === "Lucia Paredes", "Debe mostrar nombre del propietario en detalle");
+  assert(document.querySelector("#owners-detail-phone").textContent === "999111222", "Debe mostrar teléfono en detalle");
+  assert(document.querySelector("#owners-detail-email").textContent === "lucia@example.test", "Debe mostrar correo en detalle");
+
+  // Selection via keyboard (Enter/Space on row)
+  ownerRow.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  assert(ownersController.hasSelectedOwner(), "Debe mantener propietario seleccionado vía teclado");
+
+  // Clear search clears selection and restores placeholder
+  document.querySelector("#clear-owner-search")?.click?.() ?? ownersController.clearSelection();
+  assert(!document.querySelector("#owners-detail-placeholder").hidden, "Limpiar debe restaurar placeholder de detalle");
+  assert(document.querySelector("#owners-detail-card").hidden, "Limpiar debe ocultar ficha de detalle");
+  passed.push("7. Selección de propietario en tabla y teclado sincroniza detalle lateral y aria-selected");
+
+  // 8. Fichas móviles disponen de botón nativo de selección accesible separado de editar
+  nextOwnerResponse = async () => ({ content: [sampleOwner], page: 0, size: 6, totalElements: 1, totalPages: 1 });
+  document.querySelector("#owner-search").value = "";
+  document.querySelector("#owner-search-form").dispatchEvent(new Event("submit", { cancelable: true }));
+  await waitFor(() => !document.querySelector("#owners-content").hidden);
+
+  const mobileSelectBtn = document.querySelector("#owners-cards .pc-owner-select-button");
+  assert(Boolean(mobileSelectBtn), "Ficha móvil debe tener botón nativo pc-owner-select-button");
+  assert(mobileSelectBtn.getAttribute("aria-label").includes("Lucia Paredes"), "Botón de selección debe tener aria-label descriptivo");
+
+  mobileSelectBtn.click();
+  assert(ownersController.hasSelectedOwner(), "Clic en botón móvil debe seleccionar el propietario");
+  assert(!document.querySelector("#owners-detail-card").hidden, "Detalle debe mostrarse tras selección móvil");
+
+  const mobileCard = document.querySelector("#owners-cards .pc-owner-card");
+  assert(mobileCard.classList.contains("is-selected"), "Tarjeta móvil debe reflejar is-selected");
+  passed.push("8. Fichas móviles disponen de botón nativo de selección accesible separado de editar");
+
+  // 9. Cambio de sesión descarta respuestas HTTP tardías y evita repoblación
+  let delayedResolve = null;
+  nextOwnerResponse = () => new Promise((resolve) => {
+    delayedResolve = resolve;
+  });
+
+  // Lanzar búsqueda que quedará demorada
+  document.querySelector("#owner-search").value = "Demorado";
+  document.querySelector("#owner-search-form").dispatchEvent(new Event("submit", { cancelable: true }));
+
+  // Cambiar identidad o reiniciar sesión inmediatamente antes de que responda
+  ownersController.sessionReady({ authorities: ["OWNER_READ"] });
+
+  assert(document.querySelector("#owners-content").hidden, "Contenido debe quedar oculto tras nueva sesión");
+  assert(document.querySelector("#owners-detail-card").hidden, "Detalle debe quedar oculto tras nueva sesión");
+
+  // Resolver la solicitud demorada de la sesión anterior
+  if (delayedResolve) {
+    delayedResolve({
+      content: [{ ...sampleOwner, firstName: "Fantasma", lastName: "Tardío" }],
+      page: 0,
+      size: 6,
+      totalElements: 1,
+      totalPages: 1
+    });
+  }
+  // Esperar un tick para asegurar que cualquier promesa pendiente se procese
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  assert(document.querySelector("#owners-content").hidden, "Respuesta tardía no debe repoblar la interfaz de la nueva sesión");
+  assert(document.querySelectorAll("#owners-table-body tr").length === 0, "No debe renderizar filas de la sesión anterior");
+  passed.push("9. Cambio de sesión descarta respuestas HTTP tardías y evita repoblación");
+
+  // 10. Visibilidad inicial de métricas (con '—') y comportamiento del aviso contextual
+  nextOwnerResponse = async () => ({ content: [], page: 0, size: 6, totalElements: 0, totalPages: 0 });
+  ownersController.sessionReady({ authorities: ["OWNER_READ", "OWNER_CREATE", "OWNER_UPDATE"] });
+  const overviewEl = document.querySelector("#owners-overview");
+  const hintEl = document.querySelector("#owners-selection-hint");
+  assert(!overviewEl.hidden, "Métricas deben ser visibles desde el estado inicial con permiso OWNER_READ");
+  assert(document.querySelector("#owners-summary-total").textContent === "—", "Total inicial debe ser '—'");
+  assert(document.querySelector("#owners-summary-phone").textContent === "—", "Teléfono inicial debe ser '—'");
+  assert(document.querySelector("#owners-summary-email").textContent === "—", "Email inicial debe ser '—'");
+  assert(document.querySelector("#owners-summary-document").textContent === "—", "Documento inicial debe ser '—'");
+  assert(hintEl.hidden === true, "Aviso contextual debe iniciar oculto");
+
+  // Activar aviso mediante openActiveContact() sin selección
+  ownersController.openActiveContact();
+  assert(hintEl.hidden === false, "openActiveContact sin selección debe hacer visible el aviso contextual");
+  await waitFor(() => document.querySelector("#owners-loading").hidden);
+
+  // Al seleccionar un propietario, el aviso debe ocultarse
+  nextOwnerResponse = async () => ({ content: [sampleOwner], page: 0, size: 6, totalElements: 1, totalPages: 1 });
+  document.querySelector("#owner-search").value = "";
+  document.querySelector("#owner-search-form").dispatchEvent(new Event("submit", { cancelable: true }));
+  await waitFor(() => !document.querySelector("#owners-content").hidden);
+  assert(document.querySelector("#owners-summary-total").textContent === "1", "Buscar debe actualizar las métricas");
+
+  // Clic en fila para seleccionar
+  document.querySelector("#owners-table-body tr").click();
+  assert(hintEl.hidden === true, "Seleccionar un propietario debe ocultar el aviso contextual");
+
+  // Limpiar restablece métricas a '—' pero las mantiene visibles
+  document.querySelector("#clear-owner-search").click();
+  assert(!overviewEl.hidden, "Limpiar debe mantener visibles las métricas");
+  assert(document.querySelector("#owners-summary-total").textContent === "—", "Limpiar debe restablecer las métricas a '—'");
+  assert(hintEl.hidden === true, "Limpiar debe mantener oculto el aviso contextual");
+  passed.push("10. Visibilidad inicial de métricas en '—', actualización en búsqueda, restablecimiento en limpiar y aviso contextual controlado");
+
+  // 11. Cerrar y reabrir formulario con una operación pendiente y recuperación del botón Guardar
+  let pendingSaveResolve = null;
+  nextOwnerResponse = () => new Promise((resolve) => {
+    pendingSaveResolve = resolve;
+  });
+
+  const saveBtn = document.querySelector("#save-owner-button");
+  const cancelBtn = document.querySelector("#cancel-owner-button");
+
+  document.querySelector("#new-owner-button").click();
+  assert(ownerDialog.open === true, "El modal de creación debe abrirse");
+  assert(saveBtn.disabled === false, "Botón Guardar debe estar habilitado al abrir");
+
+  document.querySelector("#owner-first-name").value = "Operación";
+  document.querySelector("#owner-last-name").value = "Pendiente";
+  document.querySelector("#owner-document-number").value = "12345678";
+  document.querySelector("#owner-phone").value = "999888111";
+  document.querySelector("#owner-editor-form").dispatchEvent(new Event("submit", { cancelable: true }));
+  assert(saveBtn.disabled === true, "Botón Guardar debe deshabilitarse durante el envío");
+
+  // Cancelar/cerrar modal mientras la petición sigue pendiente
+  cancelBtn.click();
+  assert(ownerDialog.open === false, "Cerrar modal debe cerrar el diálogo");
+  assert(saveBtn.disabled === false, "Cerrar modal debe rehabilitar el botón Guardar");
+
+  // Reabrir formulario para otra acción
+  document.querySelector("#new-owner-button").click();
+  assert(ownerDialog.open === true, "Reabrir modal debe abrir un nuevo diálogo limpio");
+  assert(saveBtn.disabled === false, "Nuevo diálogo debe tener botón Guardar habilitado");
+  assert(document.querySelector("#owner-first-name").value === "", "Nuevo diálogo debe tener campos limpios");
+
+  // Resolver la petición pendiente de la apertura anterior
+  if (pendingSaveResolve) {
+    pendingSaveResolve({
+      id: "old-request-id",
+      firstName: "Fantasma",
+      lastName: "Antiguo"
+    });
+  }
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  // El diálogo actual NO debe cerrarse por la respuesta de la apertura anterior
+  assert(ownerDialog.open === true, "Respuesta antigua no debe cerrar el nuevo diálogo abierto");
+  assert(saveBtn.disabled === false, "Botón Guardar debe seguir habilitado en el diálogo actual");
+  cancelBtn.click();
+  passed.push("11. Cerrar y reabrir formulario con operación pendiente no altera el nuevo formulario y recupera el botón Guardar");
+
+  // 12. Guardado exitoso y fallido después de cambiar de sesión
+  let sessionSaveResolve = null;
+  let sessionSaveReject = null;
+
+  // Caso 1: Éxito tardío tras cambiar de sesión
+  nextOwnerResponse = () => new Promise((resolve, reject) => {
+    sessionSaveResolve = resolve;
+    sessionSaveReject = reject;
+  });
+
+  document.querySelector("#new-owner-button").click();
+  document.querySelector("#owner-first-name").value = "Sesión";
+  document.querySelector("#owner-last-name").value = "Anterior";
+  document.querySelector("#owner-document-number").value = "23456789";
+  document.querySelector("#owner-phone").value = "999888222";
+  document.querySelector("#owner-editor-form").dispatchEvent(new Event("submit", { cancelable: true }));
+  assert(saveBtn.disabled === true, "Guardar debe estar deshabilitado durante el envío");
+
+  // Cambiar de sesión mientras está en vuelo
+  ownersController.sessionReady({ authorities: ["OWNER_READ"] });
+  assert(saveBtn.disabled === false, "Cambiar de sesión debe restablecer el botón Guardar");
+  assert(ownerDialog.open === false, "Cambiar de sesión debe cerrar cualquier diálogo");
+
+  // Responder con éxito tardío
+  if (sessionSaveResolve) {
+    sessionSaveResolve({
+      id: "stale-session-id",
+      firstName: "Sesión",
+      lastName: "Anterior"
+    });
+  }
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert(document.querySelector("#owner-notice").hidden === true, "Éxito de sesión anterior no debe mostrar notificación");
+
+  // Caso 2: Fallo tardío tras cambiar de sesión
+  ownersController.sessionReady({ authorities: ["OWNER_READ", "OWNER_CREATE"] });
+  nextOwnerResponse = () => new Promise((resolve, reject) => {
+    sessionSaveReject = reject;
+  });
+  document.querySelector("#new-owner-button").click();
+  document.querySelector("#owner-first-name").value = "Fallo";
+  document.querySelector("#owner-last-name").value = "Tardío";
+  document.querySelector("#owner-document-number").value = "34567890";
+  document.querySelector("#owner-phone").value = "999888333";
+  document.querySelector("#owner-editor-form").dispatchEvent(new Event("submit", { cancelable: true }));
+
+  ownersController.sessionEnded();
+  assert(saveBtn.disabled === false, "sessionEnded debe restablecer el botón Guardar");
+
+  // Responder con error tardío
+  if (sessionSaveReject) {
+    sessionSaveReject(new ApiRequestError({
+      status: 400,
+      code: "VALIDATION_FAILED",
+      message: "Error de sesión anterior"
+    }));
+  }
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert(document.querySelector("#owner-form-error").hidden === true, "Fallo tardío no debe mostrar error en formulario");
+  passed.push("12. Guardado exitoso y fallido después de cambiar de sesión no afectan la nueva sesión");
+
+  // 13. Confirmación de teléfono duplicado de una sesión anterior descartada sin invocar window.confirm
+  let duplicatePhoneReject = null;
+  ownersController.sessionReady({ authorities: ["OWNER_READ", "OWNER_CREATE"] });
+  nextOwnerResponse = () => new Promise((resolve, reject) => {
+    duplicatePhoneReject = reject;
+  });
+
+  document.querySelector("#new-owner-button").click();
+  document.querySelector("#owner-first-name").value = "Duplicado";
+  document.querySelector("#owner-last-name").value = "Teléfono";
+  document.querySelector("#owner-document-number").value = "45678901";
+  document.querySelector("#owner-phone").value = "999888777";
+  document.querySelector("#owner-editor-form").dispatchEvent(new Event("submit", { cancelable: true }));
+
+  // Cambiar de sesión antes de que responda el conflicto 409
+  ownersController.sessionReady({ authorities: ["OWNER_READ"] });
+
+  let confirmCalled = false;
+  window.confirm = () => {
+    confirmCalled = true;
+    return true;
+  };
+
+  if (duplicatePhoneReject) {
+    duplicatePhoneReject(new ApiRequestError({
+      status: 409,
+      code: "OWNER_PHONE_ALREADY_EXISTS",
+      message: "Ya existe un teléfono igual en la clínica."
+    }));
+  }
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  assert(confirmCalled === false, "Confirmación de teléfono duplicado de una sesión anterior no debe ser invocada");
+  assert(ownerDialog.open === false, "Diálogo debe permanecer cerrado");
+  passed.push("13. Confirmación de teléfono duplicado de una sesión anterior descartada sin invocar window.confirm");
 
   window.__PETCARE_TEST_RESULTS__ = {
     passed: passed.length,

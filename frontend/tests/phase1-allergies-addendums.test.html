@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fase 1 — Alergias estructuradas y Adendas clínicas</title>
+    <link rel="stylesheet" href="../assets/css/app.css">
+  </head>
+  <body>
+    <main class="container py-4">
+      <h1 class="h4 mb-2">Fase 1 — Pruebas de Alergias y Adendas clínicas</h1>
+      <p id="test-summary" class="text-secondary">Ejecutando…</p>
+      <ol id="test-results" class="mb-4"></ol>
+
+      <!-- Mínimo requerido por patients-controller.js -->
+      <div id="dashboard-home"></div>
+      <button id="patients-nav-button" type="button" hidden></button>
+      <button id="new-patient-button" type="button" hidden></button>
+      <div id="patient-notice" hidden></div>
+      <section id="patients-view" hidden>
+        <h2 id="patients-title"></h2>
+        <button id="patients-new-patient-button" type="button" hidden></button>
+        <button id="patients-back-button" type="button"></button>
+        <form id="patient-search-form"><input id="patient-search-query"><select id="patient-species-filter"></select><select id="patient-status-filter"></select><button id="patient-search-submit" type="submit"></button><button id="clear-patient-filters" type="button"></button></form>
+        <div id="patients-initial" hidden></div><div id="patients-validation" hidden></div><div id="patients-loading" hidden></div><div id="patients-forbidden" hidden></div>
+        <div id="patients-error" hidden><div id="patients-error-message"></div><button id="retry-patients" type="button"></button></div>
+        <div id="patients-empty" hidden><button id="patients-empty-clear-btn" type="button"></button></div>
+        <div id="patients-content" hidden><table><tbody id="patients-table-body"></tbody></table><div id="patients-cards"></div><div id="patients-pagination"><span id="patients-page-status"></span><button id="patients-previous-page" type="button"></button><button id="patients-next-page" type="button"></button></div></div>
+      </section>
+      <dialog id="patient-editor-dialog"><div id="patient-form-error" hidden></div><div id="patient-form-validation" hidden></div><form id="patient-editor-form"><select id="patient-owner-id"></select><input id="patient-owner-query"><button id="patient-owner-search" type="button"></button><input id="patient-name"><input id="patient-species"><input id="patient-breed"><select id="patient-sex"></select><input id="patient-birth-date"><input id="patient-color"><input id="patient-microchip"><input id="patient-sterilized" type="checkbox"><select id="patient-status"></select><button id="save-patient-button" type="submit"></button><button id="cancel-patient-button" type="button"></button></form></dialog>
+
+      <section id="patient-profile-view" hidden>
+        <h2 id="patient-profile-title"></h2><div id="patient-profile-subtitle"></div><span id="patient-profile-status-badge"></span>
+        <button id="patient-profile-edit-button" type="button" hidden></button><button id="patient-profile-back-button" type="button"></button>
+        <button id="patient-profile-new-consultation-button" type="button" hidden></button><button id="patient-profile-new-appointment-button" type="button" hidden></button>
+        <div id="patient-profile-loading" hidden></div><div id="patient-profile-forbidden" hidden></div><div id="patient-profile-not-found" hidden><p id="patient-profile-not-found-message"></p></div>
+        <div id="patient-profile-error" hidden><div id="patient-profile-error-message"></div><div id="patient-profile-error-correlation" hidden></div><button id="retry-patient-profile" type="button"></button></div>
+        <div id="patient-profile-content" hidden>
+          <div id="patient-profile-medical-alerts-banner" hidden><div id="patient-profile-allergies-row" hidden><span id="patient-profile-allergies-value"></span></div><div id="patient-profile-alerts-row" hidden><span id="patient-profile-alerts-value"></span></div></div>
+          <div id="patient-profile-no-alerts"></div>
+          <span id="patient-profile-name"></span><span id="patient-profile-species"></span><span id="patient-profile-breed"></span><span id="patient-profile-sex"></span><span id="patient-profile-birth-date"></span><span id="patient-profile-color"></span><span id="patient-profile-microchip"></span><span id="patient-profile-sterilized"></span>
+          <span id="patient-profile-owner-name"></span><span id="patient-profile-owner-document"></span><span id="patient-profile-owner-phone"></span><span id="patient-profile-owner-email"></span>
+          <span id="patient-profile-record-meta"></span><span id="patient-profile-record-history"></span>
+          <div id="patient-profile-consultations-empty"></div><div id="patient-profile-appointments-empty"></div><div id="patient-profile-vaccines-empty"></div><div id="patient-profile-prescriptions-empty"></div>
+          <div id="patient-profile-allergies-card">
+            <span id="patient-profile-allergies-count" hidden>0</span>
+            <button id="patient-allergy-add-button" type="button" hidden>+ Registrar alergia</button>
+            <div id="patient-profile-allergies-notice" hidden></div>
+            <div id="patient-profile-allergies-legacy-box" hidden><div id="patient-profile-allergies-legacy-text"></div></div>
+            <div id="patient-profile-allergies-loading" hidden></div>
+            <div id="patient-profile-allergies-error" hidden><div id="patient-profile-allergies-error-message"></div><div id="patient-profile-allergies-error-correlation" hidden></div><button id="retry-patient-allergies" type="button"></button></div>
+            <div id="patient-profile-allergies-empty" hidden>Sin alergias registradas en el expediente estructurado.</div>
+            <div id="patient-profile-allergies-list" hidden></div>
+          </div>
+        </div>
+      </section>
+      <dialog id="allergy-dialog"><h3 id="allergy-dialog-title"></h3><p id="allergy-dialog-subtitle"></p><button id="allergy-dialog-close-button" type="button"></button><div id="allergy-dialog-patient-context" hidden><span id="allergy-context-avatar"></span><span id="allergy-context-patient-name"></span></div><div id="allergy-dialog-error" hidden><div id="allergy-dialog-error-message"></div><div id="allergy-dialog-error-correlation" hidden></div></div><form id="allergy-form"><select id="allergy-type-select"><option value="MEDICAMENTO">Medicamento</option><option value="ALIMENTO">Alimento</option><option value="DESCONOCIDO">Desconocido</option></select><div id="allergy-type-error" hidden></div><select id="allergy-severity-select"><option value="DESCONOCIDA">Desconocida</option><option value="LEVE">Leve</option><option value="MODERADA">Moderada</option><option value="SEVERA">Severa</option></select><div id="allergy-severity-error" hidden></div><input id="allergy-allergen-input"><div id="allergy-allergen-error" hidden></div><input id="allergy-reaction-input"><textarea id="allergy-notes-input"></textarea><span id="allergy-notes-counter">0 / 2000</span><button id="allergy-cancel-button" type="button"></button><button id="allergy-submit-button" type="submit"><span id="allergy-submit-label"></span><span id="allergy-submit-spinner" hidden></span></button></form></dialog>
+
+      <!-- Mínimo requerido por consultation-evaluation-controller.js -->
+      <section id="consultation-evaluation-view" hidden>
+        <h2 id="consultation-evaluation-title"></h2><span id="evaluation-status-badge"></span>
+        <button id="consultation-evaluation-back-button" type="button"></button><button id="evaluation-cancel-button" type="button"></button>
+        <div id="evaluation-loading-state" hidden></div><div id="evaluation-forbidden" hidden></div><div id="evaluation-not-found" hidden></div>
+        <div id="evaluation-error" hidden><div id="evaluation-error-message"></div><div id="evaluation-error-correlation" hidden></div><button id="evaluation-retry-button" type="button"></button></div>
+        <div id="evaluation-validation" hidden><div id="evaluation-validation-message"></div></div>
+        <div id="evaluation-content-container" hidden>
+          <div id="evaluation-notice" hidden></div>
+          <div id="evaluation-context-avatar"></div><span id="evaluation-context-patient"></span><span id="evaluation-context-species"></span><span id="evaluation-context-owner"></span><span id="evaluation-context-branch"></span><span id="evaluation-context-veterinarian"></span><span id="evaluation-context-status"></span><span id="evaluation-context-submeta"></span>
+          <div id="evaluation-medical-alerts-banner" hidden><div id="evaluation-allergies-row" hidden><span id="evaluation-allergies-value"></span></div><div id="evaluation-alerts-row" hidden><span id="evaluation-alerts-value"></span></div><div id="evaluation-no-alerts"></div></div>
+          <form id="consultation-evaluation-form"><input id="evaluation-consultation-id" type="hidden"><textarea id="evaluation-reason"></textarea><span id="evaluation-reason-counter"></span><textarea id="evaluation-anamnesis"></textarea><textarea id="evaluation-physical-exam"></textarea><input id="evaluation-temperature"><input id="evaluation-weight"><input id="evaluation-heart-rate"><input id="evaluation-respiratory-rate"><input id="evaluation-crt"><input id="evaluation-mucous-membranes"><textarea id="evaluation-observations"></textarea><button id="evaluation-save-button" type="submit"><span id="evaluation-save-label"></span><span id="evaluation-save-spinner" hidden></span></button><button id="evaluation-finalize-button" type="button" hidden><span id="evaluation-finalize-label"></span><span id="evaluation-finalize-spinner" hidden></span></button></form>
+          <div id="evaluation-diagnoses-section"><span id="evaluation-diagnoses-counter">0</span><button id="diagnosis-add-button" type="button" hidden></button><div id="evaluation-diagnoses-loading" hidden></div><div id="evaluation-diagnoses-empty"></div><div id="evaluation-diagnoses-list" hidden></div></div>
+          <div id="evaluation-prescriptions-section"><span id="evaluation-prescriptions-counter">0</span><button id="prescription-add-button" type="button" hidden></button><div id="evaluation-prescriptions-loading" hidden></div><div id="evaluation-prescriptions-empty"></div><div id="evaluation-prescriptions-list" hidden></div></div>
+          <div id="evaluation-addendums-section">
+            <span id="evaluation-addendums-counter">0</span>
+            <button id="addendum-add-button" type="button" hidden>+ Registrar adenda</button>
+            <div id="addendum-notice" hidden></div>
+            <div id="evaluation-addendums-empty">Sin adendas registradas en esta consulta.</div>
+            <div id="evaluation-addendums-list" hidden></div>
+          </div>
+        </div>
+      </section>
+      <dialog id="addendum-dialog"><h3 id="addendum-dialog-title"></h3><button id="addendum-dialog-close-button" type="button"></button><div id="addendum-dialog-error" hidden><div id="addendum-dialog-error-message"></div><div id="addendum-dialog-error-correlation" hidden></div></div><form id="addendum-form"><input id="addendum-reason-input"><div id="addendum-reason-error" hidden></div><textarea id="addendum-content-input"></textarea><span id="addendum-content-counter">0 / 4000</span><div id="addendum-content-error" hidden></div><button id="addendum-cancel-button" type="button"></button><button id="addendum-submit-button" type="submit"><span id="addendum-submit-spinner" hidden></span></button></form></dialog>
+    </main>
+
+    <script type="module">
+      import { run } from "./phase1-allergies-addendums.test.js";
+      run();
+    </script>
+  </body>
+</html>

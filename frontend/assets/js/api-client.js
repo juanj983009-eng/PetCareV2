@@ -18,13 +18,22 @@ export class ApiRequestError extends Error {
 export async function requestJson(input, options = {}) {
   const { useAccessToken = true, ...fetchOptions } = options;
   const accessToken = useAccessToken ? getAccessToken() : null;
+  const isPlainObjectBody = fetchOptions.body !== null
+    && typeof fetchOptions.body === "object"
+    && !(fetchOptions.body instanceof FormData)
+    && !(fetchOptions.body instanceof Blob)
+    && !(fetchOptions.body instanceof URLSearchParams)
+    && !(fetchOptions.body instanceof ArrayBuffer);
+  const requestBody = isPlainObjectBody ? JSON.stringify(fetchOptions.body) : fetchOptions.body;
   let response;
   try {
     response = await fetch(input, {
       ...fetchOptions,
+      ...(requestBody !== undefined ? { body: requestBody } : {}),
       headers: {
         Accept: "application/json",
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        ...(typeof requestBody === "string" ? { "Content-Type": "application/json" } : {}),
         ...(fetchOptions.headers ?? {})
       }
     });
@@ -73,6 +82,59 @@ export async function requestJson(input, options = {}) {
     });
   }
   return body;
+}
+
+export async function requestBlob(input, options = {}) {
+  const { useAccessToken = true, ...fetchOptions } = options;
+  const accessToken = useAccessToken ? getAccessToken() : null;
+  let response;
+  try {
+    response = await fetch(input, {
+      ...fetchOptions,
+      headers: {
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        ...(fetchOptions.headers ?? {})
+      }
+    });
+  } catch {
+    throw new ApiRequestError({
+      kind: "NETWORK",
+      code: "NETWORK_ERROR",
+      message: "No fue posible conectar con el servidor."
+    });
+  }
+
+  if (!response.ok) {
+    const body = await parseJsonBody(response);
+    const error = isApiError(body)
+      ? new ApiRequestError({
+          kind: "HTTP",
+          status: response.status,
+          code: body.code,
+          message: body.message,
+          fieldErrors: body.fieldErrors,
+          correlationId: body.correlationId
+        })
+      : new ApiRequestError({
+          kind: "INVALID_RESPONSE",
+          status: response.status,
+          code: "INVALID_ERROR_RESPONSE",
+          message: "No se pudo descargar el documento clínico.",
+          correlationId: correlationIdFrom(response)
+        });
+    rejectStoredSession(response.status, useAccessToken, accessToken, error);
+    throw error;
+  }
+
+  const blob = await response.blob();
+  const disp = response.headers.get("Content-Disposition") || "";
+  const match = disp.match(/filename\*?=(?:UTF-8'')?"?([^";\r\n]+)"?/i);
+  const filename = match ? decodeURIComponent(match[1]) : "documento-clinico";
+  return {
+    blob,
+    filename,
+    contentType: response.headers.get("Content-Type") || blob.type || "application/octet-stream"
+  };
 }
 
 export function setAccessToken(token) {

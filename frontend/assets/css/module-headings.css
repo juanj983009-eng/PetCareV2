@@ -1,53 +1,56 @@
 /* Shared visual hierarchy for clinical module headers. The Home welcome card is a hero, not a module title. */
-#dashboard-view :is(#appointments-view, #patients-view, #owners-view, #users-view, #roles-view, #patient-profile-view, #consultation-evaluation-view) .pc-module-title {
+#dashboard-view :is(#appointments-view, #patients-view, #owners-view, #users-view, #roles-view, #consultation-evaluation-view, #account-view) .pc-module-title {
   margin: 0 0 .55rem !important;
-  color: #073e2c !important;
-  font: 700 clamp(1.75rem, 2.45vw, 2.2rem)/1.15 'Source Sans 3', 'Segoe UI', sans-serif !important;
+  color: var(--pc-text, #17233C) !important;
+  font: 700 clamp(1.75rem, 2.45vw, 2.2rem)/1.15 'Plus Jakarta Sans', var(--bs-font-sans-serif) !important;
   letter-spacing: -.025em;
   text-wrap: balance;
 }
 
-#dashboard-view #patient-profile-view .pc-module-title { margin-bottom: 0 !important; }
-
-#dashboard-view :is(#appointments-back-button, #patients-back-button, #owners-back-button, #users-back-button, #roles-back-button, #patient-profile-back-button, #consultation-evaluation-back-button) {
+#dashboard-view :is(#appointments-back-button, #patients-back-button, #owners-back-button, #users-back-button, #roles-back-button, #consultation-evaluation-back-button) {
   min-height: 30px;
   margin: 0 0 .65rem !important;
   padding: 0 !important;
   border: 0;
-  color: #0a5840 !important;
+  color: var(--pc-primary, #2450F5) !important;
   background: transparent;
-  font: 600 .85rem/1.35 'Source Sans 3', 'Segoe UI', sans-serif;
+  font: 600 .85rem/1.35 'Plus Jakarta Sans', var(--bs-font-sans-serif);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-#dashboard-view :is(#appointments-back-button, #patients-back-button, #owners-back-button, #users-back-button, #roles-back-button, #patient-profile-back-button, #consultation-evaluation-back-button):focus-visible,
-#dashboard-view :is(#appointments-title, #patients-title, #owners-title, #users-title, #roles-title, #patient-profile-title, #consultation-evaluation-title):focus-visible {
-  outline: 2px solid #0e7664;
+#dashboard-view :is(#appointments-back-button, #patients-back-button, #owners-back-button, #users-back-button, #roles-back-button, #consultation-evaluation-back-button):focus-visible,
+#dashboard-view :is(#appointments-title, #patients-title, #owners-title, #users-title, #roles-title, #consultation-evaluation-title, #account-view-title):focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
   outline-offset: 3px;
   border-radius: 4px;
 }
 
 #dashboard-view :is(#appointments-view, #patients-view, #owners-view, #users-view, #roles-view, #consultation-evaluation-view) :is(.pc-agenda-hero-copy, .pc-patient-search-hero, .pc-owner-hero-copy, .pc-module-hero) p.text-secondary,
 #dashboard-view #appointments-view .pc-agenda-hero-copy > p {
-  color: #3c6252 !important;
-  font: 400 .95rem/1.45 'Source Sans 3', 'Segoe UI', sans-serif;
+  color: var(--pc-text-muted, #667085) !important;
+  font: 400 .95rem/1.45 'Plus Jakarta Sans', var(--bs-font-sans-serif);
 }
 
 #dashboard-view :is(#users-view, #roles-view, #consultation-evaluation-view) .pc-module-hero {
   min-height: 152px;
   padding: 16px 20px;
-  border: 1px solid #fff;
-  border-radius: var(--pc-radius-2xl, 18px);
-  background: linear-gradient(112deg, #f8fcfa 5%, #e5f4ed 72%, #d6ebdf);
+  border: 1px solid var(--pc-border, #E5EAF4);
+  border-radius: var(--pc-radius-lg, 16px);
+  background: var(--pc-surface, #FFFFFF);
+  box-shadow: var(--pc-shadow-card, 0 2px 8px rgba(23, 35, 60, 0.05));
 }
 
 @media (max-width: 767.98px) {
-  #dashboard-view :is(#appointments-view, #patients-view, #owners-view, #users-view, #roles-view, #patient-profile-view, #consultation-evaluation-view) .pc-module-title {
+  #dashboard-view :is(#appointments-view, #patients-view, #owners-view, #users-view, #roles-view, #patient-profile-view, #consultation-evaluation-view, #account-view) .pc-module-title {
     font-size: 1.75rem !important;
   }
   #dashboard-view :is(#users-view, #roles-view, #consultation-evaluation-view) .pc-module-hero {
     min-height: 0;
     padding: 14px;
   }
+}
+
+#dashboard-view #account-view #account-view-title {
+  font-size: 1.25rem !important;
 }

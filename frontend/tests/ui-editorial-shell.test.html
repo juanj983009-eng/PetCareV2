@@ -55,6 +55,7 @@
       </section>
 
       <section id="dashboard-view" hidden>
+        <a href="#editorial-body" class="pc-skip-link" id="skip-to-content">Saltar al contenido</a>
         <header>
           <button id="mobile-nav-toggle" type="button" aria-controls="editorial-offcanvas-nav" aria-expanded="false">Menú</button>
           <span id="header-clinic-name">PetCare Enterprise</span>
@@ -64,19 +65,45 @@
         <div id="mobile-nav-backdrop" hidden></div>
         <nav id="editorial-offcanvas-nav" class="pc-shell-nav" aria-label="Navegación principal">
           <button id="mobile-nav-close" type="button">Cerrar</button>
-          <button id="dashboard-nav-button" type="button" aria-current="page">Resumen de sesión</button>
-          <button id="users-nav-button" type="button" hidden>Gestionar usuarios</button>
-          <button id="roles-nav-button" type="button" hidden>Roles y permisos</button>
-          <button id="owners-nav-button" type="button" hidden>Buscar propietarios</button>
+
+
+
+
+
+
+
+          <div class="pc-shell-nav-list">
+            <div id="sidebar-group-home" class="pc-nav-group" data-nav-group="home" hidden>
+              <button id="dashboard-nav-button" class="btn pc-nav-btn pc-nav-main-btn" type="button" aria-current="page" data-subnav="home-summary">Inicio</button>
+            </div>
+            <div id="sidebar-group-appointments" class="pc-nav-group" data-nav-group="appointments" hidden>
+              <button id="appointments-nav-button" class="btn pc-nav-btn pc-nav-main-btn" type="button" data-subnav="appointments-schedule" hidden>Agenda</button>
+            </div>
+            <div id="sidebar-group-patients" class="pc-nav-group" data-nav-group="patients" hidden>
+              <button id="patients-nav-button" class="btn pc-nav-btn pc-nav-main-btn" type="button" data-subnav="patients-directory" hidden>Pacientes</button>
+            </div>
+            <div id="sidebar-group-owners" class="pc-nav-group" data-nav-group="owners" hidden>
+              <button id="owners-nav-button" class="btn pc-nav-btn pc-nav-main-btn" type="button" data-subnav="owners-directory" hidden>Propietarios</button>
+            </div>
+            <div id="sidebar-group-administration" class="pc-nav-group" data-nav-group="administration" hidden>
+              <button id="admin-nav-button" class="btn pc-nav-btn pc-nav-main-btn" type="button" data-subnav="admin-main" hidden>Administración</button>
+              <button id="users-nav-button" type="button" hidden tabindex="-1" aria-hidden="true"></button>
+              <button id="roles-nav-button" type="button" hidden tabindex="-1" aria-hidden="true"></button>
+            </div>
+            <div id="sidebar-group-inventory" class="pc-nav-group" data-nav-group="inventory" hidden>
+              <button id="products-nav-button" class="btn pc-nav-btn pc-nav-main-btn" type="button" data-subnav="inventory-stocks" hidden>Inventario</button>
+            </div>
+          </div>
           <button id="logout-button" type="button">Cerrar sesión</button>
         </nav>
 
-        <div id="dashboard-home">
+        <div id="editorial-body" class="pc-editorial-body" role="region" aria-label="Contenido de la clínica" tabindex="-1">
+          <div id="dashboard-home" data-home-page="summary">
           <div id="home-quick-actions">
             <button id="home-new-owner-button" type="button" hidden>+ Registrar propietario</button>
             <button id="home-new-patient-button" type="button" hidden>+ Registrar paciente</button>
           </div>
-          <div id="authority-list"></div>
+          <section id="products-view" hidden><button id="tab-branch-stocks" aria-selected="true">Existencias</button><button id="tab-products-catalog" aria-selected="false">Catálogo</button><button id="new-stock-entry-button" hidden>Entrada</button></section><div id="authority-list"></div>
           <div id="home-card-appointments">
             <button id="home-action-appointments" type="button">Abrir agenda</button>
           </div>
@@ -89,6 +116,10 @@
           <div id="home-card-users">
             <button id="home-action-users" type="button">Gestionar personal</button>
           </div>
+          <div id="home-agenda-metrics" data-home-page-content="summary" tabindex="-1"></div>
+          <div id="home-appointments-panel" data-home-page-content="agenda" tabindex="-1"></div>
+          <div id="home-activity-card" data-home-page-content="activity" tabindex="-1"></div>
+          <div id="home-inventory-alerts-card" data-home-page-content="alerts" tabindex="-1"></div>
         </div>
 
         <section id="users-view" hidden>
@@ -107,6 +138,23 @@
           <div id="users-loading" hidden></div><div id="users-empty" hidden></div>
           <div id="users-error" hidden><p id="users-error-message"></p><p id="users-error-correlation" hidden></p><button id="retry-users-list" type="button">Reintentar</button></div>
           <div id="users-content" hidden><table><tbody id="users-table-body"></tbody></table><div id="users-cards"></div></div>
+          <aside id="users-detail-panel" aria-label="Detalle del usuario">
+            <div id="users-detail-placeholder">
+              <p>Selecciona un usuario del directorio</p>
+            </div>
+            <div id="users-detail-card" hidden>
+              <span id="users-detail-id"></span>
+              <span id="users-detail-avatar"></span>
+              <h3 id="users-detail-name"></h3>
+              <p id="users-detail-email"></p>
+              <span id="users-detail-status-badge"></span>
+              <span id="users-detail-role"></span>
+              <span id="users-detail-branch"></span>
+              <span id="users-detail-created"></span>
+              <button id="users-detail-edit-button" type="button">Editar usuario</button>
+              <button id="users-detail-status-button" type="button">Desactivar</button>
+            </div>
+          </aside>
           <button id="users-previous-page" type="button">Anterior</button><button id="users-next-page" type="button">Siguiente</button><p id="users-page-status"></p>
         </section>
 
@@ -120,6 +168,9 @@
         </section>
 
         <section id="owners-view" hidden>
+          <div id="owners-selection-hint" role="status" class="alert alert-info" hidden>
+            Selecciona un propietario del directorio para consultar o editar sus datos de contacto.
+          </div>
           <button id="owners-back-button" type="button">Volver</button>
           <h2 id="owners-title" tabindex="-1">Buscar propietarios</h2>
           <button id="new-patient-button" type="button" hidden>Nuevo paciente</button>
@@ -135,6 +186,7 @@
           <div id="owners-loading" hidden></div><div id="owners-empty" hidden></div><div id="owners-error" hidden><p id="owners-error-message"></p><button id="retry-owners" type="button">Reintentar</button></div>
           <div id="owners-content" hidden><div id="owners-cards"></div><table><tbody id="owners-table-body"></tbody></table><button id="owners-previous-page" type="button">Anterior</button><p id="owners-page-status"></p><button id="owners-next-page" type="button">Siguiente</button></div>
         </section>
+        </div>
       </section>
 
       <dialog id="user-editor-dialog">

@@ -27,22 +27,31 @@ record ConsultationResponse(
         ClinicalDetails clinicalDetails,
         List<DiagnosisResponse> diagnoses,
         List<PrescriptionResponse> prescriptions,
+        List<ConsultationAddendumResponse> addendums,
         Instant createdAt,
         Instant updatedAt,
         Instant finalizedAt) {
 
     static ConsultationResponse from(ConsultationSummary summary) {
-        return from(summary, List.of(), List.of());
+        return from(summary, List.of(), List.of(), List.of());
     }
 
     static ConsultationResponse from(ConsultationSummary summary, List<DiagnosisResponse> diagnoses) {
-        return from(summary, diagnoses, List.of());
+        return from(summary, diagnoses, List.of(), List.of());
     }
 
     static ConsultationResponse from(
             ConsultationSummary summary,
             List<DiagnosisResponse> diagnoses,
             List<PrescriptionResponse> prescriptions) {
+        return from(summary, diagnoses, prescriptions, List.of());
+    }
+
+    static ConsultationResponse from(
+            ConsultationSummary summary,
+            List<DiagnosisResponse> diagnoses,
+            List<PrescriptionResponse> prescriptions,
+            List<ConsultationAddendumResponse> addendums) {
         return new ConsultationResponse(
                 summary.id(),
                 summary.appointmentId(),
@@ -63,6 +72,7 @@ record ConsultationResponse(
                 summary.clinicalDetails(),
                 diagnoses != null ? diagnoses : List.of(),
                 prescriptions != null ? prescriptions : List.of(),
+                addendums != null ? addendums : List.of(),
                 summary.createdAt(),
                 summary.updatedAt(),
                 summary.finalizedAt());

@@ -1,0 +1,8 @@
+# Desarrollo local: Nginx sirve directamente los archivos del workspace.
+# Tras levantar este override una vez, los cambios en frontend/ aparecen al
+# recargar el navegador; no se requiere reconstruir la imagen.
+services:
+  frontend:
+    volumes:
+      - ./frontend/index.html:/usr/share/nginx/html/index.html:ro
+      - ./frontend/assets:/usr/share/nginx/html/assets:ro

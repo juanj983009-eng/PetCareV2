@@ -2187,6 +2187,614 @@ test("38. F04: Ausencia de regresiones en F03 (búsqueda remota y modal de entra
   }
 });
 
+test("39. REDISEÑO-06: Paginación a 6 registros por página (size=6 en petición)", async () => {
+  let capturedUrl = "";
+  const client = {
+    async requestJson(url) {
+      capturedUrl = url;
+      if (url === "/api/v1/inventory/branches") {
+        return [{ id: "b1", name: "Sede Central", active: true }];
+      }
+      return {
+        content: [],
+        page: 0,
+        size: 6,
+        totalElements: 0,
+        totalPages: 0,
+        summary: { totalProducts: 0, normalStock: 0, lowStock: 0, criticalStock: 0, outOfStock: 0, withoutInventory: 0, nearExpiry: 0, expired: 0 }
+      };
+    }
+  };
+  const controller = createProductsController({ document, client });
+  try {
+    controller.sessionReady({ authorities: ["INVENTORY_READ"] });
+    controller.open();
+    await controller.loadBranches();
+    const branchFilter = document.querySelector("#stock-branch-filter");
+    branchFilter.value = "b1";
+    await controller.searchStocks(0);
+    assert(capturedUrl.includes("size=6"), `La petición a la API debe incluir size=6, recibido: ${capturedUrl}`);
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("40. REDISEÑO-06: Indicadores muestran '—' antes de disponer de datos o en error, y números solo tras response.summary", async () => {
+  let shouldFail = false;
+  const client = {
+    async requestJson(url) {
+      if (url === "/api/v1/inventory/branches") {
+        return [{ id: "b1", name: "Sede Central", active: true }];
+      }
+      if (shouldFail) {
+        throw new Error("Simulated network failure");
+      }
+      return {
+        content: [{
+          id: "p1", name: "Amoxicilina", sku: "MED-001", category: "Antibióticos", type: "MEDICAMENTO",
+          currentStock: 5, minimumStock: 10, unitOfMeasure: "frascos", requiresBatch: false,
+          stockStatus: "CRITICO", expirationStatus: "NO_APLICA", hasInventoryRecord: true
+        }],
+        page: 0,
+        size: 6,
+        totalElements: 1,
+        totalPages: 1,
+        summary: { totalProducts: 15, normalStock: 8, lowStock: 3, criticalStock: 2, outOfStock: 1, withoutInventory: 1, nearExpiry: 2, expired: 1 }
+      };
+    }
+  };
+  const controller = createProductsController({ document, client });
+  try {
+    controller.sessionReady({ authorities: ["INVENTORY_READ"] });
+    controller.open();
+    // Estado inicial: deben ser '—'
+    assert(document.querySelector("#stock-kpi-total").textContent === "—", "Total KPI debe ser '—' antes de buscar");
+    assert(document.querySelector("#stock-kpi-critical").textContent === "—", "Critical KPI debe ser '—' antes de buscar");
+    assert(document.querySelector("#stock-alerts-critical-count").textContent === "—", "Alerts critical count debe ser '—' antes de buscar");
+
+    await controller.loadBranches();
+    document.querySelector("#stock-branch-filter").value = "b1";
+    await controller.searchStocks(0);
+
+    // Tras response.summary: deben mostrar los números reales de summary
+    assert(document.querySelector("#stock-kpi-total").textContent === "15", "Total KPI debe ser 15 tras summary");
+    assert(document.querySelector("#stock-kpi-critical").textContent === "2", "Critical KPI debe ser 2 tras summary");
+    assert(document.querySelector("#stock-alerts-critical-count").textContent === "2", "Alerts critical count debe ser 2 tras summary");
+
+    // En caso de error: debe volver a '—' y nunca mostrar 0
+    shouldFail = true;
+    await controller.searchStocks(0);
+    assert(document.querySelector("#stock-kpi-total").textContent === "—", "Total KPI debe restablecerse a '—' en error");
+    assert(document.querySelector("#stock-kpi-critical").textContent === "—", "Critical KPI debe restablecerse a '—' en error");
+    assert(document.querySelector("#stock-alerts-critical-count").textContent === "—", "Alerts critical count debe restablecerse a '—' en error");
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("41. REDISEÑO-06: Panel de alertas operativas conmuta estado vacío/activo según summary", async () => {
+  let summaryMode = "empty";
+  const client = {
+    async requestJson(url) {
+      if (url === "/api/v1/inventory/branches") {
+        return [{ id: "b1", name: "Sede Central", active: true }];
+      }
+      if (summaryMode === "empty") {
+        return {
+          content: [],
+          page: 0,
+          size: 6,
+          totalElements: 0,
+          totalPages: 0,
+          summary: { totalProducts: 10, normalStock: 10, lowStock: 0, criticalStock: 0, outOfStock: 0, withoutInventory: 0, nearExpiry: 0, expired: 0 }
+        };
+      }
+      return {
+        content: [],
+        page: 0,
+        size: 6,
+        totalElements: 0,
+        totalPages: 0,
+        summary: { totalProducts: 10, normalStock: 5, lowStock: 2, criticalStock: 2, outOfStock: 1, withoutInventory: 0, nearExpiry: 1, expired: 1 }
+      };
+    }
+  };
+  const controller = createProductsController({ document, client });
+  try {
+    controller.sessionReady({ authorities: ["INVENTORY_READ"] });
+    controller.open();
+    await controller.loadBranches();
+    document.querySelector("#stock-branch-filter").value = "b1";
+
+    // 1. Sin alertas operativas (critical=0, nearExpiry=0, expired=0)
+    await controller.searchStocks(0);
+    const emptyBox = document.querySelector("#stock-alerts-empty-box");
+    const activeBox = document.querySelector("#stock-alerts-active-box");
+    assert(!emptyBox.hidden, "Empty box de alertas debe estar visible cuando no hay alertas");
+    assert(activeBox.hidden, "Active box de alertas debe estar oculto cuando no hay alertas");
+
+    // 2. Con alertas activas (critical=2, nearExpiry=1, expired=1)
+    summaryMode = "active";
+    await controller.searchStocks(0);
+    assert(emptyBox.hidden, "Empty box de alertas debe estar oculto cuando hay alertas");
+    assert(!activeBox.hidden, "Active box de alertas debe estar visible cuando hay alertas");
+    assert(document.querySelector("#stock-alerts-critical-count").textContent === "2", "Badge crítico en panel debe ser 2");
+    assert(document.querySelector("#stock-alerts-near-expiry-count").textContent === "1", "Badge por vencer en panel debe ser 1");
+    assert(document.querySelector("#stock-alerts-expired-count").textContent === "1", "Badge vencido en panel debe ser 1");
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("42. REDISEÑO-06: Descarte de respuestas tardías al cambiar de sucursal durante petición en vuelo", async () => {
+  let resolveBranch1;
+  const client = {
+    async requestJson(url) {
+      if (url === "/api/v1/inventory/branches") {
+        return [
+          { id: "b1", name: "Sede 1", active: true },
+          { id: "b2", name: "Sede 2", active: true }
+        ];
+      }
+      if (url.includes("branchId=b1")) {
+        return new Promise((resolve) => {
+          resolveBranch1 = () => resolve({
+            content: [{ id: "p1", name: "Producto Sede 1", sku: "P-1", category: "A", type: "MEDICAMENTO", currentStock: 1, minimumStock: 1, requiresBatch: false, stockStatus: "NORMAL", expirationStatus: "NO_APLICA", hasInventoryRecord: true }],
+            page: 0,
+            size: 6,
+            totalElements: 1,
+            totalPages: 1,
+            summary: { totalProducts: 1, normalStock: 1, lowStock: 0, criticalStock: 0, outOfStock: 0, withoutInventory: 0, nearExpiry: 0, expired: 0 }
+          });
+        });
+      }
+      if (url.includes("branchId=b2")) {
+        return {
+          content: [{ id: "p2", name: "Producto Sede 2", sku: "P-2", category: "B", type: "MEDICAMENTO", currentStock: 2, minimumStock: 1, requiresBatch: false, stockStatus: "NORMAL", expirationStatus: "NO_APLICA", hasInventoryRecord: true }],
+          page: 0,
+          size: 6,
+          totalElements: 1,
+          totalPages: 1,
+          summary: { totalProducts: 2, normalStock: 2, lowStock: 0, criticalStock: 0, outOfStock: 0, withoutInventory: 0, nearExpiry: 0, expired: 0 }
+        };
+      }
+      return { content: [] };
+    }
+  };
+  const controller = createProductsController({ document, client });
+  try {
+    controller.sessionReady({ authorities: ["INVENTORY_READ"] });
+    controller.open();
+    await controller.loadBranches();
+    const branchFilter = document.querySelector("#stock-branch-filter");
+
+    // Iniciar búsqueda en Sede 1 (se queda en vuelo)
+    branchFilter.value = "b1";
+    const p1Promise = controller.searchStocks(0);
+
+    // Cambiar inmediatamente a Sede 2 y buscar
+    branchFilter.value = "b2";
+    await controller.searchStocks(0);
+
+    assert(document.querySelector("#stock-kpi-total").textContent === "2", "Debe mostrar resumen de Sede 2 (2 productos)");
+
+    // Resolver la petición vieja de Sede 1
+    resolveBranch1();
+    await p1Promise;
+
+    // Comprobar que no sobrescribió los datos de Sede 2
+    assert(document.querySelector("#stock-kpi-total").textContent === "2", "Respuesta tardía de Sede 1 no debe sobrescribir Sede 2");
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("43. REDISEÑO-06: Independencia estricta de permisos PRODUCT_READ, PRODUCT_CREATE, INVENTORY_READ, INVENTORY_ENTRY", async () => {
+  const client = {
+    async requestJson(url) {
+      if (url === "/api/v1/inventory/branches") return [{ id: "b1", name: "Sede 1", active: true }];
+      return {
+        content: [{ id: "p1", productId: "p1", name: "Producto 1", sku: "P-1", category: "A", type: "MEDICAMENTO", currentStock: 1, minimumStock: 1, requiresBatch: false, stockStatus: "NORMAL", expirationStatus: "NO_APLICA", hasInventoryRecord: true }],
+        page: 0,
+        size: 6,
+        totalElements: 1,
+        totalPages: 1,
+        summary: { totalProducts: 1, normalStock: 1, lowStock: 0, criticalStock: 0, outOfStock: 0, withoutInventory: 0, nearExpiry: 0, expired: 0 }
+      };
+    }
+  };
+  const controller = createProductsController({ document, client });
+  try {
+    // 1. Solo INVENTORY_READ (sin INVENTORY_ENTRY ni PRODUCT_CREATE)
+    controller.sessionReady({ authorities: ["INVENTORY_READ"] });
+    controller.open();
+    await controller.loadBranches();
+    document.querySelector("#stock-branch-filter").value = "b1";
+    await controller.searchStocks(0);
+
+    const newProductBtn = document.querySelector("#new-product-button");
+    const newEntryBtn = document.querySelector("#new-stock-entry-button");
+    const rowEntryBtn = document.querySelector(".pc-stock-entry-row-btn");
+
+    assert(newProductBtn.hidden, "Botón nuevo producto debe estar oculto sin PRODUCT_CREATE");
+    assert(newEntryBtn.hidden, "Botón nueva entrada debe estar oculto sin INVENTORY_ENTRY");
+    assert(!rowEntryBtn, "Botón de acción en fila no debe existir sin INVENTORY_ENTRY");
+
+    // 2. Con INVENTORY_ENTRY: botón de cabecera y botón en fila deben mostrarse
+    controller.sessionEnded();
+    controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+    controller.open();
+    await controller.loadBranches();
+    document.querySelector("#stock-branch-filter").value = "b1";
+    await controller.searchStocks(0);
+
+    const newEntryBtn2 = document.querySelector("#new-stock-entry-button");
+    const rowEntryBtn2 = document.querySelector(".pc-stock-entry-row-btn");
+    assert(!newEntryBtn2.hidden, "Botón nueva entrada debe estar visible con INVENTORY_ENTRY");
+    assert(rowEntryBtn2 !== null, "Botón de acción en fila debe estar presente con INVENTORY_ENTRY");
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("44. REDISEÑO-06: Panel de alertas se activa ante stock bajo únicamente (sin críticos ni vencidos)", async () => {
+  const client = {
+    async requestJson(url) {
+      if (url === "/api/v1/inventory/branches") return [{ id: "b1", name: "Sede Central", active: true }];
+      return {
+        content: [{ id: "p-low", productId: "p-low", name: "Producto Bajo", sku: "P-LOW", category: "A", type: "MEDICAMENTO", unitOfMeasure: "Caja", currentStock: 2, minimumStock: 10, requiresBatch: false, stockStatus: "BAJO", expirationStatus: "NO_APLICA", hasInventoryRecord: true }],
+        page: 0,
+        size: 6,
+        totalElements: 1,
+        totalPages: 1,
+        summary: { totalProducts: 1, normalStock: 0, lowStock: 1, criticalStock: 0, outOfStock: 0, withoutInventory: 0, nearExpiry: 0, expired: 0 }
+      };
+    }
+  };
+  const controller = createProductsController({ document, client });
+  try {
+    controller.sessionReady({ authorities: ["INVENTORY_READ"] });
+    controller.open();
+    await controller.loadBranches();
+    document.querySelector("#stock-branch-filter").value = "b1";
+    await controller.searchStocks(0);
+
+    const activeBox = document.querySelector("#stock-alerts-active-box");
+    const emptyBox = document.querySelector("#stock-alerts-empty-box");
+    const unavailableBox = document.querySelector("#stock-alerts-unavailable-box");
+
+    assert(!activeBox.hidden, "Panel de alertas debe activarse cuando hay stock bajo");
+    assert(emptyBox.hidden, "Caja 'sin alertas' debe estar oculta si hay stock bajo");
+    assert(unavailableBox.hidden, "Caja 'no disponible' debe estar oculta con respuesta válida");
+    assert(document.querySelector("#stock-kpi-low").textContent === "1", "KPI Stock bajo debe mostrar 1");
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("45. REDISEÑO-06: Panel de alertas se activa ante stock agotado únicamente (sin críticos ni vencidos)", async () => {
+  const client = {
+    async requestJson(url) {
+      if (url === "/api/v1/inventory/branches") return [{ id: "b1", name: "Sede Central", active: true }];
+      return {
+        content: [{ id: "p-out", productId: "p-out", name: "Producto Agotado", sku: "P-OUT", category: "A", type: "INSUMO", unitOfMeasure: "Unidad", currentStock: 0, minimumStock: 5, requiresBatch: false, stockStatus: "AGOTADO", expirationStatus: "NO_APLICA", hasInventoryRecord: true }],
+        page: 0,
+        size: 6,
+        totalElements: 1,
+        totalPages: 1,
+        summary: { totalProducts: 1, normalStock: 0, lowStock: 0, criticalStock: 0, outOfStock: 1, withoutInventory: 0, nearExpiry: 0, expired: 0 }
+      };
+    }
+  };
+  const controller = createProductsController({ document, client });
+  try {
+    controller.sessionReady({ authorities: ["INVENTORY_READ"] });
+    controller.open();
+    await controller.loadBranches();
+    document.querySelector("#stock-branch-filter").value = "b1";
+    await controller.searchStocks(0);
+
+    const activeBox = document.querySelector("#stock-alerts-active-box");
+    const emptyBox = document.querySelector("#stock-alerts-empty-box");
+    const unavailableBox = document.querySelector("#stock-alerts-unavailable-box");
+
+    assert(!activeBox.hidden, "Panel de alertas debe activarse cuando hay stock agotado");
+    assert(emptyBox.hidden, "Caja 'sin alertas' debe estar oculta si hay stock agotado");
+    assert(unavailableBox.hidden, "Caja 'no disponible' debe estar oculta con respuesta válida");
+    assert(document.querySelector("#stock-kpi-out").textContent === "1", "KPI Stock agotado debe mostrar 1");
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("46. REDISEÑO-06: Estado de error y estado inicial muestran alertas no disponibles (nunca 'sin alertas')", async () => {
+  const client = {
+    async requestJson(url) {
+      if (url === "/api/v1/inventory/branches") return [{ id: "b1", name: "Sede Central", active: true }];
+      throw new Error("Falla de red simulada en inventario");
+    }
+  };
+  const controller = createProductsController({ document, client });
+  try {
+    controller.sessionReady({ authorities: ["INVENTORY_READ"] });
+    controller.open();
+
+    const unavailableBox = document.querySelector("#stock-alerts-unavailable-box");
+    const emptyBox = document.querySelector("#stock-alerts-empty-box");
+    const activeBox = document.querySelector("#stock-alerts-active-box");
+
+    // 1. Estado inicial antes de consultar
+    assert(!unavailableBox.hidden, "Estado inicial debe mostrar alertas no disponibles");
+    assert(emptyBox.hidden, "Estado inicial no debe afirmar 'sin alertas'");
+    assert(activeBox.hidden, "Estado inicial no debe tener alertas activas");
+    assert(document.querySelector("#stock-kpi-total").textContent === "—", "KPI total debe ser — en estado inicial");
+
+    // 2. Estado de error tras fallar la petición
+    await controller.loadBranches();
+    document.querySelector("#stock-branch-filter").value = "b1";
+    await controller.searchStocks(0);
+
+    assert(!unavailableBox.hidden, "Ante error debe mostrar alertas no disponibles");
+    assert(emptyBox.hidden, "Ante error nunca debe mostrar 'sin alertas'");
+    assert(activeBox.hidden, "Ante error no debe mostrar alertas activas");
+    assert(document.querySelector("#stock-kpi-total").textContent === "—", "KPIs deben mantenerse en — ante error");
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("47. REDISEÑO-06: Estado de carga y cambio de sede no muestra alertas previas como de la nueva sede", async () => {
+  let resolveBranch2;
+  const branch2Promise = new Promise((resolve) => {
+    resolveBranch2 = resolve;
+  });
+
+  const client = {
+    async requestJson(url) {
+      if (url === "/api/v1/inventory/branches") {
+        return [
+          { id: "b1", name: "Sede Central", active: true },
+          { id: "b2", name: "Sede Norte", active: true }
+        ];
+      }
+      if (url.includes("branchId=b1")) {
+        return {
+          content: [{ id: "p1", productId: "p1", name: "P1", sku: "SKU1", category: "A", type: "MEDICAMENTO", unitOfMeasure: "Frasco", currentStock: 1, minimumStock: 10, requiresBatch: false, stockStatus: "CRITICO", expirationStatus: "NO_APLICA", hasInventoryRecord: true }],
+          page: 0,
+          size: 6,
+          totalElements: 1,
+          totalPages: 1,
+          summary: { totalProducts: 1, normalStock: 0, lowStock: 0, criticalStock: 1, outOfStock: 0, withoutInventory: 0, nearExpiry: 0, expired: 0 }
+        };
+      }
+      if (url.includes("branchId=b2")) {
+        await branch2Promise;
+        return {
+          content: [{ id: "p2", productId: "p2", name: "P2", sku: "SKU2", category: "A", type: "MEDICAMENTO", unitOfMeasure: "Frasco", currentStock: 20, minimumStock: 10, requiresBatch: false, stockStatus: "NORMAL", expirationStatus: "NO_APLICA", hasInventoryRecord: true }],
+          page: 0,
+          size: 6,
+          totalElements: 1,
+          totalPages: 1,
+          summary: { totalProducts: 1, normalStock: 1, lowStock: 0, criticalStock: 0, outOfStock: 0, withoutInventory: 0, nearExpiry: 0, expired: 0 }
+        };
+      }
+      return { content: [] };
+    }
+  };
+
+  const controller = createProductsController({ document, client });
+  try {
+    controller.sessionReady({ authorities: ["INVENTORY_READ"] });
+    controller.open();
+    await controller.loadBranches();
+
+    // Cargar sede 1 con alertas críticas
+    document.querySelector("#stock-branch-filter").value = "b1";
+    await controller.searchStocks(0);
+    assert(document.querySelector("#stock-kpi-critical").textContent === "1", "Sede 1 debe mostrar 1 crítico");
+    assert(!document.querySelector("#stock-alerts-active-box").hidden, "Sede 1 debe mostrar alertas activas");
+
+    // Cambiar a sede 2 y lanzar búsqueda en vuelo
+    document.querySelector("#stock-branch-filter").value = "b2";
+    const search2Promise = controller.searchStocks(0);
+
+    // Durante la carga de la sede 2: los datos de sede 1 no deben seguir visibles
+    assert(document.querySelector("#stock-kpi-critical").textContent === "—", "Al cambiar de sede, KPI crítico debe restablecerse a — de inmediato");
+    assert(!document.querySelector("#stock-alerts-unavailable-box").hidden, "Durante carga de nueva sede, panel de alertas debe mostrar 'no disponible/consultando'");
+    assert(document.querySelector("#stock-alerts-active-box").hidden, "Durante carga de nueva sede, no debe mostrar las alertas de la sede previa");
+
+    // Resolver sede 2
+    resolveBranch2();
+    await search2Promise;
+
+    // Sede 2 tiene 0 alertas: debe mostrar estado sin alertas legítimo
+    assert(document.querySelector("#stock-kpi-normal").textContent === "1", "Sede 2 debe mostrar 1 stock normal");
+    assert(!document.querySelector("#stock-alerts-empty-box").hidden, "Sede 2 confirmada sin alertas debe mostrar 'sin alertas'");
+    assert(document.querySelector("#stock-alerts-active-box").hidden, "Sede 2 no debe tener alertas activas");
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("48. REDISEÑO-06: Entrada desde fila conserva sucursal, preselecciona producto fuera de pág. 1, actualiza unidad/lote y descarta respuestas obsoletas", async () => {
+  let resolveProducts;
+  const productsPromise = new Promise((resolve) => {
+    resolveProducts = resolve;
+  });
+
+  const client = {
+    async requestJson(url) {
+      if (url === "/api/v1/inventory/branches") return [{ id: "b1", name: "Sede Central", active: true }];
+      if (url.includes("/api/v1/inventory/stocks")) {
+        return {
+          content: [{
+            id: "p-far",
+            productId: "p-far",
+            name: "Ceftriaxona Inyectable",
+            sku: "CEF-100",
+            category: "Antibióticos",
+            type: "MEDICAMENTO",
+            unitOfMeasure: "Vial",
+            currentStock: 2,
+            minimumStock: 10,
+            requiresBatch: true,
+            stockStatus: "CRITICO",
+            expirationStatus: "VENCIDO",
+            hasInventoryRecord: true
+          }],
+          page: 0,
+          size: 6,
+          totalElements: 1,
+          totalPages: 1,
+          summary: { totalProducts: 1, normalStock: 0, lowStock: 0, criticalStock: 1, outOfStock: 0, withoutInventory: 0, nearExpiry: 0, expired: 0 }
+        };
+      }
+      if (url.includes("/api/v1/products")) {
+        await productsPromise;
+        // La página 0 no contiene 'p-far'
+        return {
+          content: [
+            { id: "p-other-1", name: "Paracetamol", sku: "PAR-500", unitOfMeasure: "Tableta", requiresBatch: false, active: true },
+            { id: "p-other-2", name: "Ibuprofeno", sku: "IBU-400", unitOfMeasure: "Frasco", requiresBatch: false, active: true }
+          ],
+          page: 0,
+          size: 20,
+          totalElements: 50,
+          totalPages: 3
+        };
+      }
+      return {};
+    }
+  };
+
+  const controller = createProductsController({ document, client });
+  try {
+    controller.sessionReady({ authorities: ["INVENTORY_READ", "INVENTORY_ENTRY"] });
+    controller.open();
+    await controller.loadBranches();
+    document.querySelector("#stock-branch-filter").value = "b1";
+    await controller.searchStocks(0);
+
+    const rowBtn = document.querySelector(".pc-stock-entry-row-btn");
+    assert(rowBtn !== null, "Debe existir botón de entrada en la fila");
+
+    // Pulsar botón de entrada en la fila del producto fuera de pág. 1
+    rowBtn.click();
+
+    // 1. Conserva la sucursal
+    const branchSelect = document.querySelector("#stock-entry-branch");
+    assert(branchSelect.value === "b1", "El modal de entrada debe conservar la sucursal seleccionada");
+
+    // 2. Preselecciona el producto pulsado de inmediato
+    const productSelect = document.querySelector("#stock-entry-product");
+    assert(productSelect.value === "p-far", "Debe preseleccionar el producto de la fila");
+
+    // 3. Unidad, lote y vencimiento obligatorio
+    const unitAddon = document.querySelector("#stock-entry-unit-addon");
+    assert(unitAddon.textContent === "Vial", "Debe mostrar la unidad del producto preseleccionado (Vial)");
+
+    const batchSection = document.querySelector("#stock-entry-batch-section");
+    const expirationInput = document.querySelector("#stock-entry-expiration");
+    const batchNumberInput = document.querySelector("#stock-entry-batch-number");
+    assert(!batchSection.hidden, "Sección de lote debe estar visible para producto que requiere lote");
+    assert(expirationInput.required, "Fecha de vencimiento debe ser obligatoria para producto con lote");
+    assert(batchNumberInput.required, "Número de lote debe ser obligatorio para producto con lote");
+
+    // 4. Resolver la carga asíncrona de productos (donde p-far no estaba en pág 0)
+    resolveProducts();
+    await new Promise((r) => setTimeout(r, 20));
+
+    // Debe seguir seleccionado y manteniendo sus datos
+    assert(productSelect.value === "p-far", "Debe seguir seleccionado tras completarse la carga asíncrona");
+    assert(unitAddon.textContent === "Vial", "Unidad debe conservarse tras carga asíncrona");
+    assert(expirationInput.required, "Vencimiento debe seguir siendo obligatorio tras carga asíncrona");
+
+    // 5. Cerrar el modal invalida solicitudes pendientes
+    const cancelBtn = document.querySelector("#cancel-stock-entry-button");
+    cancelBtn.click();
+    assert(document.querySelector("#stock-entry-dialog").hidden || !document.querySelector("#stock-entry-dialog").open, "El diálogo debe estar cerrado");
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
+test("49. REDISEÑO-06: Distinción estricta de productos vs lotes (producto con múltiples lotes por vencer y vencidos)", async () => {
+  const client = {
+    async requestJson(url) {
+      if (url === "/api/v1/inventory/branches") return [{ id: "b1", name: "Sede Central", active: true }];
+      return {
+        content: [{
+          id: "p-multi",
+          productId: "p-multi",
+          name: "Vacuna Canina Multi-lote",
+          sku: "VAC-MULTI",
+          category: "Biológicos",
+          type: "MEDICAMENTO",
+          unitOfMeasure: "Dosis",
+          currentStock: 50,
+          minimumStock: 10,
+          requiresBatch: true,
+          stockStatus: "NORMAL",
+          expirationStatus: "PROXIMO_A_VENCER",
+          nearExpiryBatchesCount: 4,
+          expiredBatchesCount: 3,
+          hasInventoryRecord: true
+        }],
+        page: 0,
+        size: 6,
+        totalElements: 1,
+        totalPages: 1,
+        summary: {
+          totalProducts: 1,
+          normalStock: 1,
+          lowStock: 0,
+          criticalStock: 0,
+          outOfStock: 0,
+          withoutInventory: 0,
+          nearExpiry: 1,          // 1 PRODUCTO con lotes por vencer
+          nearExpiryBatches: 4,   // 4 LOTES por vencer
+          expired: 1,             // 1 PRODUCTO con lotes vencidos
+          expiredBatches: 3       // 3 LOTES vencidos
+        }
+      };
+    }
+  };
+
+  const controller = createProductsController({ document, client });
+  try {
+    controller.sessionReady({ authorities: ["INVENTORY_READ"] });
+    controller.open();
+    await controller.loadBranches();
+    document.querySelector("#stock-branch-filter").value = "b1";
+    await controller.searchStocks(0);
+
+    // Los contadores de productos bajo etiquetas de productos deben mostrar 1 (NO 4 ni 3)
+    const kpiNearExpiry = document.querySelector("#stock-kpi-near-expiry").textContent;
+    const kpiExpired = document.querySelector("#stock-kpi-expired").textContent;
+    assert(kpiNearExpiry === "1", `KPI Productos por vencer debe ser 1 (recibió: ${kpiNearExpiry})`);
+    assert(kpiExpired === "1", `KPI Productos vencidos debe ser 1 (recibió: ${kpiExpired})`);
+
+    // Subtexto o desglose de lotes
+    const kpiSubtext = document.querySelector("#stock-kpi-near-expiry-subtext")?.textContent || "";
+    assert(kpiSubtext.includes("4 lotes"), `Subtexto debe indicar los 4 lotes (recibió: ${kpiSubtext})`);
+
+    // Panel lateral de alertas operativas
+    const alertNearExpiryCount = document.querySelector("#stock-alerts-near-expiry-count").textContent;
+    const alertExpiredCount = document.querySelector("#stock-alerts-expired-count").textContent;
+    assert(alertNearExpiryCount === "1", `Alerta Productos por vencer debe ser 1 (recibió: ${alertNearExpiryCount})`);
+    assert(alertExpiredCount === "1", `Alerta Productos vencidos debe ser 1 (recibió: ${alertExpiredCount})`);
+
+    const alertNearExpiryBatches = document.querySelector("#stock-alerts-near-expiry-batches");
+    const alertExpiredBatches = document.querySelector("#stock-alerts-expired-batches");
+    assert(!alertNearExpiryBatches.hidden, "Desglose de lotes por vencer debe estar visible");
+    assert(alertNearExpiryBatches.textContent.includes("4 lotes"), "Desglose debe mostrar 4 lotes");
+    assert(!alertExpiredBatches.hidden, "Desglose de lotes vencidos debe estar visible");
+    assert(alertExpiredBatches.textContent.includes("3 lotes"), "Desglose debe mostrar 3 lotes");
+  } finally {
+    controller.sessionEnded();
+  }
+});
+
 async function runAll() {
   const summaryEl = document.querySelector("#test-summary");
   const listEl = document.querySelector("#test-results");

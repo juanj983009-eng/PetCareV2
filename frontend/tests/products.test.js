@@ -114,6 +114,9 @@ test("PRODUCT_READ consulta catálogo y renderiza productos en tabla y tarjetas"
   assert(tableBody.textContent.includes("Antibióticos"), "Tabla debe contener la categoría");
   assert(tableBody.textContent.includes("Medicamento"), "Tabla debe mostrar badge de Medicamento");
 
+  const searchCall = client.calls.find((c) => c.input.startsWith("/api/v1/products?"));
+  assert(searchCall.input.includes("size=6"), "La consulta de catálogo debe solicitar páginas de 6 productos (size=6)");
+
   // Al no tener PRODUCT_UPDATE, no debe haber botón de editar
   assert(!tableBody.querySelector("button[data-action='edit']"), "No debe haber botón editar sin PRODUCT_UPDATE");
 
@@ -184,6 +187,173 @@ test("muestra error de SKU duplicado (409 CONFLICT) en el diálogo", async () =>
   const errorEl = document.querySelector("#product-form-error");
   assert(errorEl.textContent.includes("Ya existe un producto con ese SKU"), "Error debe indicar conflicto de SKU");
   assert(document.querySelector("#product-editor-dialog").open, "El diálogo debe mantenerse abierto");
+  assert(document.querySelector("#product-sku").value === "MED-AMOX-500", "Debe preservar el SKU ingresado");
+  assert(document.querySelector("#product-name").value === "Amoxicilina", "Debe preservar el nombre ingresado");
+  assert(document.querySelector("#product-category").value === "Antibióticos", "Debe preservar la categoría ingresada");
+  assert(document.querySelector("#product-type").value === "MEDICAMENTO", "Debe preservar el tipo seleccionado");
+  assert(document.querySelector("#product-unit").value === "Frasco", "Debe preservar la unidad ingresada");
+
+  controller.sessionEnded();
+});
+
+test("prevención de doble envío: deshabilita el botón guardar y no envía peticiones redundantes", async () => {
+  const client = new MockClient();
+  let resolveSave;
+  client.createHandler = () => new Promise((resolve) => { resolveSave = resolve; });
+
+  const controller = createProductsController({ document, client });
+  controller.sessionReady({ authorities: ["PRODUCT_READ", "PRODUCT_CREATE"] });
+
+  document.querySelector("#products-nav-button").click();
+  await waitFor(() => client.calls.some((c) => c.input.startsWith("/api/v1/products?")));
+  document.querySelector("#new-product-button").click();
+
+  document.querySelector("#product-sku").value = "MED-CEF-500";
+  document.querySelector("#product-name").value = "Cefalexina";
+  document.querySelector("#product-category").value = "Antibióticos";
+  document.querySelector("#product-type").value = "MEDICAMENTO";
+  document.querySelector("#product-unit").value = "Caja";
+
+  const saveBtn = document.querySelector("#save-product-button");
+  saveBtn.click();
+  await waitFor(() => client.calls.some((c) => c.input === "/api/v1/products" && c.options.method === "POST"));
+
+  assert(saveBtn.disabled, "El botón guardar debe deshabilitarse durante el envío");
+  const postCallsCount = client.calls.filter((c) => c.input === "/api/v1/products" && c.options.method === "POST").length;
+
+  // Segundo intento mientras el primero está en curso
+  saveBtn.click();
+  document.querySelector("#product-editor-form").dispatchEvent(new Event("submit"));
+
+  assert(
+    client.calls.filter((c) => c.input === "/api/v1/products" && c.options.method === "POST").length === postCallsCount,
+    "No debe enviar peticiones POST adicionales mientras hay un envío en curso"
+  );
+
+  resolveSave({
+    id: "66666666-6666-4666-8666-666666666666",
+    sku: "MED-CEF-500",
+    name: "Cefalexina",
+    category: "Antibióticos",
+    type: "MEDICAMENTO",
+    unitOfMeasure: "Caja",
+    active: true
+  });
+
+  await waitFor(() => !document.querySelector("#product-editor-dialog").open);
+  controller.sessionEnded();
+});
+
+test("cancelación mediante botón Cancelar o Escape descarta respuesta tardía sin cerrar apertura posterior", async () => {
+  const client = new MockClient();
+  let resolveDelayedSave;
+  client.createHandler = () => new Promise((resolve) => { resolveDelayedSave = resolve; });
+
+  const controller = createProductsController({ document, client });
+  controller.sessionReady({ authorities: ["PRODUCT_READ", "PRODUCT_CREATE"] });
+
+  document.querySelector("#products-nav-button").click();
+  await waitFor(() => client.calls.some((c) => c.input.startsWith("/api/v1/products?")));
+
+  // Apertura 1: Crear producto y enviar guardado que tarda
+  document.querySelector("#new-product-button").click();
+  const dialog = document.querySelector("#product-editor-dialog");
+  assert(dialog.open, "Diálogo debe abrirse");
+
+  document.querySelector("#product-sku").value = "SLOW-SKU-1";
+  document.querySelector("#product-name").value = "Producto Lento";
+  document.querySelector("#product-category").value = "Farmacia";
+  document.querySelector("#product-type").value = "MEDICAMENTO";
+  document.querySelector("#product-unit").value = "Frasco";
+
+  document.querySelector("#save-product-button").click();
+  await waitFor(() => client.calls.some((c) => c.input === "/api/v1/products" && c.options.method === "POST"));
+
+  // El usuario pulsa Cancelar mientras el envío sigue pendiente
+  document.querySelector("#cancel-product-button").click();
+  assert(!dialog.open, "Diálogo debe cerrarse al pulsar Cancelar");
+  assert(!document.querySelector("#save-product-button").disabled, "El botón guardar debe rehabilitarse al cancelar");
+
+  // Apertura 2: El usuario abre nuevamente el formulario para crear otro producto
+  document.querySelector("#new-product-button").click();
+  assert(dialog.open, "Diálogo debe reabrirse para nueva captura");
+  document.querySelector("#product-sku").value = "NEW-SKU-VALID";
+  document.querySelector("#product-name").value = "Producto Válido";
+  document.querySelector("#product-category").value = "Material";
+  document.querySelector("#product-type").value = "INSUMO";
+  document.querySelector("#product-unit").value = "Unidad";
+
+  // Ahora se resuelve la petición tardía de la Apertura 1
+  resolveDelayedSave({
+    id: "77777777-7777-4777-8777-777777777777",
+    sku: "SLOW-SKU-1",
+    name: "Producto Lento",
+    category: "Farmacia",
+    type: "MEDICAMENTO",
+    unitOfMeasure: "Frasco",
+    active: true
+  });
+
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  // La respuesta tardía de la apertura 1 NO debe afectar la apertura 2
+  assert(dialog.open, "El diálogo de la nueva apertura debe permanecer abierto");
+  assert(document.querySelector("#product-sku").value === "NEW-SKU-VALID", "El SKU de la apertura actual debe permanecer intacto");
+  assert(document.querySelector("#product-name").value === "Producto Válido", "El nombre de la apertura actual debe permanecer intacto");
+  assert(document.querySelector("#product-notice").hidden, "No debe mostrar aviso de éxito de la apertura cancelada");
+
+  controller.sessionEnded();
+});
+
+test("carga asíncrona de detalle para edición no sobrescribe formulario si se cancela antes de recibir respuesta", async () => {
+  const client = new MockClient();
+  let resolveDetail;
+  const delayedDetailPromise = new Promise((resolve) => { resolveDetail = resolve; });
+
+  client.requestJson = (input, options = {}) => {
+    client.calls.push({ input, options });
+    if (input.startsWith("/api/v1/products?")) {
+      return Promise.resolve(client.searchResult);
+    }
+    if (input === "/api/v1/products/uncached-product-id") {
+      return delayedDetailPromise;
+    }
+    return Promise.resolve({});
+  };
+
+  const controller = createProductsController({ document, client });
+  controller.sessionReady({ authorities: ["PRODUCT_READ", "PRODUCT_CREATE", "PRODUCT_UPDATE"] });
+
+  // Llamada programática para editar un producto no cacheado
+  controller.openEditProductById("uncached-product-id");
+  await waitFor(() => client.calls.some((c) => c.input === "/api/v1/products/uncached-product-id"));
+
+  // Mientras se espera el detalle, el usuario abre "Nuevo producto"
+  document.querySelector("#new-product-button").click();
+  const dialog = document.querySelector("#product-editor-dialog");
+  assert(dialog.open, "Debe abrirse para nuevo producto");
+  assert(document.querySelector("#product-editor-title").textContent === "Nuevo producto");
+
+  document.querySelector("#product-sku").value = "DRAFT-SKU";
+  document.querySelector("#product-name").value = "Borrador";
+
+  // Se resuelve la carga tardía del producto no cacheado
+  resolveDetail({
+    id: "uncached-product-id",
+    sku: "LATE-SKU-99",
+    name: "Producto Tardío",
+    category: "Medicamentos",
+    type: "MEDICAMENTO",
+    unitOfMeasure: "Frasco",
+    active: true
+  });
+
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  // El detalle tardío no debe sobrescribir el diálogo actual
+  assert(document.querySelector("#product-editor-title").textContent === "Nuevo producto", "El título debe permanecer como Nuevo producto");
+  assert(document.querySelector("#product-sku").value === "DRAFT-SKU", "El SKU del borrador actual no debe ser sobrescrito");
+  assert(document.querySelector("#product-name").value === "Borrador", "El nombre del borrador actual no debe ser sobrescrito");
 
   controller.sessionEnded();
 });

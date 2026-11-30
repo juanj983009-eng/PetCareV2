@@ -20,7 +20,9 @@ test("USER_READ lista usuarios pero no ofrece mutaciones", async () => {
   assert(!document.querySelector("#users-content").hidden);
   assert(document.querySelector("#new-user-button").hidden);
   assert(document.querySelector("#users-table-body").textContent.includes("Ada Lovelace"));
-  assert(document.querySelector("#users-table-body").textContent.includes("Ver"));
+  document.querySelector("#users-table-body tr").click();
+  equal(document.querySelector("#users-detail-edit-button").textContent.trim(), "Ver ficha completa");
+  assert(document.querySelector("#users-detail-status-button").hidden);
   controller.destroy();
 });
 
@@ -29,8 +31,9 @@ test("USER_MANAGE habilita registro y controles de estado", async () => {
   await openUserList();
   await waitFor(() => client.calls.length === 2);
   assert(!document.querySelector("#new-user-button").hidden);
-  assert(document.querySelector("#users-table-body").textContent.includes("Editar"));
-  assert(document.querySelector("#users-table-body").textContent.includes("Desactivar"));
+  document.querySelector("#users-table-body tr").click();
+  equal(document.querySelector("#users-detail-edit-button").textContent.trim(), "Editar usuario");
+  equal(document.querySelector("#users-detail-status-button").textContent.trim(), "Desactivar usuario");
   controller.destroy();
 });
 
@@ -74,8 +77,8 @@ test("filtro de estado consulta el servidor y limpiar restaura sin recargar", as
   const beforeClear = client.calls.length;
   click("#clear-user-filters");
   equal(document.querySelector("#user-status-filter").value, "");
-  equal(client.calls.length, beforeClear);
-  assert(document.querySelector("#users-content").hidden);
+  await waitFor(() => client.calls.length > beforeClear);
+  await waitFor(() => !document.querySelector("#users-content").hidden);
   controller.destroy();
 });
 
@@ -110,7 +113,8 @@ test("edición no envía ni muestra contraseña", async () => {
   const { controller, client } = setup(["USER_READ", "USER_MANAGE"]);
   await openUserList();
   await waitFor(() => client.calls.length === 2);
-  document.querySelector("#users-table-body button").click();
+  document.querySelector("#users-table-body tr").click();
+  click("#users-detail-edit-button");
   await waitFor(() => document.querySelector("#user-email").value !== "");
   assert(document.querySelector("#user-password-group").hidden);
   document.querySelector("#user-first-name").value = "Augusta";
@@ -126,8 +130,8 @@ test("confirma la desactivación con la versión conocida", async () => {
   const { controller, client } = setup(["USER_READ", "USER_MANAGE"]);
   await openUserList();
   await waitFor(() => client.calls.length === 2);
-  const buttons = Array.from(document.querySelectorAll("#users-table-body button"));
-  buttons.find((button) => button.textContent === "Desactivar").click();
+  document.querySelector("#users-table-body tr").click();
+  click("#users-detail-status-button");
   click("#confirm-user-status");
   await waitFor(() => client.calls.some((call) => call.input.endsWith("/deactivate")));
   const call = client.calls.find((entry) => entry.input.endsWith("/deactivate"));
@@ -163,6 +167,308 @@ test("un error de formulario conserva los valores y muestra correlation ID", asy
   assert(document.querySelector("#user-email").classList.contains("is-invalid"));
   controller.destroy();
 });
+
+test("seleccionar usuario en tabla o tarjeta muestra el panel de detalle sincronizado", async () => {
+  const { controller } = setup(["USER_READ"]);
+  await openUserList();
+  const row = document.querySelector("#users-table-body tr");
+  assert(row, "Debe existir fila en la tabla");
+  assert(!row.classList.contains("is-selected"));
+  assert(document.querySelector("#users-detail-card").hidden);
+  assert(!document.querySelector("#users-detail-placeholder").hidden);
+
+  row.click();
+  assert(row.classList.contains("is-selected"));
+  equal(row.getAttribute("aria-selected"), "true");
+  assert(!document.querySelector("#users-detail-card").hidden);
+  assert(document.querySelector("#users-detail-placeholder").hidden);
+  equal(document.querySelector("#users-detail-name").textContent, "Ada Lovelace");
+  equal(document.querySelector("#users-detail-email").textContent, "ada@example.test");
+  equal(document.querySelector("#users-detail-role").textContent, "ADMINISTRADOR");
+  equal(document.querySelector("#users-detail-branch").textContent, "Sede Central");
+  assert(document.querySelector("#users-detail-status-badge").textContent.includes("Activo"));
+
+  controller.destroy();
+});
+
+test("acciones del panel de detalle responden a permisos USER_MANAGE y USER_READ", async () => {
+  // USER_READ
+  const readSetup = setup(["USER_READ"]);
+  await openUserList();
+  document.querySelector("#users-table-body tr").click();
+  equal(document.querySelector("#users-detail-edit-button").textContent, "Ver ficha completa");
+  assert(document.querySelector("#users-detail-status-button").hidden);
+  readSetup.controller.destroy();
+
+  resetFixture();
+
+  // USER_MANAGE
+  const manageSetup = setup(["USER_READ", "USER_MANAGE"]);
+  await openUserList();
+  document.querySelector("#users-table-body tr").click();
+  equal(document.querySelector("#users-detail-edit-button").textContent, "Editar usuario");
+  assert(!document.querySelector("#users-detail-status-button").hidden);
+  equal(document.querySelector("#users-detail-status-button").textContent, "Desactivar usuario");
+
+  click("#users-detail-edit-button");
+  assert(document.querySelector("#user-editor-dialog").open);
+  document.querySelector("#cancel-user-button").click();
+  assert(!document.querySelector("#user-editor-dialog").open);
+
+  click("#users-detail-status-button");
+  assert(document.querySelector("#user-status-dialog").open);
+  document.querySelector("#cancel-user-status").click();
+  assert(!document.querySelector("#user-status-dialog").open);
+
+  manageSetup.controller.destroy();
+});
+
+test("limpiar filtros o terminar sesión deselecciona y restaura el placeholder de detalle", async () => {
+  const { controller } = setup(["USER_READ"]);
+  await openUserList();
+  document.querySelector("#users-table-body tr").click();
+  assert(!document.querySelector("#users-detail-card").hidden);
+
+  click("#clear-user-filters");
+  assert(document.querySelector("#users-detail-card").hidden);
+  assert(!document.querySelector("#users-detail-placeholder").hidden);
+  equal(controller.getSelectedUser(), null);
+
+  // Volver a listar y seleccionar
+  submit("#user-filters");
+  await waitFor(() => !document.querySelector("#users-content").hidden);
+  document.querySelector("#users-table-body tr").click();
+  assert(!document.querySelector("#users-detail-card").hidden);
+
+  controller.sessionEnded();
+  assert(document.querySelector("#users-detail-card").hidden);
+  assert(!document.querySelector("#users-detail-placeholder").hidden);
+  equal(controller.getSelectedUser(), null);
+
+  controller.destroy();
+});
+
+test("persistencia e invalidación de selección al actualizar resultados de búsqueda", async () => {
+  const { controller, client } = setup(["USER_READ"]);
+  await openUserList();
+  document.querySelector("#users-table-body tr").click();
+  assert(!document.querySelector("#users-detail-card").hidden);
+
+  // Si la siguiente búsqueda aún contiene el usuario seleccionado, se mantiene seleccionado
+  client.customPage = { content: [{ ...user(), firstName: "Ada (Actualizada)" }], page: 0, totalElements: 1, totalPages: 1 };
+  submit("#user-filters");
+  await waitFor(() => document.querySelector("#users-table-body").textContent.includes("Ada (Actualizada)"));
+  assert(!document.querySelector("#users-detail-card").hidden);
+  equal(document.querySelector("#users-detail-name").textContent, "Ada (Actualizada) Lovelace");
+
+  // Si la búsqueda cambia y el usuario no está en la página, se deselecciona
+  client.customPage = { content: [{ ...user(), id: "different-user-id", firstName: "Grace", lastName: "Hopper" }], page: 0, totalElements: 1, totalPages: 1 };
+  submit("#user-filters");
+  await waitFor(() => document.querySelector("#users-table-body").textContent.includes("Grace Hopper"));
+  assert(document.querySelector("#users-detail-card").hidden);
+  assert(!document.querySelector("#users-detail-placeholder").hidden);
+  equal(controller.getSelectedUser(), null);
+
+  controller.destroy();
+});
+
+test("la tabla de usuarios tiene exactamente 4 columnas sin acciones duplicadas y con el correo bajo el nombre", async () => {
+  const { controller } = setup(["USER_READ"]);
+  await openUserList();
+  const row = document.querySelector("#users-table-body tr");
+  assert(row, "Debe existir fila en la tabla");
+  equal(row.children.length, 4);
+  const [userCell, roleCell, branchCell, statusCell] = row.children;
+  assert(userCell.querySelector(".pc-user-name"), "Debe tener contenedor de nombre");
+  assert(userCell.querySelector(".pc-user-email"), "Debe tener contenedor de correo");
+  equal(userCell.querySelector(".pc-user-name").textContent, "Ada Lovelace");
+  equal(userCell.querySelector(".pc-user-email").textContent, "ada@example.test");
+  equal(row.querySelector("button"), null, "La fila no debe duplicar botones de acción");
+  controller.destroy();
+});
+
+test("las tarjetas móviles tienen botón nativo de selección accesible por teclado y separado de editar y estado", async () => {
+  const { controller } = setup(["USER_READ", "USER_MANAGE"]);
+  await openUserList();
+  const card = document.querySelector("#users-cards .user-card");
+  assert(card, "Debe existir tarjeta móvil");
+  const selectBtn = card.querySelector(".pc-user-select-button");
+  assert(selectBtn, "Debe existir botón de selección nativo");
+  equal(selectBtn.tagName, "BUTTON");
+  assert(selectBtn.getAttribute("aria-label")?.includes("Ada Lovelace"));
+
+  const editBtn = card.querySelector(".pc-user-edit-button");
+  const statusBtn = card.querySelector(".pc-user-status-button");
+  assert(editBtn, "Debe existir botón de edición");
+  assert(statusBtn, "Debe existir botón de estado");
+  assert(selectBtn !== editBtn && selectBtn !== statusBtn, "Las acciones deben estar separadas");
+
+  assert(document.querySelector("#users-detail-card").hidden);
+  selectBtn.click();
+  assert(!document.querySelector("#users-detail-card").hidden);
+  equal(controller.getSelectedUser()?.id, USER_ID);
+
+  controller.destroy();
+});
+
+test("cambio de identidad limpia interfaz e invalida peticiones pendientes previniendo repoblación tardía", async () => {
+  let resolveDelayedUsers;
+  const delayedPromise = new Promise((resolve) => { resolveDelayedUsers = resolve; });
+  const client = {
+    calls: [],
+    requestJson(input, options = {}) {
+      this.calls.push({ input, options });
+      if (input === "/api/v1/users/options") return Promise.resolve(optionsResponse());
+      if (input.startsWith("/api/v1/users?")) return delayedPromise;
+      return Promise.resolve(user());
+    }
+  };
+
+  const controller = createUsersController({ document, client, errors: { applyApiError, clearApiErrors } });
+  controller.sessionReady({ authorities: ["USER_READ", "USER_MANAGE"] });
+
+  click("#users-nav-button");
+  await waitFor(() => document.querySelector("#user-role-filter").options.length > 1);
+  submit("#user-filters");
+
+  // Simular cambio de identidad mientras la petición está en vuelo
+  controller.sessionReady({ authorities: ["USER_READ"] });
+
+  assert(document.querySelector("#users-content").hidden, "Contenido debe estar oculto");
+  assert(!document.querySelector("#users-initial").hidden, "Estado inicial debe ser visible");
+  equal(document.querySelector("#users-summary-total").textContent, "—");
+  equal(document.querySelector("#users-summary-active").textContent, "—");
+  equal(document.querySelector("#users-summary-inactive").textContent, "—");
+  equal(document.querySelector("#users-summary-branches").textContent, "—");
+  assert(document.querySelector("#users-detail-card").hidden);
+  assert(!document.querySelector("#users-detail-placeholder").hidden);
+  equal(controller.getSelectedUser(), null);
+
+  // La petición previa responde tarde
+  resolveDelayedUsers({
+    content: [user()],
+    page: 0,
+    size: 10,
+    totalElements: 1,
+    totalPages: 1
+  });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  // La respuesta tardía no debe repoblar la interfaz ni alterar el estado
+  assert(document.querySelector("#users-content").hidden, "Respuesta tardía no debe mostrar contenido");
+  equal(document.querySelector("#users-table-body").children.length, 0, "No debe insertar filas");
+  equal(document.querySelector("#users-cards").children.length, 0, "No debe insertar tarjetas");
+  equal(document.querySelector("#users-summary-total").textContent, "—");
+
+  controller.destroy();
+});
+
+for (const fails of [false, true]) {
+  test(`el detalle tardío ${fails ? "fallido" : "exitoso"} no altera el registro de otra sesión`, async () => {
+    const { controller, client } = setup(["USER_READ", "USER_MANAGE"]);
+    try {
+      await openUserList();
+      const pending = deferred();
+      const request = client.requestJson.bind(client);
+      client.requestJson = (input, options) => input === `/api/v1/users/${USER_ID}`
+        ? pending.promise : request(input, options);
+      document.querySelector("#users-table-body tr").click();
+      click("#users-detail-edit-button");
+      controller.sessionReady({ authorities: ["USER_READ", "USER_MANAGE"] });
+      click("#new-user-button");
+      document.querySelector("#user-first-name").value = "Nueva sesión";
+      fails ? pending.reject(new Error("Detalle anterior")) : pending.resolve(user());
+      await settle();
+      assert(document.querySelector("#user-editor-dialog").open, "El registro nuevo debe seguir abierto");
+      equal(document.querySelector("#user-first-name").value, "Nueva sesión");
+      equal(document.querySelector("#user-email").value, "");
+      assert(!document.querySelector("#user-password-group").hidden);
+      assert(document.querySelector("#users-error").hidden);
+    } finally { controller.destroy(); }
+  });
+}
+
+test("cerrar el editor invalida su detalle pendiente dentro de la misma sesión", async () => {
+  const { controller, client } = setup(["USER_READ", "USER_MANAGE"]);
+  try {
+    await openUserList();
+    const pending = deferred();
+    const request = client.requestJson.bind(client);
+    client.requestJson = (input, options) => input === `/api/v1/users/${USER_ID}`
+      ? pending.promise : request(input, options);
+    document.querySelector("#users-table-body tr").click();
+    click("#users-detail-edit-button");
+    click("#cancel-user-button");
+    click("#new-user-button");
+    pending.resolve(user());
+    await settle();
+    equal(document.querySelector("#user-email").value, "");
+    assert(document.querySelector("#user-editor-dialog").open);
+  } finally { controller.destroy(); }
+});
+
+for (const action of ["save", "status"]) {
+  for (const fails of [false, true]) {
+    test(`la respuesta ${fails ? "fallida" : "exitosa"} de ${action} no modifica la sesión siguiente`, async () => {
+      const { controller, client } = setup(["USER_READ", "USER_MANAGE"]);
+      try {
+        await openUserList();
+        const pending = deferred();
+        const request = client.requestJson.bind(client);
+        client.requestJson = (input, options = {}) => options.method === "POST"
+          ? pending.promise : request(input, options);
+        if (action === "save") {
+          click("#new-user-button");
+          fillForm();
+          submit("#user-form");
+        } else {
+          document.querySelector("#users-table-body tr").click();
+          click("#users-detail-status-button");
+          click("#confirm-user-status");
+        }
+        controller.sessionReady({ authorities: ["USER_READ", "USER_MANAGE"] });
+        click("#new-user-button");
+        document.querySelector("#user-first-name").value = "Nueva sesión";
+        const requestsBefore = client.calls.length;
+        fails ? pending.reject(new Error("Operación anterior")) : pending.resolve(user());
+        await settle();
+        equal(client.calls.length, requestsBefore);
+        assert(document.querySelector("#user-editor-dialog").open);
+        equal(document.querySelector("#user-first-name").value, "Nueva sesión");
+        assert(document.querySelector("#users-notice").hidden);
+        assert(document.querySelector("#users-error").hidden);
+        assert(!document.querySelector("#save-user-button").disabled);
+        assert(!document.querySelector("#confirm-user-status").disabled);
+      } finally { controller.destroy(); }
+    });
+  }
+}
+
+test("el aviso de éxito se limpia al cambiar o finalizar la sesión", async () => {
+  const { controller } = setup(["USER_READ", "USER_MANAGE"]);
+  try {
+    await openUserList();
+    click("#new-user-button");
+    fillForm();
+    submit("#user-form");
+    await waitFor(() => !document.querySelector("#users-notice").hidden);
+    assert(document.querySelector("#users-notice").textContent.includes("registrado"));
+    controller.sessionReady({ authorities: ["USER_READ"] });
+    assert(document.querySelector("#users-notice").hidden);
+    equal(document.querySelector("#users-notice").textContent, "");
+    controller.sessionEnded();
+    assert(document.querySelector("#users-notice").hidden);
+    equal(document.querySelector("#users-notice").textContent, "");
+  } finally { controller.destroy(); }
+});
+
+function deferred() {
+  let resolve, reject;
+  const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
+  return { promise, resolve, reject };
+}
+
+async function settle() { await new Promise(resolve => setTimeout(resolve, 0)); }
 
 async function run() {
   const results = document.querySelector("#test-results");
@@ -240,6 +546,10 @@ function resetFixture() {
   document.querySelector("#new-user-button").hidden = true;
   document.querySelector("#users-view").hidden = true;
   document.querySelector("#dashboard-home").hidden = false;
+  const detailCard = document.querySelector("#users-detail-card");
+  if (detailCard) detailCard.hidden = true;
+  const placeholder = document.querySelector("#users-detail-placeholder");
+  if (placeholder) placeholder.hidden = false;
 }
 
 async function openUserList() {

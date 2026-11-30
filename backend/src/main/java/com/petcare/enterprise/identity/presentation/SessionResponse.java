@@ -23,19 +23,29 @@ record SessionResponse(
     }
 
     record ProfileResponse(
+            String firstName,
+            String lastName,
             String displayName,
             String email,
             List<String> roles,
             String clinicName,
-            String branchName) {
+            String branchName,
+            String coverPreset,
+            boolean hasAvatar,
+            boolean hasCustomCover) {
 
         static ProfileResponse from(UserProfile profile) {
             return profile == null ? null : new ProfileResponse(
+                    profile.firstName(),
+                    profile.lastName(),
                     profile.displayName(),
                     profile.email(),
                     profile.roles(),
                     profile.clinicName(),
-                    profile.branchName());
+                    profile.branchName(),
+                    profile.coverPreset(),
+                    profile.hasAvatar(),
+                    profile.hasCustomCover());
         }
     }
 }

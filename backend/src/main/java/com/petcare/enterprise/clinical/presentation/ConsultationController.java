@@ -2,6 +2,7 @@ package com.petcare.enterprise.clinical.presentation;
 
 import com.petcare.enterprise.clinical.application.ConsultationUseCase;
 import com.petcare.enterprise.clinical.application.ConsultationUseCase.StartConsultationResult;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.net.URI;
@@ -38,47 +39,42 @@ class ConsultationController {
     ResponseEntity<ConsultationResponse> getByAppointmentId(
             @PathVariable("appointmentId") UUID appointmentId) {
         var summary = consultations.getByAppointmentId(appointmentId);
-        var diagList = consultations.listDiagnoses(summary.id()).stream()
-                .map(DiagnosisResponse::from)
-                .toList();
-        var prescList = consultations.listPrescriptions(summary.id()).stream()
-                .map(PrescriptionResponse::from)
-                .toList();
-        return ResponseEntity.ok(ConsultationResponse.from(summary, diagList, prescList));
+        return ResponseEntity.ok(buildDetailedResponse(summary));
     }
 
     @PostMapping("/api/v1/consultations/{consultationId}/finalize")
     ResponseEntity<ConsultationResponse> finalizeConsultation(
             @PathVariable("consultationId") UUID consultationId) {
         var finalized = consultations.finalizeConsultation(consultationId);
-        var diagList = consultations.listDiagnoses(finalized.id()).stream()
-                .map(DiagnosisResponse::from)
-                .toList();
-        var prescList = consultations.listPrescriptions(finalized.id()).stream()
-                .map(PrescriptionResponse::from)
-                .toList();
-        return ResponseEntity.ok(ConsultationResponse.from(finalized, diagList, prescList));
+        return ResponseEntity.ok(buildDetailedResponse(finalized));
     }
 
     @GetMapping("/api/v1/consultations/{consultationId}")
     ResponseEntity<ConsultationResponse> getById(
             @PathVariable("consultationId") UUID consultationId) {
         var summary = consultations.getById(consultationId);
-        var diagList = consultations.listDiagnoses(consultationId).stream()
+        return ResponseEntity.ok(buildDetailedResponse(summary));
+    }
+
+    private ConsultationResponse buildDetailedResponse(ConsultationUseCase.ConsultationSummary summary) {
+        var diagList = consultations.listDiagnoses(summary.id()).stream()
                 .map(DiagnosisResponse::from)
                 .toList();
-        var prescList = consultations.listPrescriptions(consultationId).stream()
+        var prescList = consultations.listPrescriptions(summary.id()).stream()
                 .map(PrescriptionResponse::from)
                 .toList();
-        return ResponseEntity.ok(ConsultationResponse.from(summary, diagList, prescList));
+        var addendumList = consultations.listAddendums(summary.id()).stream()
+                .map(ConsultationAddendumResponse::from)
+                .toList();
+        return ConsultationResponse.from(summary, diagList, prescList, addendumList);
     }
 
     @PutMapping("/api/v1/consultations/{consultationId}/evaluation")
     ResponseEntity<ConsultationResponse> saveEvaluation(
             @PathVariable("consultationId") UUID consultationId,
-            @RequestBody SaveEvaluationRequest request) {
+            @Valid @RequestBody SaveEvaluationRequest request) {
         return ResponseEntity.ok(ConsultationResponse.from(
-                consultations.saveEvaluation(consultationId, request != null ? request.toCommand() : null)));
+                consultations.saveEvaluation(consultationId, request.toCommand())));
     }
 
     @GetMapping("/api/v1/consultations/{consultationId}/diagnoses")
@@ -92,8 +88,8 @@ class ConsultationController {
     @PostMapping("/api/v1/consultations/{consultationId}/diagnoses")
     ResponseEntity<DiagnosisResponse> addDiagnosis(
             @PathVariable("consultationId") UUID consultationId,
-            @RequestBody CreateDiagnosisRequest request) {
-        var created = consultations.addDiagnosis(consultationId, request != null ? request.toCommand() : null);
+            @Valid @RequestBody CreateDiagnosisRequest request) {
+        var created = consultations.addDiagnosis(consultationId, request.toCommand());
         URI location = URI.create("/api/v1/consultations/" + consultationId + "/diagnoses/" + created.id());
         return ResponseEntity.created(location).body(DiagnosisResponse.from(created));
     }
@@ -102,8 +98,8 @@ class ConsultationController {
     ResponseEntity<DiagnosisResponse> updateDiagnosis(
             @PathVariable("consultationId") UUID consultationId,
             @PathVariable("diagnosisId") UUID diagnosisId,
-            @RequestBody UpdateDiagnosisRequest request) {
-        var updated = consultations.updateDiagnosis(consultationId, diagnosisId, request != null ? request.toCommand() : null);
+            @Valid @RequestBody UpdateDiagnosisRequest request) {
+        var updated = consultations.updateDiagnosis(consultationId, diagnosisId, request.toCommand());
         return ResponseEntity.ok(DiagnosisResponse.from(updated));
     }
 
@@ -135,10 +131,35 @@ class ConsultationController {
     @PostMapping("/api/v1/consultations/{consultationId}/prescriptions")
     ResponseEntity<PrescriptionResponse> issuePrescription(
             @PathVariable("consultationId") UUID consultationId,
-            @RequestBody IssuePrescriptionRequest request) {
-        var created = consultations.issuePrescription(consultationId, request != null ? request.toCommand() : null);
+            @Valid @RequestBody IssuePrescriptionRequest request) {
+        var created = consultations.issuePrescription(consultationId, request.toCommand());
         URI location = URI.create("/api/v1/consultations/" + consultationId + "/prescriptions/" + created.id());
         return ResponseEntity.created(location).body(PrescriptionResponse.from(created));
+    }
+
+    @GetMapping("/api/v1/consultations/{consultationId}/addendums")
+    ResponseEntity<List<ConsultationAddendumResponse>> listAddendums(
+            @PathVariable("consultationId") UUID consultationId) {
+        return ResponseEntity.ok(consultations.listAddendums(consultationId).stream()
+                .map(ConsultationAddendumResponse::from)
+                .toList());
+    }
+
+    @GetMapping("/api/v1/consultations/{consultationId}/addendums/{addendumId}")
+    ResponseEntity<ConsultationAddendumResponse> getAddendum(
+            @PathVariable("consultationId") UUID consultationId,
+            @PathVariable("addendumId") UUID addendumId) {
+        return ResponseEntity.ok(ConsultationAddendumResponse.from(
+                consultations.getAddendum(consultationId, addendumId)));
+    }
+
+    @PostMapping("/api/v1/consultations/{consultationId}/addendums")
+    ResponseEntity<ConsultationAddendumResponse> addAddendum(
+            @PathVariable("consultationId") UUID consultationId,
+            @Valid @RequestBody CreateConsultationAddendumRequest request) {
+        var created = consultations.addAddendum(consultationId, request.toCommand());
+        URI location = URI.create("/api/v1/consultations/" + consultationId + "/addendums/" + created.id());
+        return ResponseEntity.created(location).body(ConsultationAddendumResponse.from(created));
     }
 
     private static ResponseEntity<ConsultationResponse> toResponse(StartConsultationResult result) {

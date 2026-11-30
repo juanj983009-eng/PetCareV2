@@ -142,7 +142,7 @@ La configuración JWT se recibe desde el entorno:
 
 - `PETCARE_JWT_SECRET`: obligatorio y de al menos 32 bytes; nunca debe versionarse un secreto real.
 - `PETCARE_JWT_ISSUER`: URI absoluta del emisor; valor local sugerido `https://petcare.local`.
-- `PETCARE_JWT_ACCESS_TOKEN_TTL`: duración ISO-8601 positiva, con máximo de una hora; el valor local es `PT15M`.
+- `PETCARE_JWT_ACCESS_TOKEN_TTL`: duración ISO-8601 positiva, con máximo de una hora; el valor local es `PT1H`.
 
 V3 crea `users`, `roles`, `permissions`, `user_roles`, `role_permissions`, `user_branches` y `authentication_events`. Los roles pertenecen a un tenant, los permisos son globales y las relaciones poseen restricciones tenant-aware. Cada intento de login registra un evento independiente y append-only, incluso si el tenant o usuario no pudo resolverse.
 
@@ -336,6 +336,20 @@ La demo usa un proyecto Compose y un volumen independientes: `petcare-demo` y
 2. Levanta la demo: `./scripts/demo-up.ps1`.
 3. Abre `http://localhost:18081` e inicia sesión con el slug, correo y contraseña
    definidos en tu `.env.demo`.
+
+### Desarrollo rápido del frontend
+
+Para trabajar en HTML, CSS, JavaScript o recursos de `frontend/` sin reconstruir
+la imagen en cada ajuste, inicia la demo una vez con el override de desarrollo:
+
+```powershell
+docker compose --project-name petcare-demo --env-file .env.demo -f compose.demo.yaml -f compose.dev.yaml up -d frontend
+```
+
+El override monta `frontend/index.html` y `frontend/assets/` en Nginx como solo
+lectura. Después de guardar un cambio, basta recargar `http://localhost:18081`;
+usa `Ctrl + F5` si el navegador conserva un recurso en caché. Reconstruye el
+contenedor únicamente cuando cambies `frontend/Dockerfile` o `frontend/nginx.conf`.
 4. Muestra las autoridades y navegación; busca propietarios, registra un
    propietario ficticio y luego su paciente. El registro crea automáticamente la
    historia clínica y la auditoría asociada.
@@ -344,3 +358,15 @@ La demo usa un proyecto Compose y un volumen independientes: `petcare-demo` y
 Consulta su estado con `./scripts/demo-status.ps1`. No hay un script de reinicio
 destructivo: elimina manualmente el volumen de demo solo tras verificar su nombre
 exacto y nunca uses comandos destructivos sobre el volumen local principal.
+
+### Respaldo y verificación de restauración (Windows)
+
+Los respaldos lógicos (`pg_dump -Fc`) se guardan fuera del repositorio en `%LOCALAPPDATA%\PetCare\backups` junto con su archivo `.sha256` y el registro `backup-manifest.csv` (sin imprimir credenciales ni borrar copias previas):
+
+```powershell
+# 1. Generar respaldo de PostgreSQL (entorno demo por defecto; usa -Environment normal para compose.yaml)
+.\scripts\backup-postgres.ps1 -Environment demo
+
+# 2. Verificar restauración en una base temporal y eliminar solo la base temporal al finalizar
+.\scripts\verify-restore.ps1 -Environment demo
+```

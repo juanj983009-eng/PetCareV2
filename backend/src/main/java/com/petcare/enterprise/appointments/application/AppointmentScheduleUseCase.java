@@ -21,7 +21,11 @@ public interface AppointmentScheduleUseCase {
 
     AppointmentSummary rescheduleAppointment(RescheduleAppointmentCommand command);
 
+    AppointmentSummary rescheduleNoShow(RescheduleAppointmentCommand command);
+
     AppointmentSummary cancelAppointment(CancelAppointmentCommand command);
+
+    AppointmentSummary correctArrival(CorrectArrivalCommand command);
 
     AppointmentActivity getActivity(String branchId);
 
@@ -57,6 +61,11 @@ public interface AppointmentScheduleUseCase {
             String reason) {
     }
 
+    record CorrectArrivalCommand(
+            UUID appointmentId,
+            String reason) {
+    }
+
     record CreateAppointmentCommand(
             UUID patientId,
             UUID branchId,
@@ -70,20 +79,71 @@ public interface AppointmentScheduleUseCase {
 
     record AppointmentScheduleQuery(
             String date,
+            String startDate,
+            String endDate,
             String branchId,
             String veterinarianId,
+            String patientId,
             int page,
             int size,
-            String direction) {
+            String direction,
+            String status,
+            String search) {
+        public AppointmentScheduleQuery(String date, String startDate, String endDate, String branchId,
+                String veterinarianId, String patientId, int page, int size, String direction, String status) {
+            this(date, startDate, endDate, branchId, veterinarianId, patientId, page, size, direction, status, null);
+        }
+
+        public AppointmentScheduleQuery(String date, String startDate, String endDate, String branchId,
+                String veterinarianId, int page, int size, String direction, String status) {
+            this(date, startDate, endDate, branchId, veterinarianId, null, page, size, direction, status, null);
+        }
+
+        public AppointmentScheduleQuery(String date, String branchId, String veterinarianId,
+                int page, int size, String direction, String status) {
+            this(date, null, null, branchId, veterinarianId, null, page, size, direction, status, null);
+        }
+
+        public AppointmentScheduleQuery(String date, String branchId, String veterinarianId,
+                int page, int size, String direction) {
+            this(date, null, null, branchId, veterinarianId, null, page, size, direction, null, null);
+        }
     }
 
     record NormalizedAppointmentQuery(
-            LocalDate date,
+            LocalDate startDate,
+            LocalDate endDate,
             UUID branchId,
             UUID veterinarianId,
+            UUID patientId,
             int page,
             int size,
-            boolean ascending) {
+            boolean ascending,
+            String status,
+            String search) {
+        public NormalizedAppointmentQuery(LocalDate startDate, LocalDate endDate, UUID branchId,
+                UUID veterinarianId, UUID patientId, int page, int size, boolean ascending, String status) {
+            this(startDate, endDate, branchId, veterinarianId, patientId, page, size, ascending, status, null);
+        }
+
+        public NormalizedAppointmentQuery(LocalDate startDate, LocalDate endDate, UUID branchId,
+                UUID veterinarianId, int page, int size, boolean ascending, String status) {
+            this(startDate, endDate, branchId, veterinarianId, null, page, size, ascending, status, null);
+        }
+
+        public NormalizedAppointmentQuery(LocalDate date, UUID branchId, UUID veterinarianId,
+                int page, int size, boolean ascending, String status) {
+            this(date, date, branchId, veterinarianId, null, page, size, ascending, status, null);
+        }
+
+        public NormalizedAppointmentQuery(LocalDate date, UUID branchId, UUID veterinarianId,
+                int page, int size, boolean ascending) {
+            this(date, date, branchId, veterinarianId, null, page, size, ascending, null, null);
+        }
+
+        public LocalDate date() {
+            return startDate;
+        }
     }
 
     record AppointmentPage(
@@ -95,7 +155,33 @@ public interface AppointmentScheduleUseCase {
             long scheduledCount,
             long confirmedCount,
             long waitingCount,
+            long inAttentionCount,
+            long finishedCount,
             long noShowCount) {
+
+        public AppointmentPage(
+                List<AppointmentSummary> content,
+                int page,
+                int size,
+                long totalElements,
+                int totalPages,
+                long scheduledCount,
+                long confirmedCount,
+                long waitingCount,
+                long noShowCount) {
+            this(
+                    content,
+                    page,
+                    size,
+                    totalElements,
+                    totalPages,
+                    scheduledCount,
+                    confirmedCount,
+                    waitingCount,
+                    countByStatus(content, "EN_ATENCION"),
+                    countByStatus(content, "FINALIZADA"),
+                    noShowCount);
+        }
 
         public AppointmentPage(
                 List<AppointmentSummary> content,
@@ -113,6 +199,8 @@ public interface AppointmentScheduleUseCase {
                     countByStatus(content, "PROGRAMADA"),
                     countByStatus(content, "CONFIRMADA"),
                     countByStatus(content, "EN_ESPERA"),
+                    countByStatus(content, "EN_ATENCION"),
+                    countByStatus(content, "FINALIZADA"),
                     noShowCount);
         }
 

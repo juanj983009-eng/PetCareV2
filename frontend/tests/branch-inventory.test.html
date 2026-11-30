@@ -53,15 +53,16 @@
           <button id="clear-stock-filters" type="button">Limpiar</button>
         </form>
 
-        <div id="stocks-summary" hidden>
-          <span id="stock-kpi-total">0</span>
-          <span id="stock-kpi-normal">0</span>
-          <span id="stock-kpi-low">0</span>
-          <span id="stock-kpi-critical">0</span>
-          <span id="stock-kpi-out">0</span>
-          <span id="stock-kpi-without">0</span>
-          <span id="stock-kpi-near-expiry">0</span>
-          <span id="stock-kpi-expired">0</span>
+        <div id="stocks-summary">
+          <span id="stock-kpi-total">—</span>
+          <span id="stock-kpi-normal">—</span>
+          <span id="stock-kpi-low">—</span>
+          <span id="stock-kpi-critical">—</span>
+          <span id="stock-kpi-out">—</span>
+          <span id="stock-kpi-without">—</span>
+          <span id="stock-kpi-near-expiry">—</span>
+          <span id="stock-kpi-near-expiry-subtext">≤ 30 días</span>
+          <span id="stock-kpi-expired">—</span>
         </div>
 
         <div id="stocks-initial"></div>
@@ -69,7 +70,9 @@
           <strong>▲ Permiso insuficiente:</strong> Tu rol actual no cuenta con la autoridad <code>INVENTORY_READ</code> para consultar existencias o no tienes asignación a esta sucursal.
         </div>
         <div id="stocks-loading" hidden></div>
-        <div id="stocks-empty" hidden></div>
+        <div id="stocks-empty" hidden>
+          <button id="stocks-empty-clear" type="button">Limpiar filtros</button>
+        </div>
         <div id="stocks-error" hidden>
           <p id="stocks-error-message"></p>
           <p id="stocks-error-correlation" hidden></p>
@@ -89,6 +92,26 @@
           <button id="stocks-previous-page" disabled>‹</button>
           <button id="stocks-next-page" disabled>›</button>
         </nav>
+
+        <section id="inventory-alerts-panel" aria-labelledby="inventory-alerts-heading">
+          <span id="stock-alerts-critical-count">—</span>
+          <span id="stock-alerts-near-expiry-count">—</span>
+          <span id="stock-alerts-near-expiry-batches" hidden></span>
+          <span id="stock-alerts-expired-count">—</span>
+          <span id="stock-alerts-expired-batches" hidden></span>
+          <div id="stock-alerts-unavailable-box">
+            <span id="stock-alerts-unavailable-title">Información no disponible</span>
+            <span id="stock-alerts-unavailable-text">Selecciona una sucursal para consultar las alertas operativas.</span>
+          </div>
+          <div id="stock-alerts-empty-box" hidden></div>
+          <div id="stock-alerts-active-box" hidden>
+            <button id="alert-filter-critical" type="button"></button>
+            <button id="alert-filter-near-expiry" type="button"></button>
+            <button id="alert-filter-expired" type="button"></button>
+            <button id="alert-filter-low" type="button"></button>
+            <button id="alert-filter-out" type="button"></button>
+          </div>
+        </section>
       </div>
 
       <div id="pane-products-catalog" role="tabpanel" aria-labelledby="tab-products-catalog" tabindex="-1" hidden>

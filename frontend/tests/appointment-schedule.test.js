@@ -1,5 +1,6 @@
 import { ApiRequestError } from "../assets/js/api-client.js";
 import { createAppointmentsController } from "../assets/js/appointments-controller.js";
+import { enhanceSelect, registerRemoteSelectSearch } from "../assets/js/custom-controls.js";
 
 const summary = document.querySelector("#test-summary");
 const results = document.querySelector("#test-results");
@@ -1445,6 +1446,269 @@ test("agenda vacía muestra ceros reales y no inventa estadísticas ausentes", a
   assert(overview.querySelector('[data-agenda-count="total"]').textContent === '0', 'El cero es válido');
   assert(overview.querySelector('[data-agenda-count="confirmed"]').textContent === '—', 'No debe estimar un agregado ausente');
   controller.sessionEnded();
+});
+
+test("filtrado por estado consulta el servidor antes de paginar y conserva fecha, sede y profesional", async () => {
+  const branchId = "11111111-1111-4111-8111-111111111111";
+  const vetId = "22222222-2222-4222-8222-222222222222";
+  const calls = [];
+  const controller = createAppointmentsController({ document, client: { requestJson: async (url) => {
+    calls.push(url);
+    if (url.endsWith("/options")) return { branches: [{ id: branchId, name: "Sede Central", timeZone: "America/Lima" }], veterinarians: [{ id: vetId, fullName: "Ana Ficticia" }] };
+    const params = new URL(url, "http://test.local").searchParams;
+    const filtered = params.get("status") === "CONFIRMADA";
+    const requestedPage = Number(params.get("page"));
+    const count = filtered && requestedPage === 1 ? 2 : 10;
+    return { content: Array.from({ length: count }, (_, i) => ({ id: "apt-" + requestedPage + "-" + i, patientName: filtered ? "Confirmada " + i : "Programada " + i, status: filtered ? "CONFIRMADA" : "PROGRAMADA", branchId })), page: requestedPage, size: 10, totalPages: filtered ? 2 : 3, totalElements: filtered ? 12 : 22, confirmedCount: filtered ? 12 : 12, scheduledCount: filtered ? 0 : 10, waitingCount: 0, noShowCount: 0 };
+  } } });
+  try {
+    controller.sessionReady({ authorities: ["APPOINTMENT_READ"] });
+    await controller.openAppointmentsView();
+    document.querySelector("#appointment-date-filter").value = "2026-09-27";
+    document.querySelector("#appointment-branch-filter").value = branchId;
+    document.querySelector("#appointment-veterinarian-filter").value = vetId;
+    await controller.filterByStatus("CONFIRMADA");
+    const query = new URL(calls[calls.length - 1], "http://test.local").searchParams;
+    assert(query.get("status") === "CONFIRMADA", "El estado debe enviarse al servidor");
+    assert(query.get("date") === "2026-09-27" && query.get("branchId") === branchId && query.get("veterinarianId") === vetId, "Debe conservar el contexto de búsqueda");
+    assert(document.querySelectorAll("#appointments-table-body tr").length === 10);
+    assert(document.querySelector("#appointments-summary").textContent.includes("de 12 citas"), "El total procede del servidor");
+    document.querySelector("#appointments-next-page").click();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert(document.querySelectorAll("#appointments-table-body tr").length === 2);
+    assert(document.querySelector("#appointments-summary").textContent.includes("11–12 de 12"), "La segunda página conserva el total filtrado");
+    await controller.filterByStatus(null);
+    assert(!new URL(calls[calls.length - 1], "http://test.local").searchParams.has("status"));
+    assert(controller.getActiveStatusFilter() === null);
+  } finally { controller.sessionEnded(); }
+});
+
+test("vista Lista usa 25 por página, busca por paciente/propietario antes de paginar y reinicia página al cambiar rango o limpiar", async () => {
+  const branchId = "11111111-1111-4111-8111-111111111111";
+  const vetId = "22222222-2222-4222-8222-222222222222";
+  const calls = [];
+  const controller = createAppointmentsController({ document, client: { requestJson: async (url) => {
+    calls.push(url);
+    if (url.endsWith("/options")) return { branches: [{ id: branchId, name: "Sede Central", timeZone: "America/Lima" }], veterinarians: [{ id: vetId, fullName: "Ana Ficticia" }] };
+    const params = new URL(url, "http://test.local").searchParams;
+    const search = (params.get("search") || "").trim().toLowerCase();
+    const requestedPage = Number(params.get("page") || "0");
+    if (search === "luna") {
+      return {
+        content: [{ id: "apt-luna", patientName: "Luna DEMO", status: "PROGRAMADA", branchId }],
+        page: 0,
+        size: 25,
+        totalPages: 1,
+        totalElements: 1,
+        scheduledCount: 1,
+        confirmedCount: 0,
+        waitingCount: 0,
+        noShowCount: 0
+      };
+    }
+    return {
+      content: Array.from({ length: requestedPage === 1 ? 5 : 25 }, (_, i) => ({
+        id: `apt-${requestedPage}-${i}`,
+        patientName: `Paciente ${requestedPage}-${i}`,
+        status: "PROGRAMADA",
+        branchId
+      })),
+      page: requestedPage,
+      size: 25,
+      totalPages: 2,
+      totalElements: 30,
+      scheduledCount: 30,
+      confirmedCount: 0,
+      waitingCount: 0,
+      noShowCount: 0
+    };
+  } } });
+  try {
+    controller.sessionReady({ authorities: ["APPOINTMENT_READ"] });
+    await controller.openAppointmentsView();
+    document.querySelector("#appointments-list-day-btn").click();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const dayQuery = new URL(calls[calls.length - 1], "http://test.local").searchParams;
+    assert(dayQuery.get("size") === "25", "Lista debe solicitar 25 citas por página");
+    assert(dayQuery.get("startDate") === dayQuery.get("endDate"), "Por día debe consultar solo la fecha seleccionada");
+
+    // Ir a página 2
+    document.querySelector("#appointments-next-page").click();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert(new URL(calls[calls.length - 1], "http://test.local").searchParams.get("page") === "1");
+
+    // Cambiar a Por semana debe reiniciar a página 0
+    document.querySelector("#appointments-list-week-btn").click();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const weekQuery = new URL(calls[calls.length - 1], "http://test.local").searchParams;
+    assert(weekQuery.get("page") === "0", "Cambiar de rango debe reiniciar a la página 0");
+    assert(weekQuery.get("startDate") !== weekQuery.get("endDate"), "Por semana debe consultar el rango semanal");
+
+    // Buscar por paciente/propietario debe enviar search y reiniciar a página 0
+    const searchInput = document.querySelector("#appointment-patient-owner-search");
+    searchInput.value = "Luna";
+    searchInput.dispatchEvent(new Event("input"));
+    await new Promise(resolve => setTimeout(resolve, 320));
+    const searchQuery = new URL(calls[calls.length - 1], "http://test.local").searchParams;
+    assert(searchQuery.get("search") === "Luna", "Debe enviar el término search al servidor");
+    assert(searchQuery.get("page") === "0", "Buscar debe reiniciar a la página 0");
+    assert(document.querySelector("#appointments-list-matches").textContent.includes("1 coincidencia"), "Debe mostrar el total de coincidencias");
+
+    // Limpiar búsqueda
+    document.querySelector("#appointment-patient-owner-clear").click();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const clearedQuery = new URL(calls[calls.length - 1], "http://test.local").searchParams;
+    assert(!clearedQuery.has("search"), "Limpiar búsqueda debe quitar el parámetro search");
+  } finally { controller.sessionEnded(); }
+});
+
+test("selector inline de Paciente en Nueva cita: cerrado muestra placeholder, abierto convierte el mismo espacio en buscador sin duplicar y selecciona con teclado", async () => {
+  const host = document.createElement("div");
+  host.innerHTML = `<select id="inline-patient-test" class="form-select" data-searchable="true" data-inline-search="true" data-placeholder="Selecciona un paciente" data-search-placeholder="Nombre, propietario, documento o microchip..."><option value="">Selecciona un paciente</option></select>`;
+  document.body.append(host);
+  try {
+    const select = host.querySelector("#inline-patient-test");
+    enhanceSelect(select);
+    registerRemoteSelectSearch(select, async (q) => {
+      if (q.toLowerCase().includes("lu")) {
+        return [{ value: "p-1", label: "Luna (Canino)" }];
+      }
+      return [];
+    });
+
+    const wrap = host.querySelector(".pc-control-wrap");
+    const trigger = wrap.querySelector(".pc-control-trigger");
+    const triggerText = trigger.querySelector(".pc-control-trigger-text");
+
+    assert(triggerText.textContent === "Selecciona un paciente", "Cerrado debe mostrar 'Selecciona un paciente'");
+
+    trigger.click();
+    assert(trigger.hidden === true, "Al abrir, el botón disparador debe ocultarse para no duplicar controles");
+    const inlineSearchWrap = wrap.querySelector(".pc-select-search-wrap--inline");
+    assert(Boolean(inlineSearchWrap), "Debe mostrarse el buscador inline en el mismo espacio");
+    const portal = document.querySelector(".pc-control-portal");
+    assert(Boolean(portal) && !portal.querySelector(".pc-select-search-wrap"), "El portal desplegable no debe duplicar el campo de búsqueda");
+
+    const input = inlineSearchWrap.querySelector(".pc-select-search-input");
+    assert(document.activeElement === input, "El campo de búsqueda inline debe recibir foco al abrir");
+    input.value = "Lu";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 380));
+
+    const options = portal.querySelectorAll(".pc-select-option");
+    assert(options.length === 1 && options[0].textContent.includes("Luna (Canino)"), "Debe listar resultados desde 2 caracteres");
+
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    assert(select.value === "p-1", "Enter debe seleccionar el paciente resaltado");
+    assert(trigger.hidden === false, "Al seleccionar, debe restaurarse el disparador cerrado");
+    assert(triggerText.textContent === "Luna (Canino)", "Al cerrar tras elegir, debe mostrar el nombre del paciente");
+  } finally {
+    document.querySelector(".pc-control-portal")?.remove();
+    host.remove();
+  }
+});
+
+test("tarjetas unificadas de Agenda (Día y Semana): estructura consistente para cita corta, larga y simultáneas estrechas", async () => {
+  let calendarEl = document.querySelector("#appointments-calendar");
+  let createdCalendarEl = false;
+  if (!calendarEl) {
+    calendarEl = document.createElement("div");
+    calendarEl.id = "appointments-calendar";
+    document.body.append(calendarEl);
+    createdCalendarEl = true;
+  }
+
+  let capturedOptions = null;
+  const FakeCalendar = class {
+    constructor(_el, opts) { capturedOptions = opts; this.view = { type: "timeGridWeek" }; }
+    render() {}
+    destroy() {}
+    updateSize() {}
+    changeView() {}
+    gotoDate() {}
+    removeAllEvents() {}
+    addEventSource() {}
+  };
+  const prevFC = window.FullCalendar;
+  window.FullCalendar = { Calendar: FakeCalendar };
+  try {
+    const controller = createAppointmentsController({
+      document,
+      client: {
+        requestJson: async (url) => {
+          if (url.includes("/appointments/options")) {
+            return { branches: [{ id: "b-1", name: "Sede Central", timeZone: "America/Lima" }], veterinarians: [] };
+          }
+          return { content: [], totalElements: 0, totalPages: 0 };
+        }
+      }
+    });
+    controller.sessionReady({ authorities: ["APPOINTMENT_READ"] });
+    await controller.openAppointmentsView();
+    await new Promise((r) => setTimeout(r, 20));
+
+    assert(typeof capturedOptions?.eventContent === "function", "FullCalendar debe configurar eventContent");
+
+    const buildCard = (durationMins, width, height) => {
+      const start = "2026-11-30T14:00:00Z";
+      const end = new Date(Date.parse(start) + durationMins * 60000).toISOString();
+      const res = capturedOptions.eventContent({
+        view: { type: "timeGridWeek" },
+        event: {
+          extendedProps: {
+            durationMinutes: durationMins,
+            appointment: {
+              id: `apt-${durationMins}`,
+              patientName: "Alma",
+              branchId: "b-1",
+              startsAt: start,
+              endsAt: end,
+              status: "PROGRAMADA",
+              appointmentType: "CONSULTA_GENERAL"
+            }
+          }
+        }
+      });
+      const wrapper = res.domNodes[0];
+      const host = document.createElement("div");
+      host.className = "fc-timegrid-event";
+      host.style.width = `${width}px`;
+      host.style.height = `${height}px`;
+      host.getBoundingClientRect = () => ({ width, height, left: 0, top: 0, right: width, bottom: height });
+      host.append(wrapper);
+      document.body.append(host);
+      capturedOptions.eventDidMount({ el: host, view: { type: "timeGridWeek" }, isMirror: false, event: { extendedProps: { appointment: { patientName: "Alma", branchId: "b-1", startsAt: start, endsAt: end, status: "PROGRAMADA" } } } });
+      return host;
+    };
+
+    // 1. Cita corta (30 min, ancho normal de columna)
+    const shortCard = buildCard(30, 145, 40);
+    assert(Boolean(shortCard.querySelector(".pc-cal-event-header .pc-cal-patient-name")), "Cita corta: paciente arriba a la izquierda");
+    assert(Boolean(shortCard.querySelector(".pc-cal-event-header .pc-cal-status-pill[aria-label='Programada']")), "Cita corta: estado arriba a la derecha con aria-label");
+    assert(shortCard.classList.contains("pc-cal-block--icon-status"), "Cita corta en columna estrecha usa icono de estado");
+    assert(!shortCard.classList.contains("pc-cal-block--show-type"), "Cita corta no muestra tercera línea de tipo");
+
+    // 2. Cita larga (60 min, alta)
+    const longCard = buildCard(60, 220, 76);
+    assert(Boolean(longCard.querySelector(".pc-cal-event-header .pc-cal-patient-name")), "Cita larga: paciente arriba a la izquierda");
+    assert(Boolean(longCard.querySelector(".pc-cal-event-header .pc-cal-status-pill")), "Cita larga: estado arriba a la derecha");
+    assert(!longCard.classList.contains("pc-cal-block--icon-status"), "Cita larga ancha muestra etiqueta completa de estado");
+    assert(longCard.classList.contains("pc-cal-block--show-type") && Boolean(longCard.querySelector(".pc-cal-type-tag")), "Cita larga muestra tercera línea de tipo");
+
+    // 3. Dos citas simultáneas estrechas
+    const concurrentCard = buildCard(30, 78, 40);
+    assert(concurrentCard.classList.contains("pc-cal-block--icon-status"), "Simultánea estrecha muestra estado como icono");
+    assert(concurrentCard.classList.contains("pc-cal-block--narrow-time"), "Simultánea estrecha prioriza hora de inicio legible");
+    assert(concurrentCard.classList.contains("pc-cal-block--hide-avatar"), "Simultánea estrecha oculta avatar para priorizar nombre y hora");
+
+    shortCard.remove();
+    longCard.remove();
+    concurrentCard.remove();
+    controller.sessionEnded?.();
+  } finally {
+    window.FullCalendar = prevFC;
+    if (createdCalendarEl) calendarEl.remove();
+  }
 });
 
 async function run() {

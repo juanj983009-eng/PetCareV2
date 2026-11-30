@@ -54,4 +54,28 @@ interface SpringDataUserRepository extends JpaRepository<UserJpaEntity, UUID> {
             @Param("tenantId") UUID tenantId,
             @Param("userId") UUID userId,
             @Param("lastAccessAt") Instant lastAccessAt);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE UserJpaEntity u
+               SET u.firstName = :firstName,
+                   u.lastName = :lastName
+             WHERE u.tenantId = :tenantId AND u.id = :userId
+            """)
+    int updateOwnProfile(
+            @Param("tenantId") UUID tenantId,
+            @Param("userId") UUID userId,
+            @Param("firstName") String firstName,
+            @Param("lastName") String lastName);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE UserJpaEntity u
+               SET u.passwordHash = :passwordHash
+             WHERE u.tenantId = :tenantId AND u.id = :userId
+            """)
+    int updateOwnPasswordHash(
+            @Param("tenantId") UUID tenantId,
+            @Param("userId") UUID userId,
+            @Param("passwordHash") String passwordHash);
 }

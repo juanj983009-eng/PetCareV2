@@ -1509,7 +1509,7 @@ test("HU-023: renderizado de prescripciones emitidas, badges y estructura de ít
   equal(cards.length, 1);
   const card = cards[0];
   equal(card.dataset.prescriptionId, "99999999-aaaa-4999-8999-999999999999");
-  assert(card.textContent.includes("EMITIDA"), "Debe mostrar badge EMITIDA");
+  assert(card.textContent.toUpperCase().includes("EMITIDA"), "Debe mostrar badge EMITIDA");
   assert(card.textContent.includes("Amoxicilina 500mg"), "Debe listar el medicamento");
   assert(card.textContent.includes("Administrar con abundante agua."), "Debe mostrar indicaciones generales");
   assert(card.textContent.includes("Medicamentos externos al catálogo"), "Debe indicar medicamentos externos");
@@ -3225,7 +3225,7 @@ test("HU-030: renderizado de prescripción muestra badges de dispensado, pendien
 
   const card = document.querySelector(".pc-prescription-card");
   assert(card != null, "Debe renderizar la tarjeta de prescripción");
-  const cells = card.querySelectorAll(".pc-prescription-item-dispensation-cell");
+  const cells = card.querySelectorAll(".pc-prescription-detail-item .pc-prescription-dispensed-badge, .pc-prescription-detail-item .pc-prescription-pending-badge, .pc-prescription-detail-item .pc-prescription-external-badge");
   equal(cells.length, 3);
   assert(cells[0].textContent.includes("Dispensado (5)"), "Celda 1 debe decir Dispensado (5)");
   assert(cells[1].textContent.includes("Pendiente dispensación (2)"), "Celda 2 debe decir Pendiente dispensación (2)");

@@ -1,39 +1,148 @@
 import { ApiRequestError } from "./api-client.js";
+import { showToast } from "./notifications-toast.js";
+import { getLocale } from "./i18n.js";
 
 const USER_READ = "USER_READ";
 const USER_MANAGE = "USER_MANAGE";
+const ALLOWED_SORT_FIELDS = new Set(["firstName", "lastName", "email", "status", "createdAt"]);
+const ALLOWED_SORT_DIRECTIONS = new Set(["asc", "desc"]);
 
 export function createUsersController({ document, client, errors }) {
   const elements = findElements(document);
+  const optional = {
+    detailPlaceholder: document.querySelector("#users-detail-placeholder"),
+    detailCard: document.querySelector("#users-detail-card"),
+    detailId: document.querySelector("#users-detail-id"),
+    detailAvatar: document.querySelector("#users-detail-avatar"),
+    detailName: document.querySelector("#users-detail-name"),
+    detailEmail: document.querySelector("#users-detail-email"),
+    detailStatusBadge: document.querySelector("#users-detail-status-badge"),
+    detailRole: document.querySelector("#users-detail-role"),
+    detailBranch: document.querySelector("#users-detail-branch"),
+    detailCreated: document.querySelector("#users-detail-created"),
+    detailEditButton: document.querySelector("#users-detail-edit-button"),
+    detailEditLabel: document.querySelector("#users-detail-edit-label"),
+    detailStatusButton: document.querySelector("#users-detail-status-button"),
+    detailStatusLabel: document.querySelector("#users-detail-status-label"),
+    editorStatusSection: document.querySelector("#user-editor-status-section"),
+    editorStatusCard: document.querySelector("#user-editor-status-card"),
+    editorStatusActionTitle: document.querySelector("#user-editor-status-action-title"),
+    editorStatusText: document.querySelector("#user-editor-status-text"),
+    editorStatusButton: document.querySelector("#user-editor-status-button"),
+    editorSummary: document.querySelector("#user-editor-summary"),
+    summaryAvatar: document.querySelector("#user-summary-avatar"),
+    summaryName: document.querySelector("#user-summary-name"),
+    summaryMeta: document.querySelector("#user-summary-meta"),
+    summaryStatus: document.querySelector("#user-summary-status"),
+    identityHeadingText: document.querySelector("#user-identity-heading-text"),
+    assignmentHeadingText: document.querySelector("#user-assignment-heading-text"),
+    sort: document.querySelector("#user-sort"),
+    direction: document.querySelector("#user-direction"),
+    sortButtons: Array.from(document.querySelectorAll("#users-view [data-sort-field]"))
+  };
   let canRead = false;
   let canManage = false;
   let loaded = false;
   let loading = false;
+  let optionsLoadingPromise = null;
+  let currentSortBy = "firstName";
+  let currentDirection = "asc";
   let listRequestId = 0;
   let currentPage = 0;
   let totalPages = 0;
+  let currentUsers = [];
+  let selectedUser = null;
   let editingUser = null;
   let pendingStatusChange = null;
   let editorSubmitting = false;
   let statusSubmitting = false;
+  let sessionGeneration = 0;
+  let editorRequestId = 0;
+  let statusRequestId = 0;
+
+  const onRetryList = () => {
+    if (!loaded) {
+      openUsers();
+    } else {
+      loadPage(currentPage);
+    }
+  };
+  const onPreviousPage = () => loadPage(currentPage - 1);
+  const onNextPage = () => loadPage(currentPage + 1);
+  const onNewUser = () => openEditor("create");
+  const onDetailEdit = () => {
+    if (selectedUser) openEditor(canManage ? "edit" : "view", selectedUser.id);
+  };
+  const onDetailStatus = () => {
+    if (selectedUser) requestStatusChange(selectedUser);
+  };
+  const onEditorStatus = () => {
+    if (canManage && editingUser && editingUser.status !== "BLOQUEADO") {
+      requestStatusChange(editingUser);
+    }
+  };
 
   elements.openButton.addEventListener("click", openUsers);
   elements.backButton.addEventListener("click", showDashboard);
   elements.filters.addEventListener("submit", applyFilters);
   elements.filters.addEventListener("click", applyQuickStatus);
   elements.clearFilters.addEventListener("click", clearFilters);
-  elements.retryList.addEventListener("click", () => loadPage(currentPage));
-  elements.previousPage.addEventListener("click", () => loadPage(currentPage - 1));
-  elements.nextPage.addEventListener("click", () => loadPage(currentPage + 1));
-  elements.newButton.addEventListener("click", () => openEditor("create"));
+  elements.retryList.addEventListener("click", onRetryList);
+  elements.previousPage.addEventListener("click", onPreviousPage);
+  elements.nextPage.addEventListener("click", onNextPage);
+  optional.sortButtons?.forEach((btn) => {
+    btn.addEventListener("click", onSortHeaderClick);
+  });
+  syncSortHeadersUI();
+  elements.newButton.addEventListener("click", onNewUser);
   elements.form.addEventListener("submit", submitEditor);
   elements.cancelEditor.addEventListener("click", closeEditor);
+  elements.editorDialog.addEventListener("cancel", closeEditor);
   elements.cancelStatus.addEventListener("click", closeStatusDialog);
+  elements.statusDialog.addEventListener("cancel", closeStatusDialog);
   elements.confirmStatus.addEventListener("click", confirmStatusChange);
 
-  return Object.freeze({ sessionReady, sessionEnded, destroy });
+  optional.detailEditButton?.addEventListener("click", onDetailEdit);
+  optional.detailStatusButton?.addEventListener("click", onDetailStatus);
+  optional.editorStatusButton?.addEventListener("click", onEditorStatus);
+
+  return Object.freeze({
+    sessionReady,
+    sessionEnded,
+    open: openUsers,
+    destroy,
+    getSelectedUser: () => selectedUser,
+    selectUserById: (userId) => {
+      const found = currentUsers.find(u => u.id === userId);
+      if (found) selectUser(found);
+    },
+    clearSelection
+  });
 
   function sessionReady(identity) {
+    sessionGeneration += 1;
+    listRequestId += 1;
+    loading = false;
+    loaded = false;
+    currentUsers = [];
+    totalPages = 0;
+    editingUser = null;
+    pendingStatusChange = null;
+    clearSelection();
+    elements.rows.replaceChildren();
+    elements.cards.replaceChildren();
+    elements.filters?.reset();
+    currentSortBy = "firstName";
+    currentDirection = "asc";
+    if (optional.sort) optional.sort.value = "firstName";
+    if (optional.direction) optional.direction.value = "asc";
+    syncSortHeadersUI();
+    resetOverviewMetrics();
+    clearNotice();
+    closeEditor();
+    closeStatusDialog();
+    showListState("initial");
+
     const authorities = new Set(identity?.authorities ?? []);
     canRead = authorities.has(USER_READ);
     canManage = canRead && authorities.has(USER_MANAGE);
@@ -43,22 +152,47 @@ export function createUsersController({ document, client, errors }) {
   }
 
   function sessionEnded() {
+    sessionGeneration += 1;
     listRequestId += 1;
     loading = false;
     canRead = false;
     canManage = false;
     loaded = false;
+    currentUsers = [];
+    totalPages = 0;
     editingUser = null;
     pendingStatusChange = null;
+    clearSelection();
     elements.openButton.hidden = true;
     elements.usersView.hidden = true;
     elements.homeView.hidden = false;
     elements.rows.replaceChildren();
     elements.cards.replaceChildren();
+    elements.filters?.reset();
+    currentSortBy = "firstName";
+    currentDirection = "asc";
+    if (optional.sort) optional.sort.value = "firstName";
+    if (optional.direction) optional.direction.value = "asc";
+    syncSortHeadersUI();
+    resetOverviewMetrics();
+    clearNotice();
+    closeEditor();
+    closeStatusDialog();
+  }
+
+  function resetOverviewMetrics(isLoading = false) {
     const overview = document.querySelector("#users-overview");
-    if (overview) overview.hidden = true;
-    closeDialog(elements.editorDialog);
-    closeDialog(elements.statusDialog);
+    if (overview) {
+      if (!canRead) overview.hidden = true;
+      overview.setAttribute("aria-busy", isLoading ? "true" : "false");
+    }
+    for (const id of ["users-summary-total", "users-summary-active", "users-summary-inactive", "users-summary-branches"]) {
+      const metric = document.getElementById(id);
+      if (!metric) continue;
+      metric.classList.remove("is-kpi-reveal");
+      metric.classList.toggle("is-kpi-loading", isLoading);
+      metric.textContent = "—";
+    }
   }
 
   async function openUsers() {
@@ -68,9 +202,12 @@ export function createUsersController({ document, client, errors }) {
     elements.homeView.hidden = true;
     elements.usersView.hidden = false;
     elements.usersTitle.focus({ preventScroll: true });
-    if (!loaded) {
-      showListState("initial");
-      await loadOptions();
+    if (!loaded && !loading) {
+      showListState("loading");
+      const ok = await loadOptions();
+      if (ok && canRead && !loaded && !loading) {
+        await loadPage(0);
+      }
     }
   }
 
@@ -80,12 +217,26 @@ export function createUsersController({ document, client, errors }) {
   }
 
   async function loadOptions() {
-    try {
-      const value = await client.requestJson("/api/v1/users/options");
-      renderOptions(value);
-    } catch (error) {
-      showListError(error);
-    }
+    if (optionsLoadingPromise) return optionsLoadingPromise;
+    const requestId = listRequestId;
+    optionsLoadingPromise = (async () => {
+      try {
+        const value = await client.requestJson("/api/v1/users/options");
+        if (requestId !== listRequestId) {
+          return false;
+        }
+        renderOptions(value);
+        return true;
+      } catch (error) {
+        if (requestId === listRequestId) {
+          showListError(error);
+        }
+        return false;
+      } finally {
+        optionsLoadingPromise = null;
+      }
+    })();
+    return optionsLoadingPromise;
   }
 
   async function loadPage(page) {
@@ -96,11 +247,17 @@ export function createUsersController({ document, client, errors }) {
     const requestId = ++listRequestId;
     showListState("loading");
     try {
+      const safeSortBy = ALLOWED_SORT_FIELDS.has(currentSortBy)
+        ? currentSortBy
+        : (ALLOWED_SORT_FIELDS.has(optional.sort?.value) ? optional.sort.value : "firstName");
+      const safeDirection = ALLOWED_SORT_DIRECTIONS.has(currentDirection)
+        ? currentDirection
+        : (ALLOWED_SORT_DIRECTIONS.has(optional.direction?.value) ? optional.direction.value : "asc");
       const query = new URLSearchParams({
         page: String(page),
         size: "6",
-        sortBy: elements.sort.value,
-        direction: elements.direction.value
+        sortBy: safeSortBy,
+        direction: safeDirection
       });
       appendIfPresent(query, "search", elements.search.value.trim());
       appendIfPresent(query, "roleId", elements.roleFilter.value);
@@ -127,15 +284,64 @@ export function createUsersController({ document, client, errors }) {
     loadPage(0);
   }
 
+  function syncSortHeadersUI() {
+    if (!optional.sortButtons) return;
+    const iconNeutral = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>';
+    const iconAsc = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>';
+    const iconDesc = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+
+    for (const btn of optional.sortButtons) {
+      const field = btn.dataset.sortField;
+      const th = btn.closest("th");
+      const iconEl = btn.querySelector(".pc-sort-icon");
+      const isActive = field === currentSortBy;
+      btn.classList.toggle("is-active", isActive);
+      if (th) {
+        th.setAttribute("aria-sort", isActive ? (currentDirection === "desc" ? "descending" : "ascending") : "none");
+      }
+      if (iconEl) {
+        iconEl.innerHTML = isActive ? (currentDirection === "desc" ? iconDesc : iconAsc) : iconNeutral;
+      }
+    }
+  }
+
+  function onSortHeaderClick(event) {
+    const btn = event.currentTarget;
+    const rawField = btn?.dataset?.sortField;
+    if (!canRead || !ALLOWED_SORT_FIELDS.has(rawField)) return;
+    if (currentSortBy === rawField) {
+      currentDirection = currentDirection === "asc" ? "desc" : "asc";
+    } else {
+      currentSortBy = rawField;
+      currentDirection = "asc";
+    }
+    if (optional.sort) optional.sort.value = currentSortBy;
+    if (optional.direction) optional.direction.value = currentDirection;
+    syncSortHeadersUI();
+    totalPages = 0;
+    loadPage(0);
+  }
+
   function clearFilters() {
     listRequestId += 1;
     loading = false;
     loaded = false;
+    currentUsers = [];
+    clearSelection();
     elements.filters.reset();
+    currentSortBy = "firstName";
+    currentDirection = "asc";
+    if (optional.sort) optional.sort.value = "firstName";
+    if (optional.direction) optional.direction.value = "asc";
+    syncSortHeadersUI();
     totalPages = 0;
     elements.rows.replaceChildren();
     elements.cards.replaceChildren();
-    showListState("initial");
+    if (canRead) {
+      loadPage(0);
+    } else {
+      showListState("initial");
+    }
   }
 
   function applyQuickStatus(event) {
@@ -147,6 +353,8 @@ export function createUsersController({ document, client, errors }) {
   }
 
   function renderOverview(page) {
+    const overview = document.querySelector("#users-overview");
+    if (overview) overview.setAttribute("aria-busy", "false");
     const values = {
       "users-summary-total": page.totalElements,
       "users-summary-active": page.content.filter(user => user.status === "ACTIVO").length,
@@ -155,7 +363,21 @@ export function createUsersController({ document, client, errors }) {
     };
     for (const [id, value] of Object.entries(values)) {
       const element = document.getElementById(id);
-      if (element) element.textContent = String(value);
+      if (!element) continue;
+      const wasLoading = element.classList.contains("is-kpi-loading");
+      const prevText = element.textContent;
+      element.classList.remove("is-kpi-loading");
+      const nextText = Number.isInteger(value) && value >= 0
+        ? new Intl.NumberFormat(getLocale()).format(value)
+        : "—";
+      element.textContent = nextText;
+      if ((wasLoading || prevText !== nextText) && nextText !== "—") {
+        element.classList.remove("is-kpi-reveal");
+        void element.offsetWidth;
+        element.classList.add("is-kpi-reveal");
+      } else {
+        element.classList.remove("is-kpi-reveal");
+      }
     }
     for (const button of elements.filters.querySelectorAll("[data-user-status]")) {
       button.setAttribute("aria-pressed", String(button.dataset.userStatus === elements.statusFilter.value));
@@ -163,30 +385,72 @@ export function createUsersController({ document, client, errors }) {
   }
 
   async function openEditor(mode, userId = null) {
-    if (mode !== "view" && !canManage) {
+    if (!canRead || (mode !== "view" && !canManage)) {
       return;
     }
+    const generation = sessionGeneration;
+    const requestId = ++editorRequestId;
+    editingUser = null;
+    editorSubmitting = false;
     errors.clearApiErrors(elements.form, elements.formErrors);
     elements.form.reset();
     elements.form.classList.remove("was-validated");
     setEditorLoading(true);
     openDialog(elements.editorDialog);
     try {
-      editingUser = userId === null ? null : validUser(await client.requestJson(`/api/v1/users/${userId}`));
+      const user = userId === null ? null : await client.requestJson(`/api/v1/users/${userId}`);
+      if (generation !== sessionGeneration || requestId !== editorRequestId || !canRead) return;
+      editingUser = user === null ? null : validUser(user);
       populateEditor(mode, editingUser);
     } catch (error) {
+      if (generation !== sessionGeneration || requestId !== editorRequestId) return;
       closeEditor();
       showListError(error);
     } finally {
-      setEditorLoading(false);
+      if (generation === sessionGeneration && requestId === editorRequestId) setEditorLoading(false);
     }
   }
 
   function populateEditor(mode, user) {
     const readOnly = mode === "view";
+    const isEditing = user !== null;
+    elements.editorDialog.classList.toggle("pc-is-editing", isEditing && !readOnly);
     elements.editorTitle.textContent = user === null
       ? "Registrar usuario"
       : readOnly ? "Detalle del usuario" : "Editar usuario";
+    if (optional.identityHeadingText) {
+      optional.identityHeadingText.textContent = isEditing ? "Información personal" : "Identidad";
+    }
+    if (optional.assignmentHeadingText) {
+      optional.assignmentHeadingText.textContent = isEditing ? "Rol y asignación" : "Asignación";
+    }
+    if (optional.editorSummary) {
+      if (!isEditing) {
+        optional.editorSummary.hidden = true;
+      } else {
+        optional.editorSummary.hidden = false;
+        const initials = [user.firstName, user.lastName]
+          .map((part) => Array.from((part || "").trim())[0] ?? "")
+          .join("")
+          .toUpperCase() || "US";
+        if (optional.summaryAvatar) optional.summaryAvatar.textContent = initials;
+        if (optional.summaryName) optional.summaryName.textContent = fullName(user);
+        if (optional.summaryMeta) {
+          optional.summaryMeta.textContent = `${user.role?.name || "Sin rol"} · ${user.branch?.name || "Sin sede"}`;
+        }
+        if (optional.summaryStatus) {
+          const status = user.status || "INACTIVO";
+          optional.summaryStatus.textContent = status === "ACTIVO"
+            ? "Activo"
+            : status === "BLOQUEADO" ? "Bloqueado" : "Inactivo";
+          optional.summaryStatus.className = status === "ACTIVO"
+            ? "pc-user-summary-status pc-user-summary-status--active"
+            : status === "BLOQUEADO"
+              ? "pc-user-summary-status pc-user-summary-status--blocked"
+              : "pc-user-summary-status pc-user-summary-status--inactive";
+        }
+      }
+    }
     elements.passwordGroup.hidden = user !== null;
     elements.initialPassword.required = user === null;
     elements.initialPassword.value = "";
@@ -200,7 +464,51 @@ export function createUsersController({ document, client, errors }) {
       control.disabled = readOnly;
     }
     elements.submitEditor.hidden = readOnly;
+    elements.submitEditor.textContent = isEditing ? "Guardar cambios" : "Guardar usuario";
     elements.cancelEditor.textContent = readOnly ? "Cerrar" : "Cancelar";
+    if (optional.editorStatusSection) {
+      if (user === null || readOnly || !canManage) {
+        optional.editorStatusSection.hidden = true;
+      } else {
+        optional.editorStatusSection.hidden = false;
+        if (user.status === "BLOQUEADO") {
+          if (optional.editorStatusCard) {
+            optional.editorStatusCard.className = "pc-account-action-card pc-account-action-card--neutral";
+          }
+          if (optional.editorStatusActionTitle) {
+            optional.editorStatusActionTitle.textContent = "Cuenta bloqueada";
+          }
+          if (optional.editorStatusText) {
+            optional.editorStatusText.textContent = "Esta cuenta está bloqueada y no puede activarse ni desactivarse desde aquí.";
+          }
+          if (optional.editorStatusButton) {
+            optional.editorStatusButton.hidden = true;
+          }
+        } else {
+          const activate = user.status === "INACTIVO";
+          if (optional.editorStatusCard) {
+            optional.editorStatusCard.className = activate
+              ? "pc-account-action-card pc-account-action-card--positive"
+              : "pc-account-action-card pc-account-action-card--danger";
+          }
+          if (optional.editorStatusActionTitle) {
+            optional.editorStatusActionTitle.textContent = activate ? "Activar cuenta" : "Desactivar cuenta";
+          }
+          if (optional.editorStatusText) {
+            optional.editorStatusText.textContent = activate
+              ? "Restablece el acceso de esta cuenta para nuevos inicios de sesión."
+              : "Impide nuevos inicios de sesión sin eliminar el historial.";
+          }
+          if (optional.editorStatusButton) {
+            optional.editorStatusButton.hidden = false;
+            optional.editorStatusButton.textContent = activate ? "Activar usuario" : "Desactivar usuario";
+            optional.editorStatusButton.className = activate
+              ? "btn btn-sm btn-outline-success pc-user-activate flex-shrink-0"
+              : "btn btn-sm btn-outline-danger pc-user-deactivate flex-shrink-0";
+          }
+        }
+      }
+    }
     elements.firstName.focus({ preventScroll: true });
   }
 
@@ -229,6 +537,8 @@ export function createUsersController({ document, client, errors }) {
       payload.version = Number(elements.version.value);
     }
     editorSubmitting = true;
+    const generation = sessionGeneration;
+    const requestId = editorRequestId;
     setEditorLoading(true);
     try {
       await client.requestJson(creating ? "/api/v1/users" : `/api/v1/users/${editingUser.id}`, {
@@ -236,18 +546,24 @@ export function createUsersController({ document, client, errors }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
+      if (generation !== sessionGeneration || requestId !== editorRequestId || !canManage) return;
       elements.initialPassword.value = "";
       closeEditor();
+      const closedRequestId = editorRequestId;
       await loadPage(currentPage);
+      if (generation !== sessionGeneration || closedRequestId !== editorRequestId) return;
       showNotice(creating ? "Usuario registrado correctamente." : "Usuario actualizado correctamente.");
     } catch (error) {
+      if (generation !== sessionGeneration || requestId !== editorRequestId) return;
       const normalized = normalizeError(error);
       const summary = errors.applyApiError(elements.form, normalized, elements.formErrors);
       summary.tabIndex = -1;
       summary.focus();
     } finally {
-      editorSubmitting = false;
-      setEditorLoading(false);
+      if (generation === sessionGeneration && requestId === editorRequestId) {
+        editorSubmitting = false;
+        setEditorLoading(false);
+      }
     }
   }
 
@@ -256,11 +572,12 @@ export function createUsersController({ document, client, errors }) {
       return;
     }
     const activate = user.status === "INACTIVO";
+    statusRequestId += 1;
     pendingStatusChange = { user, action: activate ? "activate" : "deactivate" };
     elements.statusTitle.textContent = activate ? "Activar usuario" : "Desactivar usuario";
     elements.statusMessage.textContent = activate
-      ? `¿Deseas activar a ${user.firstName} ${user.lastName}?`
-      : `¿Deseas desactivar a ${user.firstName} ${user.lastName}? No podrá iniciar nuevas sesiones.`;
+      ? `¿Deseas activar la cuenta de ${user.firstName} ${user.lastName} (${user.email})?`
+      : `¿Deseas desactivar la cuenta de ${user.firstName} ${user.lastName} (${user.email})? No podrá iniciar nuevas sesiones.`;
     elements.confirmStatus.textContent = activate ? "Activar" : "Desactivar";
     elements.confirmStatus.className = activate ? "btn btn-success" : "btn btn-danger";
     openDialog(elements.statusDialog);
@@ -268,10 +585,12 @@ export function createUsersController({ document, client, errors }) {
   }
 
   async function confirmStatusChange() {
-    if (pendingStatusChange === null || statusSubmitting) {
+    if (!canManage || pendingStatusChange === null || statusSubmitting) {
       return;
     }
     const { user, action } = pendingStatusChange;
+    const generation = sessionGeneration;
+    const requestId = statusRequestId;
     statusSubmitting = true;
     elements.confirmStatus.disabled = true;
     try {
@@ -280,25 +599,41 @@ export function createUsersController({ document, client, errors }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ version: user.version })
       });
+      if (generation !== sessionGeneration || requestId !== statusRequestId || !canManage) return;
       closeStatusDialog();
+      if (elements.editorDialog.open) {
+        closeEditor();
+      }
+      const closedRequestId = statusRequestId;
       await loadPage(currentPage);
+      if (generation !== sessionGeneration || closedRequestId !== statusRequestId) return;
       showNotice(action === "activate" ? "Usuario activado." : "Usuario desactivado.");
     } catch (error) {
+      if (generation !== sessionGeneration || requestId !== statusRequestId) return;
       closeStatusDialog();
       showListError(error);
     } finally {
-      statusSubmitting = false;
-      elements.confirmStatus.disabled = false;
+      if (generation === sessionGeneration && requestId === statusRequestId) {
+        statusSubmitting = false;
+        elements.confirmStatus.disabled = false;
+      }
     }
   }
 
   function closeEditor() {
+    editorRequestId += 1;
+    editorSubmitting = false;
+    setEditorLoading(false);
+    elements.form.reset();
     elements.initialPassword.value = "";
     editingUser = null;
     closeDialog(elements.editorDialog);
   }
 
   function closeStatusDialog() {
+    statusRequestId += 1;
+    statusSubmitting = false;
+    elements.confirmStatus.disabled = false;
     pendingStatusChange = null;
     closeDialog(elements.statusDialog);
   }
@@ -312,75 +647,230 @@ export function createUsersController({ document, client, errors }) {
   }
 
   function renderUsers(users) {
+    currentUsers = Array.isArray(users) ? users : [];
     elements.rows.replaceChildren();
     elements.cards.replaceChildren();
-    for (const user of users) {
+    for (const user of currentUsers) {
       elements.rows.append(createTableRow(user));
       elements.cards.append(createMobileCard(user));
+    }
+    if (selectedUser) {
+      const fresh = currentUsers.find(u => u.id === selectedUser.id);
+      if (fresh) {
+        selectUser(fresh);
+      } else {
+        clearSelection();
+      }
+    } else {
+      clearSelection();
+    }
+  }
+
+  function selectUser(user) {
+    if (!user) {
+      clearSelection();
+      return;
+    }
+    selectedUser = user;
+    if (optional.detailPlaceholder) optional.detailPlaceholder.hidden = true;
+    if (optional.detailCard) {
+      optional.detailCard.hidden = false;
+      if (optional.detailId) {
+        const shortId = user.id ? user.id.slice(0, 8).toUpperCase() : "";
+        optional.detailId.textContent = `#USR-${shortId}`;
+      }
+      if (optional.detailAvatar) {
+        optional.detailAvatar.textContent = [user.firstName, user.lastName]
+          .map(value => Array.from(value.trim())[0] ?? "")
+          .join("")
+          .toLocaleUpperCase("es");
+      }
+      if (optional.detailName) optional.detailName.textContent = fullName(user);
+      if (optional.detailEmail) optional.detailEmail.textContent = user.email;
+      if (optional.detailStatusBadge) optional.detailStatusBadge.replaceChildren(statusBadge(user.status));
+      if (optional.detailRole) optional.detailRole.textContent = user.role?.name ?? "Sin rol";
+      if (optional.detailBranch) optional.detailBranch.textContent = user.branch?.name ?? "Sin sede";
+      if (optional.detailCreated) {
+        optional.detailCreated.textContent = user.createdAt
+          ? new Date(user.createdAt).toLocaleDateString("es-ES", { year: "numeric", month: "short", day: "numeric" })
+          : "—";
+      }
+      if (optional.detailEditLabel) {
+        optional.detailEditLabel.textContent = canManage ? "Editar usuario" : "Ver ficha completa";
+      } else if (optional.detailEditButton) {
+        optional.detailEditButton.textContent = canManage ? "Editar usuario" : "Ver ficha completa";
+      }
+      if (optional.detailStatusButton) {
+        if (canManage && user.status !== "BLOQUEADO") {
+          optional.detailStatusButton.hidden = false;
+          const activate = user.status === "INACTIVO";
+          optional.detailStatusButton.className = activate
+            ? "btn btn-outline-success btn-sm w-100 d-inline-flex align-items-center justify-content-center gap-2"
+            : "btn btn-outline-danger btn-sm w-100 d-inline-flex align-items-center justify-content-center gap-2";
+          const statusText = activate ? "Activar usuario" : "Desactivar usuario";
+          if (optional.detailStatusLabel) {
+            optional.detailStatusLabel.textContent = statusText;
+          } else {
+            optional.detailStatusButton.textContent = statusText;
+          }
+        } else {
+          optional.detailStatusButton.hidden = true;
+        }
+      }
+    }
+    for (const row of elements.rows.querySelectorAll("tr")) {
+      const isMatch = row.dataset.userId === user.id;
+      row.classList.toggle("is-selected", isMatch);
+      row.setAttribute("aria-selected", String(isMatch));
+    }
+    for (const card of elements.cards.querySelectorAll(".user-card")) {
+      const isMatch = card.dataset.userId === user.id;
+      card.classList.toggle("is-selected", isMatch);
+    }
+  }
+
+  function clearSelection() {
+    selectedUser = null;
+    if (optional.detailPlaceholder) optional.detailPlaceholder.hidden = false;
+    if (optional.detailCard) optional.detailCard.hidden = true;
+    for (const row of elements.rows.querySelectorAll("tr")) {
+      row.classList.remove("is-selected");
+      row.setAttribute("aria-selected", "false");
+    }
+    for (const card of elements.cards.querySelectorAll(".user-card")) {
+      card.classList.remove("is-selected");
     }
   }
 
   function createTableRow(user) {
     const row = document.createElement("tr");
-    const name = document.createElement("td");
+    row.dataset.userId = user.id;
+    row.className = `pc-user-row ${user.id === selectedUser?.id ? "is-selected" : ""}`.trim();
+    row.setAttribute("tabindex", "0");
+    row.setAttribute("aria-selected", String(user.id === selectedUser?.id));
+    row.addEventListener("click", (e) => {
+      if (!e.target.closest("button")) {
+        selectUser(user);
+      }
+    });
+    row.addEventListener("keydown", (e) => {
+      if ((e.key === "Enter" || e.key === " ") && !e.target.closest("button")) {
+        e.preventDefault();
+        selectUser(user);
+      }
+    });
+
+    const userCell = document.createElement("td");
+    userCell.className = "pc-col-user-identity";
     const identity = document.createElement("div");
-    identity.className = "pc-user-identity";
+    identity.className = "pc-user-identity d-flex align-items-center gap-2";
     const avatar = document.createElement("span");
-    avatar.className = "pc-user-avatar";
+    avatar.className = "pc-user-avatar flex-shrink-0";
     avatar.setAttribute("aria-hidden", "true");
     avatar.textContent = [user.firstName, user.lastName].map(value => Array.from(value.trim())[0] ?? "").join("").toLocaleUpperCase("es");
+    const meta = document.createElement("div");
+    meta.className = "pc-user-meta min-w-0";
+    const nameText = fullName(user);
     const label = document.createElement("strong");
-    label.textContent = fullName(user);
-    identity.append(avatar, label);
-    name.append(identity);
-    const role = document.createElement("td");
+    label.className = "pc-user-name text-truncate d-block";
+    label.textContent = nameText;
+    label.title = nameText;
+    const email = document.createElement("span");
+    email.className = "pc-user-email text-secondary small text-truncate d-block";
+    email.textContent = user.email;
+    if (user.email) email.title = user.email;
+    meta.append(label, email);
+    identity.append(avatar, meta);
+    userCell.append(identity);
+
+    const roleCell = document.createElement("td");
+    roleCell.className = "pc-col-user-role";
+    const roleName = user.role?.name ?? "Sin rol";
     const roleBadge = document.createElement("span");
     roleBadge.className = `pc-user-role ${user.role?.name === "ADMINISTRADOR" ? "pc-user-role-admin" : user.role?.name === "RECEPCIONISTA" ? "pc-user-role-reception" : ""}`.trim();
-    roleBadge.textContent = user.role?.name ?? "Sin rol";
-    role.append(roleBadge);
-    row.append(name, textCell(user.email), role, textCell(user.branch?.name ?? "Sin sede"));
-    const status = document.createElement("td");
-    status.append(statusBadge(user.status));
-    row.append(status);
-    const actions = document.createElement("td");
-    actions.className = "text-end text-nowrap";
-    actions.append(actionButton(canManage ? "Editar" : "Ver", () => openEditor(canManage ? "edit" : "view", user.id)));
-    if (canManage && user.status !== "BLOQUEADO") {
-      actions.append(actionButton(user.status === "INACTIVO" ? "Activar" : "Desactivar", () => requestStatusChange(user), user.status === "INACTIVO" ? "ms-2 pc-user-activate" : "ms-2 pc-user-deactivate"));
-    }
-    row.append(actions);
+    roleBadge.textContent = roleName;
+    roleBadge.title = roleName;
+    roleCell.append(roleBadge);
+
+    const branchName = user.branch?.name ?? "Sin sede";
+    const branchCell = document.createElement("td");
+    branchCell.className = "pc-col-user-branch";
+    const branchSpan = document.createElement("span");
+    branchSpan.className = "pc-user-branch-text";
+    branchSpan.textContent = branchName;
+    branchSpan.title = branchName;
+    branchCell.append(branchSpan);
+
+    const statusCell = document.createElement("td");
+    statusCell.className = "pc-col-user-status";
+    statusCell.append(statusBadge(user.status));
+
+    row.append(userCell, roleCell, branchCell, statusCell);
     return row;
   }
 
   function createMobileCard(user) {
     const article = document.createElement("article");
-    article.className = "card user-card";
+    article.dataset.userId = user.id;
+    article.className = `card user-card ${user.id === selectedUser?.id ? "is-selected" : ""}`.trim();
+    article.addEventListener("click", (e) => {
+      if (!e.target.closest("button")) {
+        selectUser(user);
+      }
+    });
+
     const body = document.createElement("div");
-    body.className = "card-body";
-    const heading = document.createElement("h3");
-    heading.className = "h6 mb-1";
-    heading.textContent = fullName(user);
+    body.className = "card-body p-3";
+
     const identity = document.createElement("div");
-    identity.className = "pc-user-mobile-identity";
+    identity.className = "pc-user-mobile-identity d-flex align-items-center gap-2 mb-2";
     const avatar = document.createElement("span");
-    avatar.className = "pc-user-avatar";
+    avatar.className = "pc-user-avatar flex-shrink-0";
     avatar.setAttribute("aria-hidden", "true");
     avatar.textContent = [user.firstName, user.lastName].map(value => Array.from(value.trim())[0] ?? "").join("").toLocaleUpperCase("es");
-    identity.append(avatar, heading);
+    const meta = document.createElement("div");
+    meta.className = "min-w-0 flex-grow-1";
+    const heading = document.createElement("h3");
+    heading.className = "h6 mb-0 text-truncate fw-bold";
+    heading.textContent = fullName(user);
     const email = document.createElement("p");
-    email.className = "small text-secondary text-break mb-3";
+    email.className = "small text-secondary text-break mb-0";
     email.textContent = user.email;
-    const details = document.createElement("p");
-    details.className = "small mb-3";
-    details.textContent = `${user.role?.name ?? "Sin rol"} · ${user.branch?.name ?? "Sin sede"}`;
+    meta.append(heading, email);
+    identity.append(avatar, meta);
+
+    const details = document.createElement("div");
+    details.className = "d-flex flex-wrap align-items-center justify-content-between gap-2 my-2 py-2 border-top border-bottom";
+    const roleBadge = document.createElement("span");
+    roleBadge.className = `pc-user-role ${user.role?.name === "ADMINISTRADOR" ? "pc-user-role-admin" : user.role?.name === "RECEPCIONISTA" ? "pc-user-role-reception" : ""}`.trim();
+    roleBadge.textContent = user.role?.name ?? "Sin rol";
+    const branch = document.createElement("span");
+    branch.className = "small text-secondary";
+    branch.textContent = `Sede: ${user.branch?.name ?? "Sin sede"}`;
+    details.append(roleBadge, branch, statusBadge(user.status));
+
     const controls = document.createElement("div");
-    controls.className = "d-flex flex-wrap align-items-center gap-2";
-    controls.append(statusBadge(user.status));
-    controls.append(actionButton(canManage ? "Editar" : "Ver", () => openEditor(canManage ? "edit" : "view", user.id)));
-    if (canManage && user.status !== "BLOQUEADO") {
-      controls.append(actionButton(user.status === "INACTIVO" ? "Activar" : "Desactivar", () => requestStatusChange(user)));
-    }
-    body.append(identity, email, details, controls);
+    controls.className = "d-flex flex-wrap align-items-center gap-2 pt-1";
+
+    const selectButton = document.createElement("button");
+    selectButton.type = "button";
+    selectButton.className = "btn btn-sm btn-outline-primary pc-user-select-button flex-fill";
+    selectButton.textContent = "Ver detalle";
+    selectButton.setAttribute("aria-label", `Ver detalle de ${fullName(user)}`);
+    selectButton.addEventListener("click", (e) => {
+      e.stopPropagation();
+      selectUser(user);
+    });
+
+    const editButton = actionButton(canManage ? "Editar" : "Ver", (e) => {
+      e?.stopPropagation?.();
+      openEditor(canManage ? "edit" : "view", user.id);
+    }, "btn btn-sm btn-outline-secondary pc-user-edit-button flex-fill");
+    editButton.setAttribute("aria-label", `${canManage ? "Editar" : "Ver"} a ${fullName(user)}`);
+
+    controls.append(selectButton, editButton);
+
+    body.append(identity, details, controls);
     article.append(body);
     return article;
   }
@@ -388,21 +878,25 @@ export function createUsersController({ document, client, errors }) {
   function showListState(state) {
     const initial = document.querySelector("#users-initial");
     if (initial) initial.hidden = state !== "initial";
-    if (state === "initial") {
-      for (const id of ["users-summary-total", "users-summary-active", "users-summary-inactive", "users-summary-branches"]) {
-        const metric = document.getElementById(id);
-        if (metric) metric.textContent = "—";
-      }
+    if (state === "loading") {
+      resetOverviewMetrics(true);
+    } else if (state === "initial") {
+      resetOverviewMetrics(false);
+      clearSelection();
     }
     const overview = document.querySelector("#users-overview");
-    if (overview) overview.hidden = state === "loading";
+    if (overview) overview.hidden = false;
     elements.loading.hidden = state !== "loading";
     elements.empty.hidden = state !== "empty";
     elements.content.hidden = state !== "content";
     elements.listError.hidden = true;
+    if (state === "initial" || state === "empty") {
+      clearSelection();
+    }
   }
 
   function showListError(error) {
+    clearSelection();
     const overview = document.querySelector("#users-overview");
     if (overview) overview.hidden = true;
     const normalized = normalizeError(error);
@@ -417,18 +911,28 @@ export function createUsersController({ document, client, errors }) {
     elements.listErrorCorrelation.hidden = normalized.correlationId === null;
   }
 
-  function showNotice(message) {
-    elements.notice.textContent = message;
-    elements.notice.hidden = false;
-    elements.notice.focus({ preventScroll: true });
+  function showNotice(message, variant = "success") {
+    clearNotice();
+    showToast({ variant, message, document });
+  }
+
+  function clearNotice() {
+    elements.notice.hidden = true;
+    elements.notice.textContent = "";
   }
 
   function updatePagination(page) {
     const resultCount = document.querySelector("#users-result-count");
     if (resultCount) resultCount.textContent = `${page.totalElements} ${page.totalElements === 1 ? "usuario" : "usuarios"}`;
+    const itemsLen = Array.isArray(page.content) ? page.content.length : 0;
+    const pageSize = Number.isInteger(page.size) && page.size > 0 ? page.size : (itemsLen || 10);
+    const startRange = page.totalElements === 0 ? 0 : page.page * pageSize + 1;
+    const endRange = itemsLen > 0
+      ? Math.min(startRange + itemsLen - 1, page.totalElements)
+      : Math.min((page.page + 1) * pageSize, page.totalElements);
     elements.pageStatus.textContent = page.totalPages === 0
       ? "Sin páginas"
-      : `Página ${page.page + 1} de ${page.totalPages} · ${page.totalElements} usuarios`;
+      : `Mostrando ${startRange}–${endRange} de ${page.totalElements} ${page.totalElements === 1 ? "usuario" : "usuarios"} · Página ${page.page + 1} de ${page.totalPages}`;
     elements.previousPage.disabled = page.page <= 0;
     elements.nextPage.disabled = page.page + 1 >= page.totalPages;
   }
@@ -436,10 +940,33 @@ export function createUsersController({ document, client, errors }) {
   function setEditorLoading(value) {
     elements.submitEditor.disabled = value;
     elements.submitEditor.setAttribute("aria-busy", String(value));
+    if (optional.editorStatusButton) {
+      optional.editorStatusButton.disabled = value;
+    }
   }
 
   function destroy() {
+    elements.openButton.removeEventListener("click", openUsers);
+    elements.backButton.removeEventListener("click", showDashboard);
+    elements.filters.removeEventListener("submit", applyFilters);
     elements.filters.removeEventListener("click", applyQuickStatus);
+    elements.clearFilters.removeEventListener("click", clearFilters);
+    elements.retryList.removeEventListener("click", onRetryList);
+    elements.previousPage.removeEventListener("click", onPreviousPage);
+    elements.nextPage.removeEventListener("click", onNextPage);
+    elements.newButton.removeEventListener("click", onNewUser);
+    elements.form.removeEventListener("submit", submitEditor);
+    elements.cancelEditor.removeEventListener("click", closeEditor);
+    elements.editorDialog.removeEventListener("cancel", closeEditor);
+    elements.cancelStatus.removeEventListener("click", closeStatusDialog);
+    elements.statusDialog.removeEventListener("cancel", closeStatusDialog);
+    elements.confirmStatus.removeEventListener("click", confirmStatusChange);
+    optional.detailEditButton?.removeEventListener("click", onDetailEdit);
+    optional.detailStatusButton?.removeEventListener("click", onDetailStatus);
+    optional.editorStatusButton?.removeEventListener("click", onEditorStatus);
+    optional.sortButtons?.forEach((btn) => {
+      btn.removeEventListener("click", onSortHeaderClick);
+    });
     sessionEnded();
   }
 }
@@ -456,8 +983,6 @@ function findElements(document) {
     search: "#user-search",
     roleFilter: "#user-role-filter",
     statusFilter: "#user-status-filter",
-    sort: "#user-sort",
-    direction: "#user-direction",
     clearFilters: "#clear-user-filters",
     loading: "#users-loading",
     empty: "#users-empty",
@@ -552,12 +1077,6 @@ function replaceSelectOptions(select, values, placeholder) {
   if (Array.from(select.options).some((option) => option.value === current)) {
     select.value = current;
   }
-}
-
-function textCell(value) {
-  const cell = document.createElement("td");
-  cell.textContent = value;
-  return cell;
 }
 
 function statusBadge(status) {

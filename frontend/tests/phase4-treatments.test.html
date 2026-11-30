@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fase 4 — Pruebas de Tratamientos Longitudinales</title>
+    <link rel="stylesheet" href="../assets/vendor/bootstrap/bootstrap.min.css">
+    <link rel="stylesheet" href="../assets/css/app.css">
+  </head>
+  <body>
+    <main class="container py-4">
+      <h1 class="h4 mb-2">Fase 4 — Tratamientos Longitudinales</h1>
+      <p id="test-summary" class="text-secondary">Ejecutando…</p>
+      <ol id="test-results" class="mb-4"></ol>
+
+      <div id="patient-profile-treatments-card" hidden>
+        <h3 id="patient-profile-treatments-title">Tratamientos longitudinales</h3>
+        <span id="patient-profile-treatments-count" hidden>0</span>
+        <select id="patient-treatment-status-filter"><option value="">Todos</option><option value="ACTIVO">Activo</option></select>
+        <select id="patient-treatment-origin-filter"><option value="">Todos</option><option value="DIRECTA_CLINICA">Directo</option></select>
+        <button id="patient-treatment-add-button" type="button" hidden>+ Nuevo tratamiento</button>
+        <div id="patient-profile-treatments-kpis" hidden></div>
+        <div id="patient-profile-treatments-loading" hidden>Cargando…</div>
+        <div id="patient-profile-treatments-error" hidden>
+          <div id="patient-profile-treatments-error-message"></div>
+          <p id="patient-profile-treatments-error-correlation" hidden></p>
+          <button id="retry-patient-treatments" type="button">Reintentar</button>
+        </div>
+        <div id="patient-profile-treatments-empty" hidden>Sin tratamientos.</div>
+        <div id="patient-profile-treatments-list" hidden></div>
+      </div>
+
+      <dialog id="treatment-editor-dialog" hidden>
+        <h3 id="treatment-dialog-title"></h3>
+        <p id="treatment-dialog-subtitle"></p>
+        <button id="treatment-dialog-close-button" type="button">X</button>
+        <div id="treatment-form-error" hidden><div id="treatment-form-error-message"></div><p id="treatment-form-error-correlation" hidden></p></div>
+        <div id="treatment-form-validation" hidden></div>
+        <form id="treatment-editor-form" novalidate>
+          <input id="treatment-name-input" type="text">
+          <select id="treatment-status-select" class="pc-custom-select"><option value="ACTIVO">Activo</option><option value="PLANIFICADO">Planificado</option><option value="FINALIZADO">Finalizado</option></select>
+          <input id="treatment-objective-input" type="text">
+          <textarea id="treatment-description-input"></textarea>
+          <input id="treatment-start-date-input" type="date">
+          <input id="treatment-expected-end-input" type="date">
+          <select id="treatment-origin-select" class="pc-custom-select"><option value="DIRECTA_CLINICA">Directo</option><option value="CONSULTA_CLINICA">Consulta</option><option value="HISTORICO_EXTERNO">Histórico</option></select>
+          <select id="treatment-branch-select" class="pc-custom-select"></select>
+          <div id="treatment-consultation-group" hidden><select id="treatment-consultation-select" class="pc-custom-select"><option value="">Selecciona</option></select></div>
+          <div id="treatment-procedure-group"><select id="treatment-procedure-select" class="pc-custom-select"><option value="">Sin procedimiento</option></select></div>
+          <div id="treatment-external-source-group" hidden><input id="treatment-external-source-input" type="text"></div>
+          <div id="treatment-links-section">
+            <div id="treatment-prescriptions-list"></div>
+            <div id="treatment-diagnoses-list"></div>
+          </div>
+          <input id="treatment-next-followup-input" type="date">
+          <select id="treatment-appointment-select" class="pc-custom-select"><option value="">Sin cita</option></select>
+          <button id="treatment-cancel-button" type="button">Cancelar</button>
+          <button id="treatment-save-button" type="submit">Guardar</button>
+        </form>
+      </dialog>
+
+      <dialog id="treatment-detail-dialog" hidden>
+        <h3 id="treatment-detail-title"></h3>
+        <p id="treatment-detail-subtitle"></p>
+        <button id="treatment-detail-close-button" type="button">X</button>
+        <div id="treatment-detail-body"></div>
+        <button id="treatment-detail-ok-button" type="button">Cerrar</button>
+      </dialog>
+
+      <dialog id="treatment-followup-dialog" hidden>
+        <button id="treatment-followup-close-button" type="button">X</button>
+        <div id="treatment-followup-error" hidden><div id="treatment-followup-error-message"></div></div>
+        <form id="treatment-followup-form" novalidate>
+          <select id="treatment-followup-evolution-select" class="pc-custom-select"><option value="MEJORIA">Mejoría</option><option value="ESTABLE">Estable</option></select>
+          <select id="treatment-followup-compliance-select" class="pc-custom-select"><option value="COMPLETO">Completo</option><option value="NO_REPORTADO">No reportado</option></select>
+          <textarea id="treatment-followup-clinical-obs"></textarea>
+          <textarea id="treatment-followup-owner-notes"></textarea>
+          <input id="treatment-followup-adverse" type="text">
+          <input id="treatment-followup-changes" type="text">
+          <input id="treatment-followup-next-date" type="date">
+          <select id="treatment-followup-consultation-select" class="pc-custom-select"><option value="">Sin consulta</option></select>
+          <button id="treatment-followup-cancel-button" type="button">Cancelar</button>
+          <button id="treatment-followup-submit-button" type="submit">Guardar</button>
+        </form>
+      </dialog>
+
+      <dialog id="treatment-action-dialog" hidden>
+        <h3 id="treatment-action-title"></h3>
+        <button id="treatment-action-close-button" type="button">X</button>
+        <div id="treatment-action-error" hidden><div id="treatment-action-error-message"></div></div>
+        <form id="treatment-action-form" novalidate>
+          <p id="treatment-action-helper"></p>
+          <div id="treatment-action-date-group" hidden><input id="treatment-action-date-input" type="date"></div>
+          <div id="treatment-action-correction-fields" hidden>
+            <input id="treatment-correction-name-input" type="text">
+            <input id="treatment-correction-objective-input" type="text">
+          </div>
+          <span id="treatment-action-reason-req">*</span>
+          <textarea id="treatment-action-reason-input"></textarea>
+          <button id="treatment-action-dismiss-button" type="button">Volver</button>
+          <button id="treatment-action-confirm-button" type="submit">Confirmar</button>
+        </form>
+      </dialog>
+    </main>
+    <script type="module" src="./phase4-treatments.test.js"></script>
+  </body>
+</html>

@@ -172,4 +172,20 @@ public interface ConsultationRepository {
             UUID tenantId,
             List<PrescriptionDispensationRecord> dispensations,
             Instant now);
+
+    List<ConsultationUseCase.ConsultationAddendumSummary> findAddendums(UUID tenantId, UUID consultationId);
+
+    Optional<ConsultationUseCase.ConsultationAddendumSummary> findAddendumById(
+            UUID tenantId,
+            UUID consultationId,
+            UUID addendumId);
+
+    void insertAddendum(
+            UUID id,
+            UUID tenantId,
+            UUID consultationId,
+            UUID authorUserId,
+            String reason,
+            String content,
+            Instant createdAt);
 }

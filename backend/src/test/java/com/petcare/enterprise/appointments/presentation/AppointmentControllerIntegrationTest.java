@@ -116,6 +116,62 @@ class AppointmentControllerIntegrationTest extends PostgreSqlIntegrationTest {
     }
 
     @Test
+    void filtersStatusBeforePaginationWithTenantBranchAndVeterinarianIsolation() throws Exception {
+        TenantFixture tenant = createTenantFixture("status-paging");
+        TenantFixture foreignTenant = createTenantFixture("status-foreign");
+        UUID branch = insertBranch(tenant.tenantId, "Sede filtro", "America/Lima", true);
+        UUID otherBranch = insertBranch(tenant.tenantId, "Otra sede", "America/Lima", true);
+        UUID vet = insertUserWithRole(tenant.tenantId, "Ana", "Filtro", "ana@status.test", "VETERINARIO", "ACTIVO");
+        UUID owner = insertOwner(tenant.tenantId, "Tutor", "Filtro", "DNI", "84556677");
+        UUID patient = insertPatient(tenant.tenantId, owner, "Paciente filtro", "PERRO", "Mestizo");
+        Instant start = Instant.parse("2026-09-27T14:00:00Z");
+        List<UUID> confirmed = new ArrayList<>();
+        for (int i = 0; i < 22; i++) {
+            UUID id = insertAppointment(tenant.tenantId, branch, patient, vet,
+                    start.plusSeconds(i * 1800L), start.plusSeconds(i * 1800L + 1200),
+                    "CONSULTA_GENERAL", i < 10 ? "PROGRAMADA" : "CONFIRMADA", "Prueba de filtro", null);
+            if (i >= 10) confirmed.add(id);
+        }
+        insertAppointment(tenant.tenantId, otherBranch, patient, vet, start.plusSeconds(22 * 1800L), start.plusSeconds(22 * 1800L + 1200),
+                "CONSULTA_GENERAL", "CONFIRMADA", "Otra sede", null);
+        insertAppointment(tenant.tenantId, branch, patient, tenant.userId, start, start.plusSeconds(1200),
+                "CONSULTA_GENERAL", "CONFIRMADA", "Otro profesional", null);
+
+        mvc.perform(get("/api/v1/appointments").with(authentication(auth(tenant, "APPOINTMENT_READ")))
+                        .param("date", "2026-09-27").param("branchId", branch.toString())
+                        .param("veterinarianId", vet.toString()).param("status", "CONFIRMADA").param("size", "10"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(12))
+                .andExpect(jsonPath("$.totalPages").value(2)).andExpect(jsonPath("$.confirmedCount").value(12))
+                .andExpect(jsonPath("$.scheduledCount").value(0)).andExpect(jsonPath("$.content.length()").value(10))
+                .andExpect(jsonPath("$.content[0].id").value(confirmed.get(0).toString()));
+        mvc.perform(get("/api/v1/appointments").with(authentication(auth(tenant, "APPOINTMENT_READ")))
+                        .param("date", "2026-09-27").param("branchId", branch.toString())
+                        .param("veterinarianId", vet.toString()).param("status", "CONFIRMADA").param("size", "10").param("page", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(12))
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].id").value(confirmed.get(10).toString()));
+        mvc.perform(get("/api/v1/appointments").with(authentication(auth(tenant, "APPOINTMENT_READ")))
+                        .param("date", "2026-09-27").param("branchId", branch.toString()).param("veterinarianId", vet.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(22))
+                .andExpect(jsonPath("$.scheduledCount").value(10));
+        mvc.perform(get("/api/v1/appointments").with(authentication(auth(foreignTenant, "APPOINTMENT_READ")))
+                        .param("date", "2026-09-27").param("branchId", branch.toString()).param("status", "CONFIRMADA"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.content.length()").value(0));
+    }
+
+    @Test
+    void rejectsUnknownScheduleStatusAndPreservesReadPermission() throws Exception {
+        TenantFixture tenant = createTenantFixture("invalid-status");
+        mvc.perform(get("/api/v1/appointments").with(authentication(auth(tenant, "APPOINTMENT_READ")))
+                        .param("date", "2026-09-27").param("status", "NO_VALIDO"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors[0].field").value("status"));
+        mvc.perform(get("/api/v1/appointments").with(authentication(auth(tenant)))
+                        .param("date", "2026-09-27").param("status", "CONFIRMADA"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void searchesScheduleByDateBranchAndVeterinarianWithChronologicalOrderAndPagination() throws Exception {
         TenantFixture tenant = createTenantFixture("agenda-a");
         UUID branchCentral = insertBranch(tenant.tenantId, "Sede Central Miraflores", "America/Lima", true);
@@ -2665,6 +2721,278 @@ class AppointmentControllerIntegrationTest extends PostgreSqlIntegrationTest {
                         .param("branchId", foreign.branchId.toString())
                         .with(authentication(auth(f, "APPOINTMENT_READ"))))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void listScheduleRangeCountsAcrossPaginationFiltersStatusUpdatesAndTenants() throws Exception {
+        TenantFixture f = createTenantFixture("kpi-range");
+        TenantFixture other = createTenantFixture("kpi-other");
+        UUID vet1 = insertUserWithRole(f.tenantId, "Ana", "Vega", "ana.kpi@test.demo", "VETERINARIO", "ACTIVO");
+        UUID vet2 = insertUserWithRole(f.tenantId, "Luis", "Paz", "luis.kpi@test.demo", "VETERINARIO", "ACTIVO");
+        assignUserToBranch(f.tenantId, vet1, f.branchId);
+        assignUserToBranch(f.tenantId, vet2, f.branchId);
+        UUID ownerId = insertOwner(f.tenantId, "Carlos", "Rios", "DNI", "88776655");
+        UUID patientId = insertPatient(f.tenantId, ownerId, "Luna", "CANINO", "Mestizo");
+
+        UUID otherVet = insertUserWithRole(other.tenantId, "Otro", "Vet", "otro.kpi@test.demo", "VETERINARIO", "ACTIVO");
+        UUID otherOwner = insertOwner(other.tenantId, "Otro", "Owner", "DNI", "99887766");
+        UUID otherPatient = insertPatient(other.tenantId, otherOwner, "Max", "FELINO", "Siames");
+
+        ZoneId lima = ZoneId.of("America/Lima");
+        // Semana: 2026-10-12 (lunes) a 2026-10-18 (domingo)
+        UUID a1 = insertAppointment(f.tenantId, f.branchId, patientId, vet1,
+                LocalDate.of(2026, 10, 12).atTime(9, 0).atZone(lima).toInstant(),
+                LocalDate.of(2026, 10, 12).atTime(9, 30).atZone(lima).toInstant(),
+                "CONSULTA_GENERAL", "PROGRAMADA", "Lun", null);
+        insertAppointment(f.tenantId, f.branchId, patientId, vet1,
+                LocalDate.of(2026, 10, 13).atTime(10, 0).atZone(lima).toInstant(),
+                LocalDate.of(2026, 10, 13).atTime(10, 30).atZone(lima).toInstant(),
+                "CONTROL", "CONFIRMADA", "Mar", null);
+        insertAppointment(f.tenantId, f.branchId, patientId, vet2,
+                LocalDate.of(2026, 10, 14).atTime(11, 0).atZone(lima).toInstant(),
+                LocalDate.of(2026, 10, 14).atTime(11, 30).atZone(lima).toInstant(),
+                "VACUNACION", "EN_ESPERA", "Mie", null);
+        insertAppointment(f.tenantId, f.branchId, patientId, vet2,
+                LocalDate.of(2026, 10, 15).atTime(12, 0).atZone(lima).toInstant(),
+                LocalDate.of(2026, 10, 15).atTime(12, 30).atZone(lima).toInstant(),
+                "URGENCIA", "EN_ATENCION", "Jue", null);
+        insertAppointment(f.tenantId, f.branchId, patientId, vet1,
+                LocalDate.of(2026, 10, 16).atTime(15, 0).atZone(lima).toInstant(),
+                LocalDate.of(2026, 10, 16).atTime(15, 30).atZone(lima).toInstant(),
+                "CONTROL", "FINALIZADA", "Vie", null);
+
+        // Cita de otra clínica en la misma semana (no debe contarse ni devolverse)
+        insertAppointment(other.tenantId, other.branchId, otherPatient, otherVet,
+                LocalDate.of(2026, 10, 12).atTime(9, 0).atZone(lima).toInstant(),
+                LocalDate.of(2026, 10, 12).atTime(9, 30).atZone(lima).toInstant(),
+                "CONSULTA_GENERAL", "PROGRAMADA", "Ajena", null);
+
+        // 1. Vista Semana / Lista paginada (size=2): los 6 KPIs deben reflejar los 5 registros de la semana
+        mvc.perform(get("/api/v1/appointments")
+                        .param("startDate", "2026-10-12")
+                        .param("endDate", "2026-10-18")
+                        .param("page", "0")
+                        .param("size", "2")
+                        .with(authentication(auth(f, "APPOINTMENT_READ"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.totalElements").value(5))
+                .andExpect(jsonPath("$.totalPages").value(3))
+                .andExpect(jsonPath("$.scheduledCount").value(1))
+                .andExpect(jsonPath("$.confirmedCount").value(1))
+                .andExpect(jsonPath("$.waitingCount").value(1))
+                .andExpect(jsonPath("$.inAttentionCount").value(1))
+                .andExpect(jsonPath("$.finishedCount").value(1));
+
+        // 2. Vista Día (2026-10-15): solo la cita en atención de ese día
+        mvc.perform(get("/api/v1/appointments")
+                        .param("date", "2026-10-15")
+                        .with(authentication(auth(f, "APPOINTMENT_READ"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.scheduledCount").value(0))
+                .andExpect(jsonPath("$.inAttentionCount").value(1));
+
+        // 3. Filtro por veterinario (vet1) en la semana: 3 citas (PROGRAMADA, CONFIRMADA, FINALIZADA)
+        mvc.perform(get("/api/v1/appointments")
+                        .param("startDate", "2026-10-12")
+                        .param("endDate", "2026-10-18")
+                        .param("veterinarianId", vet1.toString())
+                        .with(authentication(auth(f, "APPOINTMENT_READ"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.scheduledCount").value(1))
+                .andExpect(jsonPath("$.confirmedCount").value(1))
+                .andExpect(jsonPath("$.finishedCount").value(1))
+                .andExpect(jsonPath("$.waitingCount").value(0))
+                .andExpect(jsonPath("$.inAttentionCount").value(0));
+
+        // 4. Cambio de estado (PROGRAMADA -> CONFIRMADA) actualiza conteos
+        mvc.perform(patch("/api/v1/appointments/{id}/status", a1)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "status": "CONFIRMADA" }
+                                """)
+                        .with(authentication(auth(f, "APPOINTMENT_READ", "APPOINTMENT_STATUS_UPDATE"))))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/v1/appointments")
+                        .param("startDate", "2026-10-12")
+                        .param("endDate", "2026-10-18")
+                        .with(authentication(auth(f, "APPOINTMENT_READ"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(5))
+                .andExpect(jsonPath("$.scheduledCount").value(0))
+                .andExpect(jsonPath("$.confirmedCount").value(2));
+
+        // 5. Período sin citas devuelve todos los KPIs en 0
+        mvc.perform(get("/api/v1/appointments")
+                        .param("startDate", "2026-11-02")
+                        .param("endDate", "2026-11-08")
+                        .with(authentication(auth(f, "APPOINTMENT_READ"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.scheduledCount").value(0))
+                .andExpect(jsonPath("$.confirmedCount").value(0))
+                .andExpect(jsonPath("$.waitingCount").value(0))
+                .andExpect(jsonPath("$.inAttentionCount").value(0))
+                .andExpect(jsonPath("$.finishedCount").value(0));
+
+        // 6. Validación de rango inválido (endDate < startDate) devuelve 400
+        mvc.perform(get("/api/v1/appointments")
+                        .param("startDate", "2026-10-18")
+                        .param("endDate", "2026-10-12")
+                        .with(authentication(auth(f, "APPOINTMENT_READ"))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void filtersByPatientIdBeforePaginationEvenWhenPatientIsOutsideFirstGeneralPage() throws Exception {
+        TenantFixture f = createTenantFixture("patient-filter");
+        TenantFixture other = createTenantFixture("patient-filter-other");
+        UUID vet = insertUserWithRole(f.tenantId, "Ana", "Vega", "ana.pf@test.demo", "VETERINARIO", "ACTIVO");
+        assignUserToBranch(f.tenantId, vet, f.branchId);
+        UUID ownerId = insertOwner(f.tenantId, "Carlos", "Rios", "DNI", "44556677");
+        UUID otherPatient = insertPatient(f.tenantId, ownerId, "Rocky", "CANINO", "Boxer");
+        UUID targetPatient = insertPatient(f.tenantId, ownerId, "Luna", "CANINO", "Mestizo");
+
+        UUID otherVet = insertUserWithRole(other.tenantId, "Otro", "Vet", "otro.pf@test.demo", "VETERINARIO", "ACTIVO");
+        UUID otherOwner = insertOwner(other.tenantId, "Otro", "Owner", "DNI", "55667788");
+        UUID foreignPatient = insertPatient(other.tenantId, otherOwner, "Max", "FELINO", "Siames");
+
+        ZoneId lima = ZoneId.of("America/Lima");
+        insertAppointment(f.tenantId, f.branchId, otherPatient, vet,
+                LocalDate.of(2026, 11, 2).atTime(9, 0).atZone(lima).toInstant(),
+                LocalDate.of(2026, 11, 2).atTime(9, 30).atZone(lima).toInstant(),
+                "CONSULTA_GENERAL", "CONFIRMADA", "Primero", null);
+        insertAppointment(f.tenantId, f.branchId, otherPatient, vet,
+                LocalDate.of(2026, 11, 2).atTime(10, 0).atZone(lima).toInstant(),
+                LocalDate.of(2026, 11, 2).atTime(10, 30).atZone(lima).toInstant(),
+                "CONTROL", "CONFIRMADA", "Segundo", null);
+        UUID targetAppt = insertAppointment(f.tenantId, f.branchId, targetPatient, vet,
+                LocalDate.of(2026, 11, 3).atTime(11, 0).atZone(lima).toInstant(),
+                LocalDate.of(2026, 11, 3).atTime(11, 30).atZone(lima).toInstant(),
+                "VACUNACION", "PROGRAMADA", "Cita Luna", null);
+
+        insertAppointment(other.tenantId, other.branchId, foreignPatient, otherVet,
+                LocalDate.of(2026, 11, 3).atTime(12, 0).atZone(lima).toInstant(),
+                LocalDate.of(2026, 11, 3).atTime(12, 30).atZone(lima).toInstant(),
+                "CONTROL", "PROGRAMADA", "Otro tenant", null);
+
+        // Sin patientId: la agenda general paginada (size=2) muestra solo a Rocky en la primera página
+        mvc.perform(get("/api/v1/appointments")
+                        .param("startDate", "2026-11-02")
+                        .param("endDate", "2026-11-04")
+                        .param("page", "0")
+                        .param("size", "2")
+                        .with(authentication(auth(f, "APPOINTMENT_READ"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].patientId").value(otherPatient.toString()))
+                .andExpect(jsonPath("$.content[1].patientId").value(otherPatient.toString()));
+
+        // Con patientId: filtra antes de paginar y encuentra la cita de Luna aunque estaba en página 2 general
+        mvc.perform(get("/api/v1/appointments")
+                        .param("startDate", "2026-11-02")
+                        .param("endDate", "2026-11-04")
+                        .param("patientId", targetPatient.toString())
+                        .param("page", "0")
+                        .param("size", "2")
+                        .with(authentication(auth(f, "APPOINTMENT_READ"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.scheduledCount").value(1))
+                .andExpect(jsonPath("$.confirmedCount").value(0))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(targetAppt.toString()))
+                .andExpect(jsonPath("$.content[0].status").value("PROGRAMADA"));
+
+        // Aislamiento multitenant: patientId de otro tenant no devuelve citas
+        mvc.perform(get("/api/v1/appointments")
+                        .param("startDate", "2026-11-02")
+                        .param("endDate", "2026-11-04")
+                        .param("patientId", foreignPatient.toString())
+                        .with(authentication(auth(f, "APPOINTMENT_READ"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.content.length()").value(0));
+    }
+
+    @Test
+    void filtersByPatientOrOwnerSearchBeforePaginationAndCombinesWithFilters() throws Exception {
+        TenantFixture f = createTenantFixture("search-filter");
+        TenantFixture other = createTenantFixture("search-filter-other");
+        UUID vet = insertUserWithRole(f.tenantId, "Ana", "Vega", "ana.sf@test.demo", "VETERINARIO", "ACTIVO");
+        assignUserToBranch(f.tenantId, vet, f.branchId);
+        UUID ownerOne = insertOwner(f.tenantId, "Carlos", "Rios", "DNI", "44556611");
+        UUID ownerTwo = insertOwner(f.tenantId, "Lucia", "Mendoza", "DNI", "44556622");
+        UUID rocky = insertPatient(f.tenantId, ownerOne, "Rocky", "CANINO", "Boxer");
+        UUID luna = insertPatient(f.tenantId, ownerTwo, "Luna", "CANINO", "Mestizo");
+
+        UUID otherVet = insertUserWithRole(other.tenantId, "Otro", "Vet", "otro.sf@test.demo", "VETERINARIO", "ACTIVO");
+        UUID otherOwner = insertOwner(other.tenantId, "Lucia", "Mendoza", "DNI", "55667799");
+        UUID foreignLuna = insertPatient(other.tenantId, otherOwner, "Luna", "FELINO", "Siames");
+
+        ZoneId lima = ZoneId.of("America/Lima");
+        insertAppointment(f.tenantId, f.branchId, rocky, vet,
+                LocalDate.of(2026, 11, 2).atTime(9, 0).atZone(lima).toInstant(),
+                LocalDate.of(2026, 11, 2).atTime(9, 30).atZone(lima).toInstant(),
+                "CONSULTA_GENERAL", "CONFIRMADA", "Primero", null);
+        insertAppointment(f.tenantId, f.branchId, rocky, vet,
+                LocalDate.of(2026, 11, 2).atTime(10, 0).atZone(lima).toInstant(),
+                LocalDate.of(2026, 11, 2).atTime(10, 30).atZone(lima).toInstant(),
+                "CONTROL", "CONFIRMADA", "Segundo", null);
+        UUID targetAppt = insertAppointment(f.tenantId, f.branchId, luna, vet,
+                LocalDate.of(2026, 11, 3).atTime(11, 0).atZone(lima).toInstant(),
+                LocalDate.of(2026, 11, 3).atTime(11, 30).atZone(lima).toInstant(),
+                "VACUNACION", "PROGRAMADA", "Cita Luna", null);
+
+        insertAppointment(other.tenantId, other.branchId, foreignLuna, otherVet,
+                LocalDate.of(2026, 11, 3).atTime(12, 0).atZone(lima).toInstant(),
+                LocalDate.of(2026, 11, 3).atTime(12, 30).atZone(lima).toInstant(),
+                "CONTROL", "PROGRAMADA", "Otro tenant", null);
+
+        // Búsqueda por nombre de paciente fuera de la primera página general (size=2)
+        mvc.perform(get("/api/v1/appointments")
+                        .param("startDate", "2026-11-02")
+                        .param("endDate", "2026-11-04")
+                        .param("search", "luna")
+                        .param("page", "0")
+                        .param("size", "2")
+                        .with(authentication(auth(f, "APPOINTMENT_READ"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(targetAppt.toString()));
+
+        // Búsqueda por nombre de propietario combinada con filtros de sucursal, veterinario y estado
+        mvc.perform(get("/api/v1/appointments")
+                        .param("startDate", "2026-11-02")
+                        .param("endDate", "2026-11-04")
+                        .param("branchId", f.branchId.toString())
+                        .param("veterinarianId", vet.toString())
+                        .param("status", "PROGRAMADA")
+                        .param("search", "Mendoza")
+                        .param("page", "0")
+                        .param("size", "25")
+                        .with(authentication(auth(f, "APPOINTMENT_READ"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(targetAppt.toString()));
+
+        // Si el estado no coincide, no devuelve resultados aunque coincida el propietario
+        mvc.perform(get("/api/v1/appointments")
+                        .param("startDate", "2026-11-02")
+                        .param("endDate", "2026-11-04")
+                        .param("status", "CONFIRMADA")
+                        .param("search", "Mendoza")
+                        .with(authentication(auth(f, "APPOINTMENT_READ"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.content.length()").value(0));
     }
 
     private String appointmentPayload(UUID branchId, UUID patientId, UUID veterinarianId, String startTime, String endTime) {

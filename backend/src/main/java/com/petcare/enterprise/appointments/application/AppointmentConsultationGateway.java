@@ -17,6 +17,7 @@ public interface AppointmentConsultationGateway {
             UUID tenantId,
             UUID branchId,
             String branchName,
+            String branchTimeZone,
             boolean branchActive,
             UUID patientId,
             UUID veterinarianId,
@@ -25,6 +26,23 @@ public interface AppointmentConsultationGateway {
             String status,
             Instant startsAt,
             Instant endsAt) {
+
+        public AppointmentConsultationContext(
+                UUID id,
+                UUID tenantId,
+                UUID branchId,
+                String branchName,
+                boolean branchActive,
+                UUID patientId,
+                UUID veterinarianId,
+                String veterinarianFullName,
+                boolean veterinarianActiveAndAssigned,
+                String status,
+                Instant startsAt,
+                Instant endsAt) {
+            this(id, tenantId, branchId, branchName, null, branchActive, patientId, veterinarianId,
+                    veterinarianFullName, veterinarianActiveAndAssigned, status, startsAt, endsAt);
+        }
     }
 
     record StartAppointmentAttentionCommand(

@@ -21,6 +21,7 @@
         <button id="owners-back-button" type="button">Volver al panel</button>
       </div>
       <div id="owner-notice" role="status" tabindex="-1" hidden></div>
+      <div id="owners-selection-hint" role="status" tabindex="-1" hidden><span id="owners-selection-hint-text"></span></div>
       <div id="owners-overview" hidden><span id="owners-summary-total"></span><span id="owners-summary-phone"></span><span id="owners-summary-email"></span><span id="owners-summary-document"></span></div>
       <form id="owner-search-form" novalidate>
         <input id="owner-search" type="search">
@@ -39,7 +40,7 @@
           <option value="asc">Ascendente</option>
         </select>
         <button id="owner-search-submit" type="submit">Buscar</button>
-        <button id="clear-owner-filters" type="button">Limpiar</button>
+        <button id="clear-owner-search" type="button">Limpiar</button>
       </form>
       <div id="owners-initial">Estado inicial</div>
       <div id="owners-validation" hidden></div>
@@ -55,6 +56,22 @@
           <tbody id="owners-table-body"></tbody>
         </table>
         <div id="owners-cards"></div>
+        <aside id="owners-detail-panel">
+          <div id="owners-detail-placeholder">Sin propietario seleccionado</div>
+          <div id="owners-detail-card" hidden>
+            <span id="owners-detail-avatar"></span>
+            <h4 id="owners-detail-name"></h4>
+            <span id="owners-detail-id"></span>
+            <span id="owners-detail-document"></span>
+            <span id="owners-detail-phone"></span>
+            <span id="owners-detail-email"></span>
+            <span id="owners-detail-address"></span>
+            <span id="owners-detail-notifications"></span>
+            <button id="owners-detail-edit-button" type="button">
+              <span id="owners-detail-edit-label">Editar propietario</span>
+            </button>
+          </div>
+        </aside>
       </div>
       <nav id="owners-pagination" hidden>
         <span id="owners-page-status"></span>
@@ -80,7 +97,9 @@
       <div id="patients-validation" hidden></div>
       <div id="patients-forbidden" tabindex="-1" hidden></div>
       <div id="patients-loading" hidden></div>
-      <div id="patients-empty" hidden></div>
+      <div id="patients-empty" hidden>
+        <button id="patients-empty-clear-btn" type="button">Limpiar filtros</button>
+      </div>
       <div id="patients-error" hidden>
         <p id="patients-error-message"></p>
         <button id="retry-patients" type="button">Reintentar</button>

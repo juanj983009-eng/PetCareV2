@@ -1,112 +1,4535 @@
-/* Ficha clínica: identidad, precauciones e historia; sin alterar otras vistas. */
-#patient-profile-view { margin-top: 0 !important; color: #153d31; }
-#patient-profile-view #patient-profile-back-button { margin: 0 0 12px; padding: 0 !important; min-height: 30px; color: #0b5940 !important; font-size: .85rem; font-weight: 600; }
-#patient-profile-view .pc-patient-profile-hero { position: relative; isolation: isolate; min-height: 155px; padding: 22px; margin-bottom: 20px; border: 1px solid #fff; border-radius: 19px; background: linear-gradient(110deg,#f8fcfa,#e3f3eb); overflow: hidden; }
-#patient-profile-view .pc-patient-profile-hero::before { position: absolute; content: ''; width: 46%; height: 250px; right: -4%; bottom: -150px; border-radius: 60% 50% 0 0; background: linear-gradient(135deg,#9bccb8,#247c5b); z-index: -1; }
-#patient-profile-view .pc-patient-profile-hero > .d-flex { position: relative; z-index: 2; min-width: 0; }
-#patient-profile-view .pc-patient-profile-hero > .d-flex:first-child { max-width: 62%; }
-#patient-profile-view #patient-profile-title { font: 750 clamp(1.8rem,2.5vw,2.5rem)/1.1 'Source Sans 3','Segoe UI',sans-serif !important; color: #083f2d; overflow-wrap: anywhere; }
-#patient-profile-view .pc-species-avatar { width: 90px; height: 90px; border-radius: 19px; background: #e0f0e7; color: #0a6345; border: 3px solid #fff; box-shadow: 0 4px 12px #0e503c12; }
-#patient-profile-view #patient-profile-status-badge { border-radius: 20px; padding: .5rem .65rem; }
-#patient-profile-view #patient-profile-subtitle { gap: 6px !important; margin-top: 10px; }
-#patient-profile-view #patient-profile-subtitle .badge { margin: 0 !important; padding: .5rem .7rem; background: #ffffffdb; color: #215744; border: 1px solid #dae9e1; border-radius: 11px; box-shadow: 0 2px 5px #15503c08; font-weight: 500; }
-#patient-profile-view .pc-patient-profile-hero > .d-flex:nth-child(2) { align-self: flex-end; justify-content: flex-end; max-width: 39%; }
-#patient-profile-view .pc-patient-profile-hero .btn { min-height: 43px; border-radius: 12px; font-size: .85rem; font-weight: 600; padding: .6rem .85rem; }
-#patient-profile-view #patient-profile-new-appointment-button { background: #efb921; color: #3e2c00; border: 2px solid #fff; box-shadow: 0 3px 8px #77600016; }
-#patient-profile-view #patient-profile-new-appointment-button:hover { background: #ffce4b; }
-#patient-profile-view #patient-profile-edit-button { background: #fff; color: #075039; border-color: #bcd9cc; }
-#patient-profile-view #patient-profile-edit-button:hover { background: #edf8f1; }
-#patient-profile-view .pc-patient-profile-art { position: absolute; right: 29%; bottom: -9px; width: 168px; height: 150px; pointer-events: none; z-index: 0; }
-#patient-profile-view .pc-patient-profile-art img { width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
-#patient-profile-view .pc-patient-profile-hero::after { content: ''; position: absolute; right: 20px; top: 10px; width: 58px; height: 58px; opacity: .15; background: center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='%23effbf5'%3E%3Cellipse cx='15' cy='21' rx='7' ry='10'/%3E%3Cellipse cx='29' cy='12' rx='7' ry='10'/%3E%3Cellipse cx='44' cy='15' rx='7' ry='10'/%3E%3Cellipse cx='54' cy='29' rx='6' ry='9'/%3E%3Cpath d='M16 43c1-8 9-16 16-16s15 7 18 15c6 16-6 18-13 14-4-2-7-2-11 0-10 5-15-3-10-13Z'/%3E%3C/svg%3E"); pointer-events: none; }
-#patient-profile-view #patient-profile-medical-alerts-banner { background: linear-gradient(110deg,#fff8ed,#fff2d5); border: 1px solid #edcd8a; border-left: 1px solid #edcd8a; border-radius: 16px; box-shadow: 0 3px 12px #8e6a1810; padding: 17px 20px !important; margin-bottom: 20px !important; }
-#patient-profile-view #patient-profile-medical-alerts-banner > div:first-child { border-bottom: 0 !important; margin-bottom: 10px !important; padding-bottom: 0 !important; }
-#patient-profile-view #patient-profile-medical-alerts-banner strong { font: 700 1rem/1.3 'Source Sans 3','Segoe UI',sans-serif; text-transform: none !important; color: #922711 !important; }
-#patient-profile-view .pc-badge-tag-allergy, #patient-profile-view .pc-badge-tag-warning { background: #ffe4a3; color: #7b2c15; border: 1px solid #f5ce7a; padding: .3rem .6rem; border-radius: 9px; font-size: .72rem; }
-#patient-profile-view #patient-profile-allergies-row, #patient-profile-view #patient-profile-alerts-row { flex-wrap: wrap; }
-#patient-profile-view #patient-profile-no-alerts { border-radius: 12px; border: 1px solid #cee4d8; background: #f4fbf7; margin-bottom: 20px !important; }
-#patient-profile-view #patient-profile-content > .row { --bs-gutter-x: 20px; --bs-gutter-y: 20px; }
-#patient-profile-view .card { border: 1px solid #deebe5 !important; border-radius: 17px; box-shadow: 0 2px 4px #174c3f07,0 9px 20px #174c3f0c; overflow: hidden; }
-#patient-profile-view .pc-folio-header { background: linear-gradient(110deg,#076448,#004735); color: #fff; border: 0; padding: 13px 17px; }
-#patient-profile-view .pc-folio-header h3 { font: 650 1rem/1.3 'Source Sans 3','Segoe UI',sans-serif; color: #fff; }
-#patient-profile-view .pc-folio-header .text-secondary { color: #e1eee6 !important; }
-#patient-profile-view .pc-folio-header .badge { background: #e6f7ed !important; color: #0b523b; border: 0 !important; border-radius: 10px; }
-#patient-profile-view .card-body { padding: 17px; }
-#patient-profile-view #patient-profile-history-list { border-left: 0; padding-left: 0; }
-#patient-profile-view #patient-profile-history-list .pc-history-card { border-radius: 15px; padding: 17px !important; margin-bottom: 14px !important; }
-#patient-profile-view .pc-history-card::before { display: none; }
-#patient-profile-view .pc-history-card .btn { border-radius: 10px; min-height: 38px; font-size: .8rem; }
-#patient-profile-view .pc-history-card > .row { --bs-gutter-x: 14px; }
-#patient-profile-view .pc-history-card > .row > div > .text-secondary { display: block; margin-bottom: 3px; font-size: .72rem; }
-#patient-profile-view .pc-history-card .pc-history-sub-box { border-radius: 13px !important; border-color: #e1ece7 !important; background: linear-gradient(130deg,#f7fcfa,#edf5f0); }
-#patient-profile-view .pc-history-sub-box h4 { font: 700 1rem/1.25 'Source Sans 3','Segoe UI',sans-serif !important; color: #0a573d; margin-bottom: 13px !important; }
-#patient-profile-view .pc-history-sub-box li { border-color: #d7e6dd !important; padding-bottom: 8px !important; margin-bottom: 8px !important; overflow-wrap: anywhere; }
-#patient-profile-view .pc-history-sub-box li:last-child { border: 0 !important; margin-bottom: 0 !important; padding-bottom: 0 !important; }
-#patient-profile-view .pc-history-card .badge { border-radius: 8px; padding: .4rem .5rem; white-space: normal; }
-#patient-profile-view #patient-profile-identification, #patient-profile-view #patient-profile-owner { display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); column-gap: 10px; row-gap: 0; margin: 0; }
-#patient-profile-view dl > dt, #patient-profile-view dl > dd { width: auto; min-width: 0; margin: 0; padding: 7px 0; border-bottom: 1px solid #edf2ef; overflow-wrap: anywhere; font-size: .82rem; }
-#patient-profile-view dl > dt.text-secondary { color: #5d7469 !important; }
-#patient-profile-view dl > dd { font-weight: 500; color: #173f30; }
-#patient-profile-view dl > dt:nth-last-child(2), #patient-profile-view dl > dd:last-child { border: 0; }
-#patient-profile-view .pc-empty-state { border: 1px dashed #c7dfd1; border-radius: 12px; background: #f5fbf7; }
-@media (max-width:1399.98px) { #patient-profile-view .pc-patient-profile-art { display: none; } }
-@media (max-width:767.98px) {
-  #patient-profile-view .pc-patient-profile-hero { padding: 17px; min-height: 0; align-items: stretch; }
-  #patient-profile-view .pc-patient-profile-hero > .d-flex:first-child, #patient-profile-view .pc-patient-profile-hero > .d-flex:nth-child(2) { max-width: 100%; align-self: stretch; }
-  #patient-profile-view .pc-species-avatar { width: 70px; height: 70px; border-radius: 15px; }
-  #patient-profile-view .pc-patient-profile-hero .btn { flex: 1 1 auto; min-height: 44px; }
-  #patient-profile-view #patient-profile-title { font-size: 1.8rem !important; }
-  #patient-profile-view #patient-profile-subtitle .badge { font-size: .7rem; padding: .4rem .5rem; }
-  #patient-profile-view .pc-history-card > .d-flex { align-items: flex-start !important; }
-  #patient-profile-view .pc-history-card .btn { min-height: 44px; }
-  #patient-profile-view .card-body { padding: 14px; }
+/* ==========================================================================
+   PetCare Enterprise — REDISEÑO-09: Perfil del paciente e historia clínica
+   Diseño: Tokens Canónicos PetCare (--pc-primary: #2450F5, --pc-border: #E5EAF4),
+   superficies blancas y acentos clínicos accesibles.
+   ========================================================================== */
+
+#patient-profile-view {
+  width: 100% !important;
+  max-width: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  color: var(--pc-text, #17233C);
+  position: relative;
+  z-index: 1;
 }
 
+/* Forzar que elementos ocultos no se muestren bajo ninguna regla de display */
+#patient-profile-view [hidden],
+#patient-profile-view [hidden="true"],
+#patient-profile-history-pagination[hidden] {
+  display: none !important;
+}
 
-/* Densidad clínica: filas naturales, sin estirar recetas hasta el diagnóstico más largo. */
-#patient-profile-view .pc-patient-profile-hero { min-height: 136px; padding: 18px; margin-bottom: 15px; }
-#patient-profile-view .pc-patient-profile-art { width: 190px; height: 125px; bottom: -4px; }
-#patient-profile-view #patient-profile-medical-alerts-banner {
-  display: grid;
-  grid-template-columns: minmax(180px,.85fr) minmax(0,2fr);
+/* Encabezado de página del perfil (idéntico en ritmo y tipografía a Pacientes) */
+#patient-profile-view .pc-profile-page-header {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  gap: 0.5rem 1rem !important;
+  padding-bottom: 0.5rem !important;
+  border-bottom: 1px solid var(--pc-border, #E5EAF4) !important;
+  margin-bottom: 0.75rem !important;
+}
+
+#patient-profile-view .pc-profile-page-heading {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+  font-size: 1.25rem !important;
+  font-weight: 700 !important;
+  color: var(--pc-text, #17233C) !important;
+  letter-spacing: -0.02em !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 1.2 !important;
+}
+
+/* Enlace de retorno secundario y discreto */
+#patient-profile-view #patient-profile-back-button,
+#patient-profile-view .pc-back-link {
+  display: inline-flex;
   align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 8px !important;
+  color: var(--pc-text-muted, #667085) !important;
+  font-weight: 500;
+  font-size: 0.8125rem;
+  text-decoration: none !important;
+  transition: color 0.15s ease-in-out;
+  border-radius: 6px;
+}
+
+#patient-profile-view #patient-profile-back-button:hover,
+#patient-profile-view .pc-back-link:hover {
+  color: var(--pc-text, #17233C) !important;
+  text-decoration: none !important;
+}
+
+#patient-profile-view #patient-profile-back-button:focus-visible,
+#patient-profile-view .pc-back-link:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5) !important;
+  outline-offset: 2px;
+}
+
+/* Contraste accesible para texto secundario */
+#patient-profile-view .text-secondary {
+  color: var(--pc-text-muted, #667085) !important;
+}
+
+/* Cabecera compacta del perfil con degradado azul PetCare suave */
+#patient-profile-view .pc-profile-header-card {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(90deg, rgba(244, 248, 255, 0.87), rgba(244, 248, 255, 0.25) 60%, rgba(244, 248, 255, 0.48)),
+    #DCE6FF url("../img/patient-profile-cover.png") center / cover no-repeat !important;
+  border: 1px solid color-mix(in srgb, var(--pc-primary, #2450F5) 24%, #FFFFFF) !important;
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(23, 35, 60, 0.04);
+  min-height: 0 !important;
+  height: auto !important;
+  margin-bottom: 0.875rem !important;
+}
+
+#patient-profile-view .pc-profile-header-watermark {
+  position: absolute;
+  right: 300px;
+  top: 50%;
+  transform: translateY(-50%) rotate(-12deg);
+  color: rgba(36, 80, 245, 0.045);
+  pointer-events: none;
+  z-index: 0;
+}
+
+@media (max-width: 991.98px) {
+  #patient-profile-view .pc-profile-header-watermark {
+    display: none;
+  }
+}
+
+#patient-profile-view .pc-profile-header-card .card-body {
+  padding: 0.9rem 1.15rem !important;
+  z-index: 1;
+}
+
+#patient-profile-view .pc-profile-header-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  padding: 14px 17px !important;
-  margin-bottom: 16px !important;
-  border-left: 1px solid #edcd8a !important;
+  width: 100%;
+  min-height: 0;
 }
-#patient-profile-view #patient-profile-medical-alerts-banner > div:first-child { margin: 0 !important; }
-#patient-profile-view #patient-profile-medical-alerts-banner > .d-grid { display: flex !important; flex-wrap: wrap; column-gap: 20px !important; row-gap: 8px !important; }
-#patient-profile-view .pc-history-clinical-sections { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; margin: 0; }
-#patient-profile-view .pc-history-clinical-sections > div { width: 100%; padding: 0; margin: 0; min-width: 0; }
-#patient-profile-view .pc-history-sub-box { height: auto !important; }
+
+#patient-profile-view .pc-profile-header-lead {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+#patient-profile-view .pc-species-avatar {
+  width: 68px;
+  height: 68px;
+  min-width: 68px;
+  min-height: 68px;
+  border-radius: 14px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--pc-primary, #2450F5) 16%, #FFFFFF) 0%,
+    color-mix(in srgb, var(--pc-primary, #2450F5) 28%, #FFFFFF) 100%
+  );
+  color: var(--pc-primary-hover, #1638C8);
+  border: 1px solid color-mix(in srgb, var(--pc-primary, #2450F5) 34%, #FFFFFF);
+  box-shadow: 0 2px 8px rgba(36, 80, 245, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+#patient-profile-view .pc-species-avatar:has(img) {
+  width: 84px;
+  height: 84px;
+  min-width: 84px;
+  min-height: 84px;
+  background: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 4px 12px rgba(36, 80, 245, 0.14);
+}
+
+#patient-profile-view .pc-species-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+#patient-profile-view .pc-species-icon {
+  width: 38px;
+  height: 38px;
+}
+
+#patient-profile-view .pc-profile-tutor-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #334155;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+#patient-profile-view .pc-profile-tutor-line strong {
+  color: var(--pc-text, #17233C);
+  font-weight: 600;
+}
+
+#patient-profile-view .pc-profile-header-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+}
+
+#patient-profile-view .pc-profile-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 !important;
+  min-width: 0;
+}
+
+#patient-profile-view #patient-profile-title,
+#patient-profile-view .pc-patient-title {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+  font-size: 1.25rem !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  letter-spacing: -0.02em;
+  color: var(--pc-text, #17233C) !important;
+  margin: 0;
+  outline: none;
+}
+
+#patient-profile-view #patient-profile-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#patient-profile-view #patient-profile-status-badge.text-bg-success-subtle {
+  background-color: var(--pc-lime-soft, #EEFFE2) !important;
+  color: var(--pc-lime-text, #287A12) !important;
+  border-color: rgba(40, 122, 18, 0.25) !important;
+}
+
+#patient-profile-view #patient-profile-status-badge.text-bg-success-subtle::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--pc-lime-text, #287A12);
+  flex-shrink: 0;
+}
+
+#patient-profile-view #patient-profile-subtitle,
+#patient-profile-view .pc-profile-chips-row {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  min-width: 0;
+}
+
+#patient-profile-view .pc-meta-chips .pc-meta-chip {
+  display: inline-flex !important;
+  align-items: center;
+  background: var(--pc-surface-muted, #F4F7FC);
+  color: #475569;
+  border: 0;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  margin: 0 !important;
+}
+
+/* Acciones compactas del encabezado (alturas iguales, sin salto) */
+#patient-profile-view .pc-profile-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+#patient-profile-view .pc-profile-actions .btn {
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 0.9rem !important;
+  border-radius: 8px !important;
+  font-weight: 600 !important;
+  font-size: 0.8125rem !important;
+  line-height: 1 !important;
+  font-family: inherit !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  white-space: nowrap;
+  transition: all 150ms ease;
+}
+
+#patient-profile-view #patient-profile-new-appointment-button.btn-primary {
+  background-color: var(--pc-primary, #2450F5) !important;
+  border: 1px solid var(--pc-primary, #2450F5) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 1px 2px rgba(36, 80, 245, 0.15) !important;
+}
+
+#patient-profile-view #patient-profile-new-appointment-button.btn-primary:hover:not(:disabled) {
+  background-color: var(--pc-primary-hover, #1638C8) !important;
+  border-color: var(--pc-primary-hover, #1638C8) !important;
+  color: #FFFFFF !important;
+}
+
+#patient-profile-view #patient-profile-new-appointment-button:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5) !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 3px rgba(36, 80, 245, 0.25) !important;
+}
+
+#patient-profile-view #patient-profile-edit-button {
+  background-color: #FFFFFF !important;
+  border: 1px solid #CDD7EA !important;
+  color: #17233C !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+
+#patient-profile-view #patient-profile-edit-button svg {
+  color: #475569 !important;
+  stroke: #475569 !important;
+}
+
+#patient-profile-view #patient-profile-edit-button:hover:not(:disabled) {
+  background-color: #F8FAFC !important;
+  border-color: #94A3B8 !important;
+  color: #17233C !important;
+}
+
+#patient-profile-view #patient-profile-edit-button:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5) !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 3px rgba(36, 80, 245, 0.2) !important;
+}
+
+#patient-profile-view #patient-profile-new-consultation-button {
+  background-color: var(--pc-surface, #ffffff);
+  border: 1px solid var(--pc-border, #E5EAF4);
+  color: var(--pc-text-muted, #64748B);
+}
+
+#patient-profile-view #patient-profile-new-consultation-button:hover:not(:disabled) {
+  background-color: var(--pc-surface-muted, #F8FAFD);
+  border-color: var(--pc-border-strong, #CDD7EA);
+  color: var(--pc-text, #17233C);
+}
+
+/* Tarjeta / Banner de Alertas Médicas Críticas */
+#patient-profile-view .pc-medical-alerts-card {
+  background-color: var(--pc-surface, #ffffff) !important;
+  border: 1px solid var(--pc-border, #E5EAF4) !important;
+  border-left: 3px solid #E11D48 !important;
+  border-radius: 10px;
+  color: var(--pc-text, #17233C) !important;
+  padding: 0.65rem 1rem !important;
+  margin-bottom: 0.75rem !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+#patient-profile-view .pc-medical-alerts-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+#patient-profile-view .pc-medical-alerts-card--single .pc-medical-alerts-layout {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+}
+
+@media (max-width: 767.98px) {
+  #patient-profile-view .pc-medical-alerts-card--single .pc-medical-alerts-layout {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+#patient-profile-view .pc-medical-alerts-icon {
+  color: #E11D48;
+}
+
+#patient-profile-view .pc-medical-alerts-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pc-text, #17233C);
+}
+
+#patient-profile-view .pc-medical-alerts-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+#patient-profile-view .pc-alert-detail-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+#patient-profile-view .pc-alert-row-text {
+  color: var(--pc-text, #17233C);
+  font-size: 0.84rem;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+  word-break: normal;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+#patient-profile-view .pc-alert-line {
+  display: block;
+}
+
+#patient-profile-view .pc-alert-inline-label {
+  color: #475569;
+  font-weight: 600;
+}
+
+#patient-profile-view .pc-alert-substance {
+  color: var(--pc-text, #17233C);
+  font-weight: 700;
+}
+
+#patient-profile-view .pc-alert-severity {
+  color: #475569;
+  font-weight: 500;
+}
+
+#patient-profile-view .pc-medical-alerts-card .badge.text-bg-danger {
+  --bs-badge-color: #9F2D27;
+  background-color: #FFF1F0 !important;
+  color: #9F2D27 !important;
+  border: 1px solid rgba(217, 83, 79, 0.25);
+}
+
+#patient-profile-view .pc-medical-alerts-card .badge.text-bg-warning {
+  --bs-badge-color: #8A5300;
+  background-color: #FFF8E6 !important;
+  color: #8A5300 !important;
+  border: 1px solid rgba(217, 119, 6, 0.25);
+}
+
+@media (max-width: 575.98px) {
+  #patient-profile-view .pc-alert-detail-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  #patient-profile-view .pc-alert-row-badge {
+    width: auto;
+    justify-self: start;
+  }
+}
+
+/* Banner sin alertas registradas: franja informativa neutral (no equivale a ausencia evaluada) */
+#patient-profile-view .pc-no-alerts-banner,
+#patient-profile-view #patient-profile-no-alerts {
+  background-color: #F8FAFD !important;
+  border: 1px solid #DCE5F4 !important;
+  border-radius: 10px;
+  color: #334155 !important;
+  padding: 0.5rem 0.85rem !important;
+  font-size: 0.8125rem;
+}
+
+#patient-profile-view .pc-no-alerts-banner .pc-alert-check-icon {
+  color: var(--pc-primary, #2450F5);
+}
+
+/* Composición principal en 2 columnas */
+#patient-profile-view .pc-profile-layout {
+  --bs-gutter-x: 16px;
+  --bs-gutter-y: 16px;
+}
+
+/* Tarjetas principales y laterales */
+#patient-profile-view .pc-history-main-card,
+#patient-profile-view .pc-side-card {
+  background: var(--pc-surface, #ffffff);
+  border: 1px solid var(--pc-border, #E5EAF4) !important;
+  border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  overflow: hidden;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #patient-profile-view .pc-side-card {
+    transition: none !important;
+  }
+}
+
+/* Columna lateral: Ficha de identificación, Tutor y Resumen clínico */
+#patient-profile-view .pc-patient-id-card {
+  border-radius: 10px;
+}
+
+#patient-profile-view .pc-patient-id-card .card-header {
+  padding: 10px 16px !important;
+}
+
+#patient-profile-view .pc-side-card-title {
+  font-size: 0.9375rem !important;
+  font-weight: 600 !important;
+  color: var(--pc-text, #17233C) !important;
+}
+
+#patient-profile-view #patient-profile-identification {
+  padding: 0.875rem 1rem !important;
+}
+
+#patient-profile-view .pc-id-group-secondary {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--pc-surface-muted, #F4F7FC);
+}
+
+#patient-profile-view .pc-id-group-title {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--pc-primary, #2450F5);
+  margin-bottom: 0.5rem;
+}
+
+#patient-profile-view .pc-id-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem 0.75rem;
+}
+
+#patient-profile-view .pc-id-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+#patient-profile-view .pc-id-field-full {
+  grid-column: 1 / -1;
+}
+
+#patient-profile-view .pc-id-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #64748B;
+  line-height: 1.25;
+}
+
+#patient-profile-view .pc-id-value {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--pc-text, #17233C);
+  line-height: 1.35;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+#patient-profile-view .pc-id-value.text-secondary {
+  font-weight: 400;
+  color: #64748B !important;
+}
+
+#patient-profile-view .pc-id-value.pc-id-sterilized-yes {
+  display: inline-block;
+  align-self: flex-start;
+  background-color: var(--pc-lime-soft, #EEFFE2);
+  color: var(--pc-lime-text, #287A12) !important;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+#patient-profile-view .pc-microchip-row {
+  background-color: var(--pc-surface-muted, #F8FAFD);
+  border-radius: 8px;
+  padding: 0.45rem 0.65rem;
+}
+
+#patient-profile-view .pc-microchip-code {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  font-size: 0.78125rem;
+}
+
+@media (max-width: 399.98px) {
+  #patient-profile-view .pc-id-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+#patient-profile-view .pc-badge-identity {
+  background: var(--pc-surface-muted, #F8FAFD) !important;
+  border: 1px solid var(--pc-border, #E5EAF4) !important;
+  color: var(--pc-text, #17233C) !important;
+  font-weight: 500;
+  font-size: 0.75rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 6px;
+}
+
+#patient-profile-view .pc-microchip-box {
+  background: var(--pc-surface-muted, #F8FAFD) !important;
+  border: 1px solid var(--pc-border, #E5EAF4) !important;
+  border-radius: 8px;
+}
+
+/* Tarjeta azul PetCare: Datos del propietario */
+#patient-profile-view .pc-owner-contact-card {
+  background: linear-gradient(155deg, var(--pc-primary, #2450F5) 0%, #1B3EC6 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 10px !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 8px rgba(36, 80, 245, 0.16);
+}
+
+#patient-profile-view .pc-owner-contact-card .pc-owner-card-header {
+  background: transparent !important;
+  background-color: transparent !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
+  padding: 10px 16px !important;
+}
+
+#patient-profile-view .pc-owner-contact-card .pc-owner-header-icon {
+  color: #DCE6FF !important;
+}
+
+#patient-profile-view .pc-owner-contact-card .pc-owner-card-title {
+  color: #FFFFFF !important;
+}
+
+#patient-profile-view #patient-profile-owner {
+  padding: 0.875rem 1rem !important;
+}
+
+#patient-profile-view .pc-owner-hero-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 0.75rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+#patient-profile-view .pc-owner-avatar {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 50%;
+  background: var(--pc-lime, #8BEF3D);
+  color: #17233C;
+  font-weight: 700;
+  font-size: 0.875rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.18);
+}
+
+#patient-profile-view .pc-owner-role-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #DCE6FF;
+  line-height: 1.2;
+  margin-bottom: 2px;
+}
+
+#patient-profile-view .pc-owner-name-value {
+  font-size: 0.95rem;
+  line-height: 1.3;
+  color: #FFFFFF !important;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+#patient-profile-view .pc-owner-contact-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+#patient-profile-view .pc-owner-contact-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.5rem 0.75rem;
+}
+
+#patient-profile-view .pc-owner-contact-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78125rem;
+  font-weight: 500;
+  color: #DCE6FF;
+  white-space: nowrap;
+}
+
+#patient-profile-view .pc-owner-contact-value {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: #FFFFFF !important;
+  text-align: right;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+#patient-profile-view .pc-owner-contact-card .text-dark {
+  color: #FFFFFF !important;
+}
+
+#patient-profile-view .pc-owner-contact-card .text-secondary {
+  color: #DCE6FF !important;
+  font-weight: 400;
+}
+
+@media (max-width: 420px) {
+  #patient-profile-view .pc-owner-contact-row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  #patient-profile-view .pc-owner-contact-value {
+    text-align: left;
+  }
+}
+
+/* Tarjeta lateral: Resumen clínico (antecedentes generales) */
+#patient-profile-view .pc-clinical-summary-card {
+  border-radius: 10px;
+}
+
+#patient-profile-view .pc-clinical-summary-card .card-header {
+  padding: 10px 16px !important;
+}
+
+#patient-profile-view .pc-clinical-summary-card .card-body {
+  padding: 0.875rem 1rem !important;
+}
+
+#patient-profile-view .pc-summary-record-meta {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #64748B;
+}
+
+#patient-profile-view .pc-summary-history-box {
+  background-color: var(--pc-surface-muted, #F8FAFD);
+  border: 1px solid var(--pc-border, #E5EAF4);
+  border-left: 3px solid var(--pc-lime-hover, #73D92C);
+  border-radius: 8px;
+  padding: 0.75rem 0.875rem;
+}
+
+#patient-profile-view .pc-summary-history-label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--pc-primary, #2450F5);
+  margin-bottom: 0.35rem;
+}
+
+#patient-profile-view .pc-summary-history-text {
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--pc-text, #17233C);
+  overflow-wrap: break-word;
+  word-break: normal;
+  white-space: pre-line;
+}
+
+#patient-profile-view .pc-summary-empty-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  background-color: var(--pc-surface-muted, #F8FAFD);
+  border: 1px solid var(--pc-border, #E5EAF4);
+  border-radius: 8px;
+  padding: 0.75rem 0.875rem;
+}
+
+#patient-profile-view .pc-empty-clinical-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--pc-primary-soft, #E8EEFF);
+  color: var(--pc-primary, #2450F5);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#patient-profile-view .pc-summary-empty-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--pc-text, #17233C);
+  line-height: 1.3;
+  margin-bottom: 2px;
+}
+
+#patient-profile-view .pc-summary-empty-desc {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: #64748B;
+}
+
+#patient-profile-view .pc-history-main-card:focus,
+#patient-profile-view .pc-history-main-card:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
+  outline-offset: 2px;
+}
+
+#patient-profile-view .card-header:not(.pc-owner-card-header) {
+  background-color: var(--pc-surface, #ffffff) !important;
+  border-bottom: 1px solid var(--pc-border, #E5EAF4) !important;
+}
+
+#patient-profile-view .pc-history-main-card .card-header,
+#patient-profile-view .pc-history-header {
+  padding: 12px 18px !important;
+}
+
+#patient-profile-view #patient-profile-history-card .pc-history-header > div {
+  display: flex;
+  align-items: center;
+  gap: 8px !important;
+}
+
+#patient-profile-view .pc-history-header-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background-color: var(--pc-primary-soft, #E8EEFF);
+  color: var(--pc-primary, #2450F5);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+#patient-profile-view .pc-history-heading {
+  font-size: 0.95rem !important;
+  font-weight: 700 !important;
+  color: var(--pc-text, #17233C) !important;
+  letter-spacing: -0.01em;
+}
+
+#patient-profile-view #patient-profile-history-count,
+#patient-profile-view .pc-history-count-badge {
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  padding: 2px 8px !important;
+  border-radius: 9999px !important;
+  background: var(--pc-primary-soft, #E8EEFF) !important;
+  color: var(--pc-primary-hover, #1638C8) !important;
+  border: 1px solid var(--pc-border-strong, #CDD7EA) !important;
+  line-height: 1.25 !important;
+}
+
+/* Listas de definición compactas (Identificación y Propietario) */
+#patient-profile-view dl > dt,
+#patient-profile-view dl > dd {
+  padding: 0.4rem 0;
+  margin: 0;
+  border-bottom: 1px solid var(--pc-surface-muted, #F8FAFD);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+#patient-profile-view dl > dt {
+  color: var(--pc-text-subtle, #98A2B3) !important;
+  font-weight: 400;
+}
+
+#patient-profile-view dl > dd {
+  color: var(--pc-text, #17233C);
+  font-weight: 500;
+}
+
+#patient-profile-view dl > dt:nth-last-child(2),
+#patient-profile-view dl > dd:last-child {
+  border-bottom: 0;
+}
+
+/* Estado vacío compacto de historia clínica */
+#patient-profile-view #patient-profile-history-empty {
+  padding: 2rem 1.5rem;
+  background: var(--pc-surface-muted, #F8FAFD);
+  border: 1px dashed var(--pc-border-strong, #CDD7EA);
+  border-radius: 12px;
+}
+
+/* Línea de tiempo compacta agrupada por fecha */
+#patient-profile-view .pc-history-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
+}
+
+#patient-profile-view .pc-history-day-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+#patient-profile-view .pc-history-day-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--pc-text, #17233C);
+}
+
+#patient-profile-view .pc-history-day-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--pc-primary, #2450F5);
+  box-shadow: 0 0 0 3px #E8EEFF;
+  flex-shrink: 0;
+}
+
+#patient-profile-view .pc-history-day-items {
+  margin-left: 4px;
+  padding-left: 16px;
+  border-left: 2px solid var(--pc-border, #E5EAF4);
+  display: flex;
+  flex-direction: column;
+}
+
+#patient-profile-view .pc-history-timeline-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 1rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid #EEF2F8;
+}
+
+#patient-profile-view .pc-history-timeline-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0.2rem;
+}
+
+#patient-profile-view .pc-history-row-main {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+#patient-profile-view .pc-history-row-reason {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--pc-text, #17233C);
+  line-height: 1.35;
+}
+
+#patient-profile-view .pc-history-row-meta {
+  font-size: 0.78rem;
+  color: #64748B;
+  margin-top: 2px;
+}
+
+#patient-profile-view .pc-history-row-clinical {
+  font-size: 0.78rem;
+  color: #475569;
+  margin-top: 3px;
+}
+
+#patient-profile-view .pc-history-row-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-shrink: 0;
+}
+
+#patient-profile-view .pc-history-status-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+#patient-profile-view .pc-history-status--finalized {
+  background: var(--pc-lime-soft, #EEFFE2);
+  border: 1px solid rgba(40, 122, 18, 0.25);
+  color: var(--pc-lime-text, #287A12);
+}
+
+#patient-profile-view .pc-history-status--active {
+  background: #EFF4FF;
+  border: 1px solid #C7D7FE;
+  color: #1E40AF;
+}
+
+#patient-profile-view .pc-history-status--draft {
+  background: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  color: #334155;
+}
+
+#patient-profile-view .pc-history-view-btn {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--pc-primary, #2450F5) !important;
+  white-space: nowrap;
+}
+
+#patient-profile-view .pc-history-view-btn:hover {
+  color: var(--pc-primary-hover, #1638C8) !important;
+  text-decoration: underline !important;
+}
+
+#patient-profile-view .pc-history-view-btn:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (max-width: 575.98px) {
+  #patient-profile-view .pc-history-row-main {
+    flex-basis: 100%;
+  }
+}
+
+/* Carnet de vacunación compacto */
+#patient-profile-view .pc-vac-next-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 1rem;
+  background: #F3F7FF;
+  border: 1px solid #D3E1FC;
+  border-left: 3px solid var(--pc-primary, #2450F5);
+  border-radius: 10px;
+  padding: 0.65rem 0.9rem;
+}
+
+#patient-profile-view .pc-vac-next-banner--overdue {
+  background: #FFF5F5;
+  border-color: #FECACA;
+  border-left-color: #DC2626;
+}
+
+#patient-profile-view .pc-vac-next-lead {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+#patient-profile-view .pc-vac-next-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--pc-primary-hover, #1638C8);
+}
+
+#patient-profile-view .pc-vac-next-banner--overdue .pc-vac-next-label {
+  color: #B91C1C;
+}
+
+#patient-profile-view .pc-vac-next-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--pc-text, #17233C);
+}
+
+#patient-profile-view .pc-vac-next-date {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--pc-primary-hover, #1638C8);
+  background: #FFFFFF;
+  border: 1px solid #C7D7FE;
+  border-radius: 8px;
+  padding: 0.25rem 0.65rem;
+  white-space: nowrap;
+}
+
+#patient-profile-view .pc-vac-next-banner--overdue .pc-vac-next-date {
+  color: #991B1B;
+  border-color: #FECACA;
+}
+
+#patient-profile-view .pc-vac-list {
+  display: flex;
+  flex-direction: column;
+}
+
+#patient-profile-view .pc-vac-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid #EEF2F8;
+}
+
+#patient-profile-view .pc-vac-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0.2rem;
+}
+
+#patient-profile-view .pc-vac-row-main {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+#patient-profile-view .pc-vac-row-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+}
+
+#patient-profile-view .pc-vac-name {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--pc-text, #17233C);
+}
+
+#patient-profile-view .pc-vac-date {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+#patient-profile-view .pc-vac-tag {
+  font-size: 0.71rem;
+  font-weight: 600;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+#patient-profile-view .pc-vac-tag--external {
+  background: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  color: #334155;
+}
+
+#patient-profile-view .pc-vac-tag--status {
+  background: var(--pc-lime-soft, #EEFFE2);
+  border: 1px solid rgba(40, 122, 18, 0.25);
+  color: var(--pc-lime-text, #287A12);
+}
+
+#patient-profile-view .pc-vac-tag--scheduled {
+  background: #EFF4FF;
+  border: 1px solid #C7D7FE;
+  color: #1E40AF;
+}
+
+#patient-profile-view .pc-vac-tag--corrected {
+  background: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  color: #64748B;
+}
+
+#patient-profile-view .pc-vac-row-meta {
+  font-size: 0.78rem;
+  color: #64748B;
+  margin-top: 3px;
+}
+
+#patient-profile-view .pc-vac-row-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+#patient-profile-view .pc-vac-action-btn {
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0.24rem 0.6rem;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+
+#patient-profile-view .pc-vac-action-btn:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
+  outline-offset: 2px;
+}
+
+#patient-profile-view .pc-vac-empty-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.35rem 0;
+}
+
+/* Modal de vacunación / preventivo refinado */
+.pc-preventive-dialog-shell {
+  display: flex;
+  flex-direction: column;
+  max-height: min(90vh, 780px);
+  overflow: hidden;
+}
+
+.pc-preventive-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.pc-preventive-dialog-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 1rem 1.25rem 1.15rem;
+}
+
+.pc-preventive-section {
+  padding-top: 0.9rem;
+  margin-top: 0.9rem;
+  border-top: 1px solid var(--pc-border, #E5EAF4);
+}
+
+.pc-preventive-section:first-of-type {
+  padding-top: 0;
+  margin-top: 0;
+  border-top: 0;
+}
+
+.pc-preventive-section-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pc-primary-hover, #1638C8);
+  margin-bottom: 0.6rem;
+}
+
+.pc-preventive-inventory-block {
+  background: #F4F7FB;
+  border: 1px solid #DCE5F2 !important;
+  border-radius: 10px;
+  padding: 0.6rem 0.85rem !important;
+}
+
+.pc-preventive-dialog .pc-preventive-inventory-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+  margin-bottom: 0.55rem;
+}
+
+.pc-preventive-dialog .pc-preventive-stock-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.pc-preventive-dialog .pc-preventive-checkbox {
+  margin: 0 !important;
+  width: 1.05rem;
+  height: 1.05rem;
+  flex-shrink: 0;
+  cursor: pointer;
+  background-color: #FFFFFF;
+  border: 1.5px solid #64748B;
+}
+
+.pc-preventive-dialog .pc-preventive-checkbox:checked {
+  background-color: var(--pc-primary, #2450F5);
+  border-color: var(--pc-primary, #2450F5);
+}
+
+.pc-preventive-dialog .pc-preventive-checkbox:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px rgba(36, 80, 245, 0.2);
+}
+
+.pc-preventive-dialog .pc-preventive-checkbox-label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--pc-text, #17233C);
+  cursor: pointer;
+  user-select: none;
+  line-height: 1.25;
+}
+
+.pc-preventive-dialog .pc-preventive-stock-help {
+  font-size: 0.72rem;
+  color: #64748B;
+  line-height: 1.35;
+  margin-top: 0.4rem;
+  margin-bottom: 0;
+}
+
+.pc-treatment-followup-dialog .pc-followup-subtitle {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  margin-top: 0.15rem;
+}
+
+.pc-treatment-followup-dialog .pc-followup-owner-block {
+  background: #F4F7FB;
+  border: 1px solid #DCE5F2 !important;
+  border-radius: 10px;
+  padding: 0.7rem 0.9rem !important;
+}
+
+.pc-treatment-followup-dialog .pc-followup-field-help {
+  font-size: 0.72rem;
+  color: #64748B;
+  line-height: 1.35;
+  margin-top: 0.3rem;
+}
+
+.pc-treatment-detail-dialog .pc-preventive-dialog-body {
+  padding: 0.9rem 1.15rem;
+}
+
+.pc-treatment-detail-dialog .pc-preventive-detail-structured {
+  gap: 0.7rem;
+}
+
+.pc-treatment-detail-dialog .pc-detail-block {
+  padding-top: 0.6rem;
+}
+
+.pc-treatment-detail-dialog .pc-detail-block-title {
+  margin-bottom: 0.4rem;
+}
+
+.pc-treatment-detail-dialog .pc-detail-grid {
+  gap: 0.45rem 0.85rem;
+}
+
+.pc-treatment-detail-dialog .pc-treatment-detail-objective {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--pc-text, #17233C);
+  line-height: 1.4;
+  margin: 0;
+}
+
+.pc-treatment-detail-dialog .pc-treatment-detail-description {
+  font-size: 0.8125rem;
+  color: #475569;
+  line-height: 1.4;
+  margin: 0.3rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.pc-treatment-detail-dialog .pc-treatment-detail-empty {
+  font-size: 0.8rem;
+  color: #64748B;
+  margin: 0;
+}
+
+.pc-treatment-detail-dialog .pc-treatment-detail-item {
+  border: 1px solid var(--pc-border, #E5EAF4);
+  border-radius: 9px;
+  padding: 0.55rem 0.75rem;
+  background: #FFFFFF;
+  font-size: 0.8rem;
+}
+
+.pc-treatment-detail-dialog .pc-treatment-detail-item + .pc-treatment-detail-item {
+  margin-top: 0.45rem;
+}
+
+.pc-treatment-action-dialog--correct {
+  max-width: min(560px, calc(100vw - 24px));
+  width: 100%;
+}
+
+.pc-treatment-action-dialog--suspend,
+.pc-treatment-action-dialog--complete,
+.pc-treatment-action-dialog--cancel {
+  max-width: min(520px, calc(100vw - 24px));
+  width: 100%;
+}
+
+.pc-treatment-action-dialog .pc-dialog-subtitle {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  margin-top: 0.15rem;
+}
+
+.pc-treatment-action-dialog--correct .pc-preventive-dialog-body,
+.pc-treatment-action-dialog--suspend .pc-preventive-dialog-body,
+.pc-treatment-action-dialog--complete .pc-preventive-dialog-body,
+.pc-treatment-action-dialog--cancel .pc-preventive-dialog-body {
+  padding: 0.85rem 1.15rem;
+}
+
+.pc-treatment-action-dialog .pc-action-helper-callout--coral {
+  background: #FFF1F2;
+  border: 1px solid #FECDD3;
+  color: #9F1239 !important;
+  border-radius: 9px;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.8rem;
+  line-height: 1.38;
+  margin-bottom: 0.75rem !important;
+}
+
+.pc-treatment-action-dialog .pc-followup-field-help {
+  font-size: 0.72rem;
+  color: #64748B;
+  line-height: 1.35;
+  margin-top: 0.35rem;
+}
+
+.pc-treatment-action-dialog :is(.pc-btn-modal-cancel, .pc-btn-modal-submit) {
+  min-height: 38px;
+  padding: 0.45rem 0.95rem;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  width: auto;
+}
+
+.pc-treatment-action-dialog .pc-btn-modal-submit:focus-visible,
+.pc-treatment-action-dialog .pc-btn-modal-cancel:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
+  outline-offset: 2px;
+}
+
+#procedure-editor-dialog .pc-procedure-dt-group-label {
+  margin-bottom: 0.3rem;
+}
+
+#procedure-editor-dialog .pc-procedure-sub-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #64748B;
+  margin-bottom: 0.2rem;
+}
+
+#procedure-editor-dialog .pc-procedure-tz-note {
+  font-size: 0.72rem;
+  color: #64748B;
+  margin-top: 0.3rem;
+  margin-bottom: 0;
+}
+
+.pc-procedure-detail-dialog .pc-preventive-dialog-body {
+  padding: 0.9rem 1.15rem;
+}
+
+.pc-procedure-detail-dialog .pc-preventive-detail-structured {
+  gap: 0.75rem;
+}
+
+.pc-procedure-detail-dialog .pc-procedure-detail-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.pc-procedure-detail-dialog .pc-dialog-title {
+  overflow-wrap: anywhere;
+}
+
+.pc-procedure-detail-dialog .pc-procedure-status-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.pc-procedure-detail-dialog .pc-procedure-status--scheduled {
+  background: #EFF4FF;
+  border: 1px solid #C7D7FE;
+  color: #1E40AF;
+}
+
+.pc-procedure-detail-dialog .pc-procedure-status--in-progress {
+  background: #FEF3C7;
+  border: 1px solid #FDE68A;
+  color: #92400E;
+}
+
+.pc-procedure-detail-dialog .pc-procedure-status--completed {
+  background: var(--pc-lime-soft, #EEFFE2);
+  border: 1px solid rgba(40, 122, 18, 0.25);
+  color: var(--pc-lime-text, #287A12);
+}
+
+.pc-procedure-detail-dialog .pc-procedure-status--cancelled {
+  background: #FFF1F2;
+  border: 1px solid #FECDD3;
+  color: #9F1239;
+}
+
+.pc-procedure-detail-dialog .pc-detail-block {
+  padding-top: 0.65rem;
+}
+
+.pc-procedure-detail-dialog .pc-detail-block-title {
+  color: #17233C;
+  margin-bottom: 0.45rem;
+}
+
+.pc-procedure-detail-dialog .pc-detail-grid {
+  gap: 0.5rem 0.9rem;
+}
+
+.pc-procedure-detail-dialog .pc-detail-field-value {
+  overflow-wrap: anywhere;
+}
+
+.pc-procedure-detail-dialog .pc-procedure-detail-item {
+  border: 1px solid var(--pc-border, #E5EAF4);
+  border-radius: 9px;
+  padding: 0.55rem 0.75rem;
+  background: #FFFFFF;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.pc-clinical-note-dialog {
+  max-width: min(520px, calc(100vw - 24px));
+  width: 100%;
+}
+
+.pc-clinical-note-dialog .pc-preventive-dialog-body {
+  padding: 0.9rem 1.15rem;
+}
+
+.pc-clinical-note-dialog .pc-dialog-subtitle {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  margin-top: 0.15rem;
+}
+
+.pc-clinical-note-dialog .pc-clinical-note-immutable-hint {
+  font-size: 0.74rem;
+  color: #64748B;
+  line-height: 1.35;
+  margin-top: 0.45rem;
+}
+
+.pc-treatment-action-dialog .pc-btn-modal-coral {
+  background-color: #D92D47;
+  border-color: #D92D47;
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+.pc-treatment-action-dialog .pc-btn-modal-coral:hover {
+  background-color: #BE123C;
+  border-color: #BE123C;
+  color: #FFFFFF;
+}
+
+.pc-treatment-action-dialog .pc-btn-modal-coral:focus-visible {
+  outline: 2px solid #881337;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px rgba(217, 45, 71, 0.3);
+}
+
+.pc-treatment-action-dialog .pc-action-helper-callout--amber {
+  background: #FEF3C7;
+  border: 1px solid #FDE68A;
+  color: #78350F !important;
+  border-radius: 9px;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.8rem;
+  line-height: 1.38;
+  margin-bottom: 0.75rem !important;
+}
+
+.pc-preventive-dialog-footer {
+  flex-shrink: 0;
+  background: #FFFFFF;
+  border-top: 1px solid var(--pc-border, #E5EAF4);
+  padding: 0.75rem 1.25rem;
+  margin-top: 0 !important;
+}
+
+/* Modal detalle de desparasitación */
+.pc-preventive-detail-dialog {
+  max-width: min(620px, calc(100vw - 24px));
+  width: 100%;
+}
+
+.pc-preventive-detail-subtitle {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--pc-text, #17233C);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.pc-preventive-detail-structured {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.pc-detail-highlights {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+@media (max-width: 575.98px) {
+  .pc-detail-highlights {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pc-detail-highlight-box {
+  background: #F4F7FC;
+  border: 1px solid #D5E1F7;
+  border-radius: 10px;
+  padding: 0.65rem 0.85rem;
+}
+
+.pc-detail-highlight-box--overdue {
+  background: #FFF5F5;
+  border-color: #FECACA;
+}
+
+.pc-detail-highlight-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--pc-primary-hover, #1638C8);
+}
+
+.pc-detail-highlight-box--overdue .pc-detail-highlight-label {
+  color: #B91C1C;
+}
+
+.pc-detail-highlight-value {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--pc-text, #17233C);
+  margin-top: 2px;
+}
+
+.pc-detail-highlight-sub {
+  font-size: 0.74rem;
+  color: #64748B;
+}
+
+.pc-detail-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.pc-detail-block {
+  border-top: 1px solid var(--pc-border, #E5EAF4);
+  padding-top: 0.75rem;
+}
+
+.pc-detail-block-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pc-primary-hover, #1638C8);
+  margin-bottom: 0.5rem;
+}
+
+.pc-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem 0.9rem;
+}
+
+@media (max-width: 575.98px) {
+  .pc-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pc-detail-field {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.pc-detail-field--full {
+  grid-column: 1 / -1;
+}
+
+.pc-detail-field-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #64748B;
+}
+
+.pc-detail-field-value {
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--pc-text, #17233C);
+  overflow-wrap: break-word;
+}
+
+.pc-detail-field-value--muted {
+  color: #64748B;
+  font-style: italic;
+}
+
+@media (max-width: 575.98px) {
+  #patient-profile-view .pc-vac-row-main {
+    flex-basis: 100%;
+  }
+}
+
+#patient-profile-view .pc-history-timeline .pc-history-card {
+  position: relative;
+  background: var(--pc-surface, #ffffff) !important;
+  border: 1px solid var(--pc-border, #E5EAF4) !important;
+  border-radius: var(--pc-radius-md, 12px);
+  padding: 0 !important;
+  margin-bottom: 14px !important;
+  overflow: visible;
+  box-shadow: var(--pc-shadow-card, 0 2px 8px rgba(23, 35, 60, 0.05));
+  transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+#patient-profile-view .pc-history-timeline .pc-history-card:last-child {
+  margin-bottom: 0 !important;
+}
+
+#patient-profile-view .pc-history-timeline .pc-history-card::before {
+  content: "";
+  position: absolute;
+  left: -29px;
+  top: 16px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--pc-surface, #ffffff);
+  border: 2.5px solid var(--pc-primary, #2450F5);
+  box-shadow: 0 0 0 3px var(--pc-surface, #ffffff);
+  z-index: 1;
+}
+
+#patient-profile-view .pc-history-timeline .pc-history-card[data-status="FINALIZADA"]::before {
+  border-color: var(--pc-lime-hover, #73D92C);
+  background: var(--pc-lime-soft, #EEFFE2);
+}
+
+#patient-profile-view .pc-history-timeline .pc-history-card[data-status="BORRADOR"]::before {
+  border-color: var(--pc-warning, #F2A93B);
+  background: var(--pc-warning-soft, #FFF6E4);
+}
+
+#patient-profile-view .pc-history-timeline .pc-history-card:last-child::after {
+  content: "";
+  position: absolute;
+  left: -25px;
+  top: 28px;
+  bottom: -2px;
+  width: 6px;
+  background: var(--pc-surface, #ffffff);
+}
+
+#patient-profile-view .pc-history-timeline .pc-history-card:hover {
+  border-color: var(--pc-border-strong, #CDD7EA) !important;
+  box-shadow: var(--pc-shadow-hover, 0 8px 20px rgba(23, 35, 60, 0.09));
+}
+
+/* Encabezado azul suave de la tarjeta de consulta */
+#patient-profile-view .pc-history-card-header {
+  background-color: var(--pc-primary-subtle, #F3F6FF);
+  border-bottom: 1px solid var(--pc-border, #E5EAF4) !important;
+  border-radius: 11px 11px 0 0;
+  padding: 10px 14px;
+}
+
+#patient-profile-view .pc-history-header-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#patient-profile-view .pc-history-datetime {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+#patient-profile-view .pc-consultation-date {
+  color: var(--pc-text, #17233C) !important;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+#patient-profile-view .pc-consultation-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--pc-text-muted, #667085);
+}
+
+#patient-profile-view .pc-history-header-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 5px;
+  font-size: 0.75rem;
+  color: var(--pc-text-muted, #667085);
+}
+
+#patient-profile-view .pc-history-sub-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#patient-profile-view .pc-folio-subtle {
+  color: var(--pc-text-subtle, #98A2B3) !important;
+  font-size: 0.71rem;
+  font-weight: 500;
+}
+
+#patient-profile-view .pc-history-card-body {
+  padding: 12px 14px;
+}
+
+#patient-profile-view .pc-history-reason-block {
+  margin-bottom: 10px;
+}
+
+#patient-profile-view .pc-history-reason-label {
+  display: block;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--pc-text-muted, #667085);
+  margin-bottom: 2px;
+}
+
+#patient-profile-view .pc-meta-reason-text {
+  display: block;
+  font-size: 0.84375rem;
+  font-weight: 500;
+  color: var(--pc-text, #17233C);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#patient-profile-view .pc-history-card-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 8px 14px 10px;
+  border-top: 1px solid var(--pc-border, #E5EAF4);
+}
+
+#patient-profile-view .pc-view-consultation-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78125rem !important;
+  font-weight: 600 !important;
+  padding: 4px 12px !important;
+  min-height: 30px !important;
+  border-radius: 8px !important;
+  color: #FFFFFF !important;
+  border-color: var(--pc-primary, #2450F5) !important;
+  background-color: var(--pc-primary, #2450F5) !important;
+}
+
+#patient-profile-view .pc-view-consultation-btn:hover {
+  background-color: var(--pc-primary-hover, #1638C8) !important;
+  border-color: var(--pc-primary-hover, #1638C8) !important;
+  color: #FFFFFF !important;
+}
+
+/* Badges semánticos para el estado de la consulta */
+#patient-profile-view .pc-consultation-badge-draft {
+  background-color: var(--pc-warning-soft, #FFF8E6) !important;
+  color: var(--pc-warning-dark, #9A5B00) !important;
+  border: 1px solid rgba(242, 169, 59, 0.35) !important;
+  font-size: 0.71rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 9999px;
+}
+
+#patient-profile-view .pc-consultation-badge-finished {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background-color: var(--pc-lime, #8BEF3D) !important;
+  color: #17233C !important;
+  border: 1px solid var(--pc-lime-hover, #73D92C) !important;
+  font-size: 0.71rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 9999px;
+}
+
+#patient-profile-view .pc-consultation-badge-default {
+  background-color: var(--pc-surface-muted, #F8FAFD) !important;
+  color: var(--pc-text-muted, #667085) !important;
+  border: 1px solid var(--pc-border, #E5EAF4) !important;
+  font-size: 0.71rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 9999px;
+}
+
+/* Secciones ligeras de diagnósticos y prescripciones sin tarjetas grises pesadas */
+#patient-profile-view .pc-history-clinical-summary {
+  background: var(--pc-surface-muted, #F8FAFD) !important;
+  border: 1px solid var(--pc-border, #E5EAF4) !important;
+  border-radius: 8px;
+  padding: 7px 12px !important;
+  color: var(--pc-text-muted, #667085);
+  font-size: 0.78125rem;
+}
+
+#patient-profile-view .pc-history-sub-box {
+  background: transparent !important;
+  border: 0 !important;
+  border-top: 1px solid var(--pc-border, #E5EAF4) !important;
+  border-radius: 0 !important;
+  padding: 10px 2px 0 !important;
+}
+
+#patient-profile-view .pc-history-sub-box h4 {
+  font-size: 0.75rem !important;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pc-primary-hover, #1638C8);
+  margin: 0 0 8px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#patient-profile-view .pc-history-preview-item {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--pc-border, #E5EAF4);
+}
+
+#patient-profile-view .pc-history-preview-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+#patient-profile-view .pc-diag-badge-definitive {
+  background-color: var(--pc-primary-soft, #E8EEFF) !important;
+  color: var(--pc-primary-hover, #1638C8) !important;
+  border: 1px solid var(--pc-border-strong, #CDD7EA) !important;
+  font-weight: 700;
+  font-size: 0.6875rem;
+}
+
+#patient-profile-view .pc-diag-badge-presumptive {
+  background-color: var(--pc-warning-soft, #FFF6E4) !important;
+  color: #9A5B00 !important;
+  border: 1px solid rgba(242, 169, 59, 0.35) !important;
+  font-weight: 700;
+  font-size: 0.6875rem;
+}
+
+#patient-profile-view .pc-med-inline-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+#patient-profile-view .pc-med-inline-icon {
+  color: var(--pc-primary, #2450F5);
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+#patient-profile-view .pc-clinical-section-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--pc-primary-soft, #E8EEFF);
+  color: var(--pc-primary, #2450F5);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
 #patient-profile-view .pc-history-diagnoses,
-#patient-profile-view .pc-history-prescriptions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
-#patient-profile-view .pc-history-sub-box .pc-history-diagnoses > li,
-#patient-profile-view .pc-history-sub-box .pc-history-prescriptions > li { padding: 10px !important; margin: 0 !important; border: 1px solid #e1ece6 !important; border-radius: 10px; background: #ffffffc9; }
-#patient-profile-view #patient-profile-record-meta { font-size: .65rem; overflow-wrap: anywhere; }
-@media (max-width:767.98px) {
-  #patient-profile-view #patient-profile-medical-alerts-banner { grid-template-columns: minmax(0,1fr); }
-  #patient-profile-view .pc-history-diagnoses,
-  #patient-profile-view .pc-history-prescriptions { grid-template-columns: minmax(0,1fr); }
-  #patient-profile-view .pc-patient-profile-hero { min-height: 0; }
+#patient-profile-view .pc-history-prescriptions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
 }
 
+#patient-profile-view .pc-history-preview-item {
+  background: #FFFFFF;
+  border: 1px solid var(--pc-border, #E5EAF4);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: 0;
+}
 
-/* Lectura de diagnósticos y pauta de las recetas sin mezclar etiquetas con el texto. */
-#patient-profile-view .pc-history-sub-box h4 { display: flex; align-items: center; gap: 9px; text-transform: none; letter-spacing: 0; }
-#patient-profile-view .pc-clinical-section-count { display: inline-grid; place-items: center; min-width: 25px; height: 25px; padding: 0 7px; border-radius: 9px; background: #ddefe5; color: #215b43; font: 650 .75rem/1 'Source Sans 3','Segoe UI',sans-serif; }
-#patient-profile-view .pc-history-diagnoses { align-items: start; }
-#patient-profile-view .pc-history-sub-box .pc-history-diagnoses > li { padding: 12px !important; border-radius: 12px; background: #fff; }
-#patient-profile-view .pc-diagnosis-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 9px; }
-#patient-profile-view .pc-diagnosis-meta .badge { margin: 0 !important; padding: .4rem .5rem; font-size: .64rem; line-height: 1.25; }
-#patient-profile-view .pc-diagnosis-description { margin: 0; color: #254e3e; font-size: .86rem; line-height: 1.5; overflow-wrap: anywhere; }
-#patient-profile-view .pc-history-diagnoses > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
-#patient-profile-view .pc-history-prescriptions { align-items: start; }
-#patient-profile-view .pc-history-sub-box .pc-history-prescriptions > li { background: #fff; padding: 14px !important; border-radius: 12px; }
-#patient-profile-view .pc-prescription-medication { color: #124b35; font-size: .91rem; line-height: 1.4; font-weight: 650; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid #e4eee8; overflow-wrap: anywhere; }
-#patient-profile-view .pc-prescription-instructions { display: grid; grid-template-columns: minmax(65px,.8fr) minmax(0,1.4fr); margin: 0; gap: 5px 10px; }
-#patient-profile-view .pc-prescription-instructions > dt,
-#patient-profile-view .pc-prescription-instructions > dd { border: 0; padding: 0; margin: 0; width: auto; font-size: .77rem; line-height: 1.4; }
-#patient-profile-view .pc-prescription-instructions > dt { font-weight: 400; color: #6a8074; }
-#patient-profile-view .pc-prescription-instructions > dd { font-weight: 500; color: #244f3c; overflow-wrap: anywhere; }
+#patient-profile-view .pc-diagnosis-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+#patient-profile-view .pc-diagnosis-description {
+  color: var(--pc-text, #17233C);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  margin: 0;
+  overflow-wrap: break-word;
+  word-break: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+#patient-profile-view .pc-prescription-medication-compact {
+  color: var(--pc-text, #17233C);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+#patient-profile-view .pc-history-more-indicator {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--pc-primary, #2450F5);
+}
+
+#patient-profile-view .pc-history-preview-empty {
+  font-size: 0.78125rem;
+  color: var(--pc-text-muted, #667085) !important;
+}
+
+#patient-profile-view .pc-meta-reason-text {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+/* Botones de paginación accesibles */
+#patient-profile-view .pc-history-page-arrow {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+#patient-profile-view :is(#retry-patient-profile, #patient-profile-history-retry) {
+  min-height: 44px;
+  padding: 8px 16px;
+}
+
+/* Foco visible en controles interactivos */
+#patient-profile-view :is(button, a, input, select):focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   Adaptaciones responsivas
+   ========================================================================== */
+@media (max-width: 991.98px) {
+  #patient-profile-view .pc-profile-main-column {
+    order: 1 !important;
+  }
+  #patient-profile-view .pc-profile-side-column {
+    order: 2 !important;
+  }
+}
+
+@media (max-width: 767.98px) {
+  #patient-profile-view .pc-profile-header-card .card-body {
+    padding: 14px !important;
+  }
+
+  #patient-profile-view .pc-profile-header-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  #patient-profile-view .pc-profile-header-lead {
+    width: 100%;
+    gap: 14px;
+  }
+
+  #patient-profile-view .pc-species-avatar {
+    width: 64px;
+    height: 64px;
+    min-width: 64px;
+    min-height: 64px;
+    border-radius: 12px;
+  }
+
+  #patient-profile-view .pc-species-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  #patient-profile-view #patient-profile-title,
+  #patient-profile-view .pc-patient-title {
+    font-size: 1.2rem !important;
+  }
+
+  #patient-profile-view .pc-profile-actions {
+    width: 100%;
+    justify-content: stretch;
+    gap: 8px;
+  }
+
+  #patient-profile-view .pc-profile-actions .btn {
+    flex: 1 1 calc(50% - 4px);
+    min-height: 38px;
+  }
+
+  #patient-profile-view .pc-history-timeline {
+    margin-left: 10px;
+    padding-left: 16px;
+  }
+
+  #patient-profile-view .pc-history-timeline .pc-history-card::before {
+    left: -23px;
+    top: 16px;
+    width: 10px;
+    height: 10px;
+  }
+
+  #patient-profile-view .pc-history-card-header {
+    flex-direction: column;
+    align-items: flex-start !important;
+  }
+
+  #patient-profile-view .pc-history-header-actions {
+    width: 100%;
+  }
+
+  #patient-profile-view .pc-view-consultation-btn {
+    width: 100%;
+    min-height: 36px !important;
+  }
+}
+
+@media (max-width: 575.98px) {
+  #patient-profile-view .pc-profile-actions .btn {
+    flex: 1 1 100%;
+  }
+}
+
+/* ==========================================================================
+   Fase 6: Expediente integral de 8 pestañas y Resumen clínico
+   ========================================================================== */
+
+#patient-profile-view .pc-profile-nav {
+  position: relative;
+  margin-bottom: 1rem;
+}
+
+#patient-profile-view .pc-profile-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem;
+  background: var(--pc-surface, #ffffff);
+  border: 1px solid var(--pc-border, #E5EAF4);
+  border-radius: 10px;
+}
+
+#patient-profile-view .pc-profile-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #F8FAFD;
+  color: #475569;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+#patient-profile-view .pc-profile-tab-btn svg {
+  flex-shrink: 0;
+  color: #64748B;
+}
+
+#patient-profile-view .pc-profile-tab-btn:hover {
+  background: #EEF3FA;
+  color: var(--pc-text, #17233C);
+}
+
+#patient-profile-view .pc-profile-tab-btn:hover svg {
+  color: var(--pc-text, #17233C);
+}
+
+#patient-profile-view .pc-profile-tab-btn[aria-selected="true"] {
+  background: var(--pc-lime, #8BEF3D);
+  color: var(--pc-text, #17233C);
+  border-color: var(--pc-lime-hover, #73D92C);
+  box-shadow: none;
+}
+
+#patient-profile-view .pc-profile-tab-btn[aria-selected="true"] svg {
+  color: var(--pc-text, #17233C);
+}
+
+#patient-profile-view .pc-profile-tab-btn:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
+  outline-offset: 2px;
+}
+
+#patient-profile-view .pc-profile-tab-select {
+  position: relative;
+  width: 100%;
+}
+
+#patient-profile-view .pc-profile-tab-select-trigger {
+  width: 100%;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.85rem;
+  background: var(--pc-surface, #ffffff);
+  border: 1px solid var(--pc-border, #E5EAF4);
+  border-radius: 10px;
+  color: var(--pc-text, #17233C);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#patient-profile-view .pc-profile-tab-select-trigger:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
+  outline-offset: 2px;
+}
+
+#patient-profile-view .pc-profile-tab-select-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+#patient-profile-view .pc-profile-tab-select-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--pc-primary-hover, #1638C8);
+  flex-shrink: 0;
+}
+
+#patient-profile-view .pc-profile-tab-select-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  list-style: none;
+  margin: 0;
+  padding: 0.35rem;
+  background: #FFFFFF;
+  border: 1px solid #D5E0F2;
+  border-radius: 10px;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+}
+
+#patient-profile-view .pc-profile-tab-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--pc-text, #17233C);
+  cursor: pointer;
+}
+
+#patient-profile-view .pc-profile-tab-option:hover {
+  background: #F4F7FC;
+}
+
+#patient-profile-view .pc-profile-tab-option:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
+  outline-offset: -2px;
+  background: #EFF4FF;
+}
+
+#patient-profile-view .pc-profile-tab-option[aria-selected="true"] {
+  background: var(--pc-lime, #8BEF3D);
+  color: var(--pc-text, #17233C);
+  font-weight: 600;
+}
+
+#patient-profile-view .pc-profile-tab-option[aria-selected="true"] svg {
+  color: var(--pc-text, #17233C);
+}
+
+#patient-profile-view .pc-profile-tab-option-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+#patient-profile-view .pc-profile-tab-option-check {
+  font-weight: 700;
+  color: var(--pc-text, #17233C);
+  flex-shrink: 0;
+}
+
+#patient-profile-view .pc-summary-three-col-grid {
+  display: grid;
+  grid-template-columns: minmax(255px, 0.92fr) minmax(400px, 1.55fr) minmax(275px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+#patient-profile-view .pc-summary-col-left,
+#patient-profile-view .pc-summary-col-center,
+#patient-profile-view .pc-summary-col-right {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+#patient-profile-view .pc-summary-col-left > .card,
+#patient-profile-view .pc-summary-col-center > .card,
+#patient-profile-view .pc-summary-col-right > .card {
+  margin-bottom: 0 !important;
+}
+
+#patient-profile-view .pc-summary-empty-compact {
+  font-size: 0.8125rem;
+  color: #64748B !important;
+  line-height: 1.4;
+}
+
+@media (max-width: 1199.98px) {
+  #patient-profile-view .pc-summary-three-col-grid {
+    grid-template-columns: minmax(250px, 0.9fr) minmax(340px, 1.4fr);
+  }
+  #patient-profile-view .pc-summary-col-right {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+}
+
+@media (max-width: 767.98px) {
+  #patient-profile-view .pc-summary-three-col-grid {
+    grid-template-columns: 1fr;
+  }
+  #patient-profile-view .pc-summary-col-right {
+    grid-column: auto;
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 767.98px) {
+  #patient-profile-view .pc-profile-header-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+  }
+  #patient-profile-view .pc-profile-actions {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  #patient-profile-view .pc-profile-actions .btn {
+    flex: 1 1 140px;
+  }
+  #patient-profile-view .pc-species-avatar {
+    width: 60px;
+    height: 60px;
+    min-width: 60px;
+    min-height: 60px;
+  }
+  #patient-profile-view .pc-species-avatar:has(img) {
+    width: 72px;
+    height: 72px;
+    min-width: 72px;
+    min-height: 72px;
+  }
+}
+
+#patient-profile-view .pc-summary-inline-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+#patient-profile-view .pc-summary-inline-metrics-stack {
+  grid-template-columns: 1fr;
+}
+
+@media (max-width: 575.98px) {
+  #patient-profile-view .pc-summary-inline-metrics {
+    grid-template-columns: 1fr;
+  }
+}
+
+#patient-profile-view .pc-summary-inline-metric {
+  background: var(--pc-surface-muted, #F8FAFD);
+  border: 1px solid var(--pc-border, #E5EAF4);
+  border-radius: 10px;
+  padding: 0.65rem 0.85rem;
+}
+
+#patient-profile-view .pc-agenda-subsection-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pc-primary, #2450F5);
+  margin-bottom: 0.45rem;
+}
+
+#patient-profile-view .pc-summary-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+#patient-profile-view .pc-summary-kpi {
+  background: var(--pc-surface, #ffffff);
+  border: 1px solid var(--pc-border, #E5EAF4);
+  border-radius: 10px;
+  padding: 0.75rem 0.875rem;
+}
+
+#patient-profile-view .pc-summary-kpi-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--pc-text-muted, #667085);
+  margin-bottom: 0.25rem;
+}
+
+#patient-profile-view .pc-summary-kpi-value {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--pc-text, #17233C);
+  line-height: 1.3;
+}
+
+#patient-profile-view .pc-summary-kpi-meta {
+  font-size: 0.75rem;
+  color: var(--pc-text-muted, #667085);
+  margin-top: 0.25rem;
+}
+
+#patient-profile-view .pc-weight-vitals-card .card-body {
+  padding: 0.75rem 1.15rem 0.95rem !important;
+}
+
+#patient-profile-view .pc-weight-chart-wrap {
+  width: 100%;
+  overflow: hidden;
+  margin-bottom: 0.65rem !important;
+}
+
+#patient-profile-view .pc-weight-chart-svg {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+}
+
+@keyframes pcWeightLineDraw {
+  from {
+    stroke-dashoffset: var(--pc-line-len, 600);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes pcWeightAreaFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pcWeightLastDotPop {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.5;
+  }
+  60% {
+    transform: scale(1.22);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+#patient-profile-view .pc-weight-chart-line {
+  stroke-dasharray: var(--pc-line-len, 600);
+  stroke-dashoffset: 0;
+  animation: pcWeightLineDraw 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+#patient-profile-view .pc-weight-chart-area {
+  animation: pcWeightAreaFade 320ms ease-out both;
+}
+
+#patient-profile-view .pc-weight-chart-last-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pcWeightLastDotPop 340ms ease-out 180ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #patient-profile-view .pc-weight-chart-line,
+  #patient-profile-view .pc-weight-chart-area,
+  #patient-profile-view .pc-weight-chart-last-dot {
+    animation: none !important;
+    stroke-dasharray: none !important;
+    opacity: 1 !important;
+  }
+}
+
+#patient-profile-view .pc-weight-summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  background: var(--pc-surface-muted, #F8FAFD);
+  border: 1px solid var(--pc-border, #E5EAF4);
+  border-radius: 10px;
+  padding: 0.6rem 0.85rem;
+  margin-bottom: 0.75rem !important;
+}
+
+#patient-profile-view .pc-weight-current-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+#patient-profile-view .pc-weight-strip-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--pc-text-muted, #64748B);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+#patient-profile-view .pc-weight-strip-value {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--pc-text, #17233C);
+  line-height: 1.15;
+}
+
+#patient-profile-view .pc-weight-strip-date {
+  font-size: 0.75rem;
+  color: #64748B;
+}
+
+#patient-profile-view .pc-weight-delta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  background: #EEF2FA;
+  border: 1px solid #D5E0F5;
+  color: #334155;
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#patient-profile-view .pc-vitals-brief-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+#patient-profile-view .pc-vitals-brief-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+#patient-profile-view .pc-vitals-brief-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--pc-text-muted, #64748B);
+}
+
+#patient-profile-view .pc-vitals-brief-date {
+  font-size: 0.75rem;
+  color: #64748B;
+}
+
+#patient-profile-view .pc-vitals-brief-chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+@media (max-width: 575.98px) {
+  #patient-profile-view .pc-vitals-brief-chips {
+    grid-template-columns: 1fr;
+  }
+}
+
+#patient-profile-view .pc-vital-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--pc-surface-muted, #F8FAFD);
+  border: 1px solid var(--pc-border, #E5EAF4);
+  border-radius: 8px;
+  padding: 0.45rem 0.65rem;
+  min-width: 0;
+}
+
+#patient-profile-view .pc-vital-chip-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #64748B;
+  line-height: 1.2;
+}
+
+#patient-profile-view .pc-vital-chip-value {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--pc-text, #17233C);
+  line-height: 1.25;
+}
+
+#patient-profile-view .pc-vitals-history-details {
+  border-top: 1px solid var(--pc-border, #E5EAF4);
+  padding-top: 0.55rem;
+  margin-top: 0.7rem !important;
+}
+
+#patient-profile-view .pc-vitals-history-summary {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--pc-primary, #2450F5);
+  cursor: pointer;
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+
+#patient-profile-view .pc-vitals-history-summary:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
+  outline-offset: 2px;
+}
+
+#patient-profile-view .pc-vitals-history-summary::-webkit-details-marker {
+  display: none;
+}
+
+#patient-profile-view .pc-vitals-history-summary::before {
+  content: "▸";
+  font-size: 0.75rem;
+  line-height: 1;
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+
+#patient-profile-view .pc-vitals-history-details[open] > .pc-vitals-history-summary::before {
+  transform: rotate(90deg);
+}
+
+#patient-profile-view .pc-summary-consultations-card .card-body {
+  padding: 0.45rem 1.15rem 0.65rem !important;
+  background: var(--pc-surface, #ffffff);
+}
+
+#patient-profile-view .pc-summary-link-btn {
+  font-size: 0.8125rem;
+  color: var(--pc-primary, #2450F5) !important;
+}
+
+#patient-profile-view .pc-summary-link-btn:hover {
+  color: var(--pc-primary-hover, #1638C8) !important;
+  text-decoration: underline !important;
+}
+
+#patient-profile-view .pc-summary-consult-list {
+  display: flex;
+  flex-direction: column;
+}
+
+#patient-profile-view .pc-summary-consult-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--pc-border, #E5EAF4);
+  background: transparent;
+}
+
+#patient-profile-view .pc-summary-consult-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0.35rem;
+}
+
+#patient-profile-view .pc-summary-consult-main {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+#patient-profile-view .pc-summary-consult-reason {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--pc-text, #17233C);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+#patient-profile-view .pc-summary-consult-date {
+  font-size: 0.75rem;
+  color: #64748B;
+  margin-top: 2px;
+}
+
+#patient-profile-view .pc-summary-consult-status {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+#patient-profile-view .pc-summary-consult-status--draft {
+  background: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  color: #334155;
+}
+
+#patient-profile-view .pc-summary-consult-status--finalized {
+  background: var(--pc-lime-soft, #EEFFE2);
+  border: 1px solid rgba(40, 122, 18, 0.25);
+  color: var(--pc-lime-text, #287A12);
+}
+
+#patient-profile-view .pc-summary-empty-inline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  color: #64748B !important;
+}
+
+@media (max-width: 575.98px) {
+  #patient-profile-view .pc-summary-consult-main {
+    flex-basis: 100%;
+  }
+}
+
+#patient-profile-view .pc-allergies-card .card-body {
+  padding: 0.45rem 1.15rem 0.65rem !important;
+  background: var(--pc-surface, #ffffff);
+}
+
+#patient-profile-view .pc-allergy-add-btn {
+  background-color: var(--pc-primary, #2450F5) !important;
+  border-color: var(--pc-primary, #2450F5) !important;
+  color: #FFFFFF !important;
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 0.32rem 0.75rem;
+  border-radius: 8px;
+}
+
+#patient-profile-view .pc-profile-header-add-btn {
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 0.32rem 0.75rem;
+  border-radius: 8px;
+}
+
+#patient-profile-view .pc-allergy-add-btn:hover {
+  background-color: var(--pc-primary-hover, #1638C8) !important;
+  border-color: var(--pc-primary-hover, #1638C8) !important;
+}
+
+#patient-profile-view .pc-allergy-item {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--pc-border, #E5EAF4);
+  border-radius: 0;
+  padding: 0.7rem 0;
+}
+
+#patient-profile-view .pc-allergy-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0.3rem;
+}
+
+#patient-profile-view .pc-allergy-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+}
+
+#patient-profile-view .pc-allergy-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.5rem;
+  min-width: 0;
+}
+
+#patient-profile-view .pc-allergy-name {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--pc-text, #17233C);
+}
+
+#patient-profile-view .pc-allergy-meta-inline {
+  font-size: 0.8125rem;
+  color: #475569;
+  font-weight: 500;
+}
+
+#patient-profile-view .pc-allergy-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+#patient-profile-view .pc-allergy-pill--coral {
+  background: #FFF1F2;
+  border: 1px solid #FECDD3;
+  color: #9F1239;
+}
+
+#patient-profile-view .pc-allergy-pill--resolved {
+  background: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  color: #334155;
+}
+
+#patient-profile-view .pc-allergy-pill--neutral {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  color: #64748B;
+}
+
+#patient-profile-view .pc-allergy-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-top: 0.35rem;
+}
+
+#patient-profile-view .pc-allergy-detail-line {
+  font-size: 0.8125rem;
+  color: #334155;
+  line-height: 1.4;
+}
+
+#patient-profile-view .pc-allergy-detail-label {
+  font-weight: 600;
+  color: var(--pc-text, #17233C);
+}
+
+#patient-profile-view .pc-allergy-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.5rem;
+}
+
+#patient-profile-view .pc-allergy-meta {
+  font-size: 0.75rem;
+  color: #64748B;
+}
+
+#patient-profile-view .pc-allergy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+#patient-profile-view .pc-allergy-btn {
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0.24rem 0.6rem;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+
+#patient-profile-view .pc-allergy-btn-secondary {
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  color: #334155;
+}
+
+#patient-profile-view .pc-allergy-btn-secondary:hover {
+  background: #F8FAFC;
+  border-color: #94A3B8;
+  color: #17233C;
+}
+
+#patient-profile-view .pc-allergy-btn-resolve {
+  background: #F8FAFC;
+  border: 1px solid #CBD5E1;
+  color: #1E293B;
+}
+
+#patient-profile-view .pc-allergy-btn-resolve:hover {
+  background: #EEF2F7;
+  border-color: #94A3B8;
+  color: #0F172A;
+}
+
+#patient-profile-view .pc-allergy-discard-wrap {
+  display: inline-flex;
+  padding-left: 0.5rem;
+  margin-left: 0.2rem;
+  border-left: 1px solid #E2E8F0;
+}
+
+#patient-profile-view .pc-allergy-btn-discard {
+  background: #FFFFFF;
+  border: 1px solid #F3D1C8;
+  color: #9A3412;
+}
+
+#patient-profile-view .pc-allergy-btn-discard:hover {
+  background: #FFF7ED;
+  border-color: #FDBA74;
+  color: #7C2D12;
+}
+
+@media (max-width: 575.98px) {
+  #patient-profile-view .pc-allergy-discard-wrap {
+    padding-left: 0;
+    margin-left: 0;
+    border-left: 0;
+  }
+}
+
+#patient-profile-view .pc-summary-card-subtitle {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #64748B;
+}
+
+#patient-profile-view .pc-summary-action-card .card-body {
+  padding: 0.45rem 1rem 0.65rem !important;
+  background: var(--pc-surface, #ffffff);
+}
+
+#patient-profile-view .pc-summary-action-list {
+  display: flex;
+  flex-direction: column;
+}
+
+#patient-profile-view .pc-summary-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.35rem 0.65rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--pc-border, #E5EAF4);
+}
+
+#patient-profile-view .pc-summary-action-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0.3rem;
+}
+
+#patient-profile-view .pc-summary-action-row--next {
+  border-left: 3px solid var(--pc-primary, #2450F5);
+  padding-left: 0.65rem;
+  margin-left: -0.65rem;
+}
+
+#patient-profile-view .pc-summary-action-main {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+#patient-profile-view .pc-summary-action-primary {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--pc-text, #17233C);
+  line-height: 1.3;
+}
+
+#patient-profile-view .pc-summary-action-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--pc-text, #17233C);
+  line-height: 1.35;
+  margin-top: 2px;
+}
+
+#patient-profile-view .pc-summary-action-secondary {
+  font-size: 0.75rem;
+  color: #64748B;
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+#patient-profile-view .pc-summary-action-status {
+  flex-shrink: 0;
+  font-size: 0.71rem;
+  font-weight: 600;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+#patient-profile-view .pc-summary-action-status--scheduled {
+  background: #EFF4FF;
+  border: 1px solid #C7D7FE;
+  color: #1E40AF;
+}
+
+#patient-profile-view .pc-summary-action-status--waiting {
+  background: #FEF3C7;
+  border: 1px solid #FDE68A;
+  color: #92400E;
+}
+
+#patient-profile-view .pc-summary-action-status--active {
+  background: var(--pc-lime-soft, #EEFFE2);
+  border: 1px solid rgba(40, 122, 18, 0.25);
+  color: var(--pc-lime-text, #287A12);
+}
+
+#patient-profile-view .pc-summary-action-status--pending {
+  background: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  color: #334155;
+}
+
+#patient-profile-view .pc-summary-action-status--overdue {
+  background: #FFF1F2;
+  border: 1px solid #FECDD3;
+  color: #9F1239;
+}
+
+@media (max-width: 575.98px) {
+  #patient-profile-view .pc-summary-action-main {
+    flex-basis: 100%;
+  }
+}
+
+/* =========================================================================
+   Pestaña Tratamientos longitudinales
+   ========================================================================= */
+#patient-profile-view #patient-profile-treatments-card .pc-treatments-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1.25rem;
+  padding: 0.65rem 1.25rem;
+  background: #F8FAFC;
+  border-bottom: 1px solid var(--pc-border, #E5EAF4);
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatments-filter-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatments-filter-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 0;
+  white-space: nowrap;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatments-filter-field .form-select,
+#patient-profile-view #patient-profile-treatments-card .pc-treatments-filter-field .pc-select-wrap {
+  min-width: 175px;
+  width: auto;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatments-kpis-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatments-kpis-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatments-kpis-row .pc-kpi-card {
+  min-height: 70px;
+  cursor: default;
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#patient-tab-panel-tratamientos:not([hidden]) #patient-profile-treatments-card .pc-treatments-kpis-row .pc-kpi-card {
+  animation: pcAgendaKpiEnter 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+#patient-tab-panel-tratamientos:not([hidden]) #patient-profile-treatments-card .pc-treatments-kpis-row .pc-kpi-card:nth-of-type(1) { animation-delay: 0ms; }
+#patient-tab-panel-tratamientos:not([hidden]) #patient-profile-treatments-card .pc-treatments-kpis-row .pc-kpi-card:nth-of-type(2) { animation-delay: 40ms; }
+#patient-tab-panel-tratamientos:not([hidden]) #patient-profile-treatments-card .pc-treatments-kpis-row .pc-kpi-card:nth-of-type(3) { animation-delay: 80ms; }
+#patient-tab-panel-tratamientos:not([hidden]) #patient-profile-treatments-card .pc-treatments-kpis-row .pc-kpi-card:nth-of-type(4) { animation-delay: 120ms; }
+#patient-tab-panel-tratamientos:not([hidden]) #patient-profile-treatments-card .pc-treatments-kpis-row .pc-kpi-card:nth-of-type(5) { animation-delay: 160ms; }
+
+@media (hover: hover) and (pointer: fine) {
+  #patient-profile-view #patient-profile-treatments-card .pc-treatments-kpis-row .pc-kpi-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 14px rgba(17, 28, 56, 0.08) !important;
+  }
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatments-kpis-row .pc-kpi-card-value {
+  display: inline-block;
+  min-width: 2.2ch;
+  min-height: 1.25em;
+  line-height: 1.25;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatments-kpis-row .pc-kpi-card-value.is-kpi-loading {
+  color: transparent !important;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    rgba(148, 163, 184, 0.18) 25%,
+    rgba(148, 163, 184, 0.34) 50%,
+    rgba(148, 163, 184, 0.18) 75%
+  );
+  background-size: 200% 100%;
+  animation: pcAgendaKpiShimmer 1.4s ease-in-out infinite;
+  user-select: none;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatments-kpis-row .pc-kpi-card-value.is-kpi-reveal {
+  animation: pcAgendaKpiValueReveal 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #patient-tab-panel-tratamientos:not([hidden]) #patient-profile-treatments-card .pc-treatments-kpis-row .pc-kpi-card,
+  #patient-profile-view #patient-profile-treatments-card .pc-treatments-kpis-row .pc-kpi-card-value.is-kpi-reveal {
+    animation: none !important;
+  }
+  #patient-profile-view #patient-profile-treatments-card .pc-treatments-kpis-row .pc-kpi-card {
+    transition: none;
+  }
+  #patient-profile-view #patient-profile-treatments-card .pc-treatments-kpis-row .pc-kpi-card:hover {
+    transform: none;
+  }
+  #patient-profile-view #patient-profile-treatments-card .pc-treatments-kpis-row .pc-kpi-card-value.is-kpi-loading {
+    animation: none;
+    background: rgba(148, 163, 184, 0.22);
+  }
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatments-kpis-row .pc-kpi-card-label {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-kpi-card--slate {
+  --pc-kpi-bg: linear-gradient(135deg, #EEF2F7 0%, #F7F9FC 100%);
+  --pc-kpi-border: #CBD5E1;
+  --pc-kpi-text: #1E293B;
+  --pc-kpi-label: #475569;
+  --pc-kpi-icon-bg: rgba(71, 85, 105, 0.11);
+  --pc-kpi-icon-color: #475569;
+  --pc-kpi-circle-bg: rgba(71, 85, 105, 0.08);
+}
+
+@media (max-width: 1199.98px) {
+  #patient-profile-view #patient-profile-treatments-card .pc-treatments-kpis-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 575.98px) {
+  #patient-profile-view #patient-profile-treatments-card .pc-treatments-kpis-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatments-kpi-scope {
+  font-size: 0.74rem;
+  color: #64748B;
+  margin: 0;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatments-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatments-section-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid #EDF2F7;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatments-section-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #475569;
+  margin: 0;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatments-section-count {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #475569;
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-card {
+  background: #FFFFFF;
+  border: 1px solid #DCE3F0;
+  border-radius: 12px;
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.65rem 1rem;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-title-wrap {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-name {
+  font-size: 0.975rem;
+  font-weight: 700;
+  color: #17233C;
+  margin: 0;
+  line-height: 1.35;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-objective {
+  font-size: 0.855rem;
+  color: #334155;
+  margin: 0.25rem 0 0;
+  line-height: 1.4;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-status-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-status--active {
+  background: var(--pc-lime-soft, #EEFFE2);
+  border: 1px solid rgba(40, 122, 18, 0.25);
+  color: var(--pc-lime-text, #287A12);
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-status--suspended {
+  background: #FEF3C7;
+  border: 1px solid #FDE68A;
+  color: #92400E;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-status--planned {
+  background: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  color: #334155;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-status--completed {
+  background: #EFF4FF;
+  border: 1px solid #C7D7FE;
+  color: #1E40AF;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-status--cancelled {
+  background: #FFF1F2;
+  border: 1px solid #FECDD3;
+  color: #9F1239;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-chip {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #475569;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 999px;
+  padding: 0.15rem 0.5rem;
+  white-space: nowrap;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.15rem;
+  font-size: 0.78rem;
+  color: #64748B;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-next-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+  background: #EFF4FF;
+  border: 1px solid #C7D7FE;
+  border-radius: 10px;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8rem;
+  color: #1E3A8A;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-next-control-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-next-control-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #1E40AF;
+  background: #FFFFFF;
+  border: 1px solid #BFDBFE;
+  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-primary-btn,
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-detail-link,
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-more-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25;
+  min-height: 32px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-primary-btn {
+  background: var(--pc-primary-soft, #E8EEFF);
+  border: 1px solid rgba(36, 80, 245, 0.22);
+  color: var(--pc-primary-hover, #1638C8);
+  padding: 0.35rem 0.75rem;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-primary-btn:hover {
+  background: #DCE6FF;
+  border-color: rgba(36, 80, 245, 0.38);
+  color: #1230A8;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-detail-link {
+  color: #2B52D8;
+  text-decoration: none;
+  padding: 0.35rem 0.6rem;
+  background: transparent;
+  border: 1px solid transparent;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-detail-link:hover {
+  color: var(--pc-primary-hover, #1638C8);
+  background: rgba(36, 80, 245, 0.06);
+  text-decoration: underline;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-more-trigger {
+  gap: 0.35rem;
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  color: #1E293B;
+  padding: 0.35rem 0.7rem;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-more-trigger:hover,
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-more-trigger[aria-expanded="true"] {
+  background: #F8FAFC;
+  border-color: #94A3B8;
+  color: #0F172A;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-primary-btn:focus-visible,
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-detail-link:focus-visible,
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-more-trigger:focus-visible,
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-more-item:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
+  outline-offset: 2px;
+}
+
+#patient-profile-view #patient-profile-treatments-card {
+  overflow: visible;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-history-header {
+  border-top-left-radius: 14px;
+  border-top-right-radius: 14px;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-more-wrap {
+  position: relative;
+  z-index: 5;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-more-wrap:has([aria-expanded="true"]) {
+  z-index: 45;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-more-menu {
+  position: absolute;
+  right: 0;
+  left: auto;
+  top: calc(100% + 6px);
+  min-width: 220px;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 24px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
+  padding: 0.35rem;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-more-menu.pc-treatment-more-menu--drop-up {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-more-menu.pc-treatment-more-menu--align-left {
+  left: 0;
+  right: auto;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-more-menu[hidden] {
+  display: none;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-more-divider {
+  height: 1px;
+  background: #E2E8F0;
+  margin: 0.25rem 0.4rem;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-more-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #1E293B;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-more-item svg {
+  flex-shrink: 0;
+  color: #64748B;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-more-item:hover {
+  background: #EFF4FF;
+  color: var(--pc-primary-hover, #1638C8);
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-more-item:hover svg {
+  color: var(--pc-primary, #2450F5);
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-more-item--danger {
+  color: #B91C1C;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-more-item--danger svg {
+  color: #DC2626;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-more-item--danger:hover {
+  background: #FFF1F2;
+  color: #9F1239;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-more-item--danger:hover svg {
+  color: #9F1239;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-history-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.7rem 0.95rem;
+  background: #FAFBFD;
+  border: 1px solid #E5EAF4;
+  border-radius: 10px;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-history-main {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-history-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-history-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #1E293B;
+  margin: 0;
+}
+
+#patient-profile-view #patient-profile-treatments-card .pc-treatment-history-meta {
+  font-size: 0.76rem;
+  color: #64748B;
+  margin-top: 0.2rem;
+}
+
+@media (max-width: 575.98px) {
+  #patient-profile-view #patient-profile-treatments-card .pc-treatments-filter-bar {
+    padding: 0.65rem 0.9rem;
+  }
+
+  #patient-profile-view #patient-profile-treatments-card .pc-treatments-filter-field {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+
+  #patient-profile-view #patient-profile-treatments-card .pc-treatments-filter-field .form-select,
+  #patient-profile-view #patient-profile-treatments-card .pc-treatments-filter-field .pc-select-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  #patient-profile-view #patient-profile-treatments-card .pc-treatment-card-top,
+  #patient-profile-view #patient-profile-treatments-card .pc-treatment-history-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  #patient-profile-view #patient-profile-treatments-card .pc-treatment-title-wrap,
+  #patient-profile-view #patient-profile-treatments-card .pc-treatment-history-main {
+    flex: 0 1 auto;
+  }
+
+  #patient-profile-view #patient-profile-treatments-card .pc-treatment-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  #patient-profile-view #patient-profile-treatments-card .pc-treatment-more-menu {
+    left: 0;
+    right: auto;
+  }
+}
+
+/* =========================================================================
+   Pestaña Procedimientos clínicos y cirugías
+   ========================================================================= */
+#patient-profile-view #patient-profile-procedures-card {
+  overflow: visible;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-history-header {
+  border-top-left-radius: 14px;
+  border-top-right-radius: 14px;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-history-header > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px !important;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedures-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1.25rem;
+  padding: 0.65rem 1.25rem;
+  background: #F8FAFC;
+  border-bottom: 1px solid var(--pc-border, #E5EAF4);
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedures-filter-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedures-filter-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 0;
+  white-space: nowrap;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedures-filter-field .form-select,
+#patient-profile-view #patient-profile-procedures-card .pc-procedures-filter-field .pc-select-wrap {
+  min-width: 185px;
+  width: auto;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedures-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedures-section-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid #EDF2F7;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedures-section-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #475569;
+  margin: 0;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedures-section-count {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #475569;
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedure-card {
+  background: #FFFFFF;
+  border: 1px solid #DCE3F0;
+  border-radius: 12px;
+  padding: 0.95rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedure-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.65rem 1rem;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedure-main {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedure-name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedure-name {
+  font-size: 0.975rem;
+  font-weight: 700;
+  color: #17233C;
+  margin: 0;
+  line-height: 1.35;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedure-status-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedure-status--scheduled {
+  background: #EFF4FF;
+  border: 1px solid #C7D7FE;
+  color: #1E40AF;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedure-status--in-progress {
+  background: #FEF3C7;
+  border: 1px solid #FDE68A;
+  color: #92400E;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedure-status--completed {
+  background: var(--pc-lime-soft, #EEFFE2);
+  border: 1px solid rgba(40, 122, 18, 0.25);
+  color: var(--pc-lime-text, #287A12);
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedure-status--cancelled {
+  background: #FFF1F2;
+  border: 1px solid #FECDD3;
+  color: #9F1239;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedure-date {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #1E293B;
+  margin-top: 0.25rem;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedure-meta {
+  font-size: 0.79rem;
+  color: #64748B;
+  line-height: 1.45;
+  margin-top: 0.2rem;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedure-followup-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #334155;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 6px;
+  padding: 0.15rem 0.5rem;
+  margin-top: 0.35rem;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedure-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedure-context-btn,
+#patient-profile-view #patient-profile-procedures-card .pc-procedure-detail-link,
+#patient-profile-view #patient-profile-procedures-card .pc-treatment-more-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25;
+  min-height: 32px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedure-context-btn {
+  background: var(--pc-primary-soft, #E8EEFF);
+  border: 1px solid rgba(36, 80, 245, 0.22);
+  color: var(--pc-primary-hover, #1638C8);
+  padding: 0.35rem 0.75rem;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedure-context-btn:hover {
+  background: #DCE6FF;
+  border-color: rgba(36, 80, 245, 0.38);
+  color: #1230A8;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedure-detail-link {
+  color: #2B52D8;
+  text-decoration: none;
+  padding: 0.35rem 0.6rem;
+  background: transparent;
+  border: 1px solid transparent;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedure-detail-link:hover {
+  color: var(--pc-primary-hover, #1638C8);
+  background: rgba(36, 80, 245, 0.06);
+  text-decoration: underline;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-treatment-more-trigger {
+  gap: 0.35rem;
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  color: #1E293B;
+  padding: 0.35rem 0.7rem;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-treatment-more-trigger:hover,
+#patient-profile-view #patient-profile-procedures-card .pc-treatment-more-trigger[aria-expanded="true"] {
+  background: #F8FAFC;
+  border-color: #94A3B8;
+  color: #0F172A;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-procedure-context-btn:focus-visible,
+#patient-profile-view #patient-profile-procedures-card .pc-procedure-detail-link:focus-visible,
+#patient-profile-view #patient-profile-procedures-card .pc-treatment-more-trigger:focus-visible,
+#patient-profile-view #patient-profile-procedures-card .pc-treatment-more-item:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
+  outline-offset: 2px;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-treatment-more-wrap {
+  position: relative;
+  z-index: 5;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-treatment-more-wrap:has([aria-expanded="true"]) {
+  z-index: 45;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-treatment-more-menu {
+  position: absolute;
+  right: 0;
+  left: auto;
+  top: calc(100% + 6px);
+  min-width: 220px;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 24px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
+  padding: 0.35rem;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-treatment-more-menu.pc-treatment-more-menu--drop-up {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-treatment-more-menu.pc-treatment-more-menu--align-left {
+  left: 0;
+  right: auto;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-treatment-more-menu[hidden] {
+  display: none;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-treatment-more-divider {
+  height: 1px;
+  background: #E2E8F0;
+  margin: 0.25rem 0.4rem;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-treatment-more-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #1E293B;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-treatment-more-item svg {
+  flex-shrink: 0;
+  color: #64748B;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-treatment-more-item:hover {
+  background: #EFF4FF;
+  color: var(--pc-primary-hover, #1638C8);
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-treatment-more-item:hover svg {
+  color: var(--pc-primary, #2450F5);
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-treatment-more-item--danger {
+  color: #B91C1C;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-treatment-more-item--danger svg {
+  color: #DC2626;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-treatment-more-item--danger:hover {
+  background: #FFF1F2;
+  color: #9F1239;
+}
+
+#patient-profile-view #patient-profile-procedures-card .pc-treatment-more-item--danger:hover svg {
+  color: #9F1239;
+}
+
+@media (max-width: 575.98px) {
+  #patient-profile-view #patient-profile-procedures-card .pc-procedures-filter-bar {
+    padding: 0.65rem 0.9rem;
+  }
+
+  #patient-profile-view #patient-profile-procedures-card .pc-procedures-filter-field {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+
+  #patient-profile-view #patient-profile-procedures-card .pc-procedures-filter-field .form-select,
+  #patient-profile-view #patient-profile-procedures-card .pc-procedures-filter-field .pc-select-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  #patient-profile-view #patient-profile-procedures-card .pc-procedure-card-top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  #patient-profile-view #patient-profile-procedures-card .pc-procedure-main {
+    flex: 0 1 auto;
+  }
+
+  #patient-profile-view #patient-profile-procedures-card .pc-procedure-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+/* =========================================================================
+   Pestaña Documentos clínicos
+   ========================================================================= */
+#patient-profile-view #patient-profile-documents-card .pc-doc-header-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-left: auto;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-doc-filter-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-doc-filter-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 0;
+  white-space: nowrap;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-doc-filter-field .form-select,
+#patient-profile-view #patient-profile-documents-card .pc-doc-filter-field .pc-select-wrap {
+  min-width: 175px;
+  width: auto;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-doc-disabled-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  background: #F4F7FB;
+  border: 1px solid #DCE5F2;
+  border-radius: 10px;
+  padding: 0.6rem 0.85rem;
+  font-size: 0.8125rem;
+  color: #334155;
+  line-height: 1.4;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-doc-disabled-notice[hidden] {
+  display: none;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-doc-upload-placeholder {
+  display: inline-block;
+  width: 146px;
+  height: 32px;
+  border-radius: 8px;
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  flex-shrink: 0;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-doc-upload-placeholder[hidden] {
+  display: none;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-doc-disabled-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #475569;
+  flex-shrink: 0;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-profile-empty-line,
+#patient-profile-view #patient-profile-notes-card .pc-profile-empty-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-profile-empty-line[hidden],
+#patient-profile-view #patient-profile-notes-card .pc-profile-empty-line[hidden] {
+  display: none;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-doc-empty-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #F1F5F9;
+  color: #64748B;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-doc-empty-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.65rem;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-doc-reset-filter-btn {
+  padding: 0.1rem 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--pc-primary, #2450F5);
+  text-decoration: none;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-doc-reset-filter-btn:hover {
+  text-decoration: underline;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-doc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  padding: 0.75rem 0.95rem;
+  background: #FFFFFF;
+  border: 1px solid #DCE3F0;
+  border-radius: 10px;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-doc-row-lead {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-doc-row-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--pc-primary-soft, #E8EEFF);
+  color: var(--pc-primary, #2450F5);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-doc-row-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-doc-row-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #17233C;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-doc-row-meta {
+  font-size: 0.78rem;
+  color: #64748B;
+  margin-top: 0.15rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-doc-download-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 32px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #1E293B;
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-doc-download-btn:hover {
+  background: #F8FAFC;
+  border-color: #94A3B8;
+  color: #0F172A;
+}
+
+#patient-profile-view #patient-profile-documents-card .pc-doc-download-btn:focus-visible,
+#patient-profile-view #patient-profile-documents-card .pc-doc-reset-filter-btn:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
+  outline-offset: 2px;
+}
+
+@media (max-width: 575.98px) {
+  #patient-profile-view #patient-profile-documents-card .pc-doc-header-controls {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  #patient-profile-view #patient-profile-documents-card .pc-doc-filter-field {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+
+  #patient-profile-view #patient-profile-documents-card .pc-doc-filter-field .form-select,
+  #patient-profile-view #patient-profile-documents-card .pc-doc-filter-field .pc-select-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  #patient-profile-view #patient-profile-documents-card .pc-doc-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  #patient-profile-view #patient-profile-documents-card .pc-doc-row-lead {
+    flex: 0 1 auto;
+  }
+
+  #patient-profile-view #patient-profile-documents-card .pc-doc-download-btn {
+    align-self: flex-start;
+  }
+}
+
+/* =========================================================================
+   Pestaña Notas clínicas (bitácora compacta)
+   ========================================================================= */
+#patient-profile-view #patient-profile-notes-card .pc-history-header {
+  padding: 9px 18px !important;
+}
+
+#patient-profile-view #patient-profile-notes-card .pc-history-header > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#patient-profile-view #patient-profile-notes-card .card-body {
+  padding: 0.85rem 1.25rem 1.15rem !important;
+}
+
+#patient-profile-view #patient-profile-notes-card .pc-note-header-controls {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+#patient-profile-view #patient-profile-notes-card .pc-note-header-controls .form-select,
+#patient-profile-view #patient-profile-notes-card .pc-note-header-controls .pc-select-wrap {
+  min-width: 156px;
+  width: auto;
+}
+
+#patient-profile-view #patient-profile-notes-card .pc-note-header-controls .pc-control-trigger,
+#patient-profile-view #patient-profile-notes-card #patient-note-add-button {
+  height: 32px;
+  min-height: 32px;
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+#patient-profile-view #patient-profile-notes-card #patient-note-add-button {
+  width: auto;
+  flex-shrink: 0;
+  padding-left: 13px !important;
+  padding-right: 13px !important;
+  gap: 6px;
+}
+
+#patient-profile-view #patient-profile-notes-card .pc-doc-empty-state {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.65rem 0.25rem;
+  color: #64748B;
+  font-size: 0.85rem;
+}
+
+#patient-profile-view #patient-profile-notes-card .pc-doc-empty-state[hidden] {
+  display: none;
+}
+
+#patient-profile-view #patient-profile-notes-card .pc-doc-empty-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #F1F5F9;
+  color: #64748B;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+#patient-profile-view #patient-profile-notes-card .pc-doc-empty-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.65rem;
+}
+
+#patient-profile-view #patient-profile-notes-card .pc-doc-reset-filter-btn {
+  padding: 0.1rem 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--pc-primary, #2450F5);
+  text-decoration: none;
+}
+
+#patient-profile-view #patient-profile-notes-card .pc-notes-log {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+#patient-profile-view #patient-profile-notes-card .pc-notes-log[hidden] {
+  display: none;
+}
+
+#patient-profile-view #patient-profile-notes-card .pc-notes-day-group {
+  display: flex;
+  flex-direction: column;
+}
+
+#patient-profile-view #patient-profile-notes-card .pc-notes-day-header {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #475569;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+#patient-profile-view #patient-profile-notes-card .pc-note-entry {
+  padding: 0.8rem 0.15rem;
+  border-bottom: 1px solid #EDF2F7;
+  background: #FFFFFF;
+}
+
+#patient-profile-view #patient-profile-notes-card .pc-note-entry:last-child {
+  border-bottom: 0;
+  padding-bottom: 0.15rem;
+}
+
+#patient-profile-view #patient-profile-notes-card .pc-note-content {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: #17233C;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+#patient-profile-view #patient-profile-notes-card .pc-note-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.65rem;
+  margin-top: 0.45rem;
+}
+
+#patient-profile-view #patient-profile-notes-card .pc-note-type-pill {
+  font-size: 0.71rem;
+  font-weight: 600;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+#patient-profile-view #patient-profile-notes-card .pc-note-type--evolucion {
+  background: #EFF4FF;
+  border: 1px solid #C7D7FE;
+  color: #1E40AF;
+}
+
+#patient-profile-view #patient-profile-notes-card .pc-note-type--postoperatorio {
+  background: #FEF3C7;
+  border: 1px solid #FDE68A;
+  color: #92400E;
+}
+
+#patient-profile-view #patient-profile-notes-card .pc-note-type--administrativa {
+  background: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  color: #334155;
+}
+
+#patient-profile-view #patient-profile-notes-card .pc-note-meta-text {
+  font-size: 0.77rem;
+  color: #64748B;
+  line-height: 1.35;
+}
+
+@media (max-width: 575.98px) {
+  #patient-profile-view #patient-profile-notes-card .pc-history-header {
+    padding: 9px 14px !important;
+  }
+
+  #patient-profile-view #patient-profile-notes-card .card-body {
+    padding: 0.75rem 0.95rem 1rem !important;
+  }
+
+  #patient-profile-view #patient-profile-notes-card .pc-note-header-controls {
+    width: 100%;
+    margin-left: 0;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  #patient-profile-view #patient-profile-notes-card .pc-note-header-controls .form-select,
+  #patient-profile-view #patient-profile-notes-card .pc-note-header-controls .pc-select-wrap {
+    flex: 0 1 auto;
+    min-width: 148px;
+  }
+}

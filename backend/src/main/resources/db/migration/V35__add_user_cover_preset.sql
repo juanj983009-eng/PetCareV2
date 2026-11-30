@@ -1,0 +1,2 @@
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS cover_preset VARCHAR(40) NOT NULL DEFAULT 'azul-petcare';

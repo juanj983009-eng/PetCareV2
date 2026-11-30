@@ -29,7 +29,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       PETCARE_JWT_SECRET: ${PETCARE_JWT_SECRET}
       PETCARE_JWT_ISSUER: ${PETCARE_JWT_ISSUER:-https://petcare.demo.local}
-      PETCARE_JWT_ACCESS_TOKEN_TTL: ${PETCARE_JWT_ACCESS_TOKEN_TTL:-PT15M}
+      PETCARE_JWT_ACCESS_TOKEN_TTL: ${PETCARE_JWT_ACCESS_TOKEN_TTL:-PT1H}
       PETCARE_BOOTSTRAP_ENABLED: ${PETCARE_BOOTSTRAP_ENABLED}
       PETCARE_BOOTSTRAP_TENANT_NAME: ${PETCARE_BOOTSTRAP_TENANT_NAME}
       PETCARE_BOOTSTRAP_TENANT_SLUG: ${PETCARE_BOOTSTRAP_TENANT_SLUG}
@@ -40,6 +40,9 @@ services:
       PETCARE_BOOTSTRAP_ADMIN_LAST_NAME: ${PETCARE_BOOTSTRAP_ADMIN_LAST_NAME}
       PETCARE_BOOTSTRAP_ADMIN_EMAIL: ${PETCARE_BOOTSTRAP_ADMIN_EMAIL}
       PETCARE_BOOTSTRAP_ADMIN_PASSWORD: ${PETCARE_BOOTSTRAP_ADMIN_PASSWORD}
+      PETCARE_ACCOUNT_MEDIA_STORAGE_ROOT: /var/lib/petcare/account-media
+    volumes:
+      - demo_account_media_data:/var/lib/petcare/account-media
     depends_on:
       postgres:
         condition: service_healthy
@@ -75,6 +78,8 @@ services:
 volumes:
   demo_postgres_data:
     name: petcare_demo_postgres_data
+  demo_account_media_data:
+    name: petcare_demo_account_media_data
 
 networks:
   app:

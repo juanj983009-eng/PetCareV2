@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fase 5 — Pruebas de Documentos Privados y Notas Clínicas</title>
+    <link rel="stylesheet" href="../assets/vendor/bootstrap/bootstrap.min.css">
+    <link rel="stylesheet" href="../assets/css/app.css">
+  </head>
+  <body>
+    <main class="container py-4">
+      <h1 class="h4 mb-2">Fase 5 — Documentos Privados y Notas Clínicas</h1>
+      <p id="test-summary" class="text-secondary">Ejecutando…</p>
+      <ol id="test-results" class="mb-4"></ol>
+
+      <div id="patient-profile-documents-card" hidden>
+        <span id="patient-profile-documents-count" hidden>0</span>
+        <select id="patient-document-type-filter">
+          <option value="">Todos</option>
+          <option value="LABORATORIO">Laboratorio</option>
+          <option value="IMAGEN">Imagen</option>
+        </select>
+        <button id="patient-document-add-button" type="button" hidden>+ Subir documento</button>
+        <div id="patient-profile-documents-disabled-notice" hidden>Carga deshabilitada.</div>
+        <div id="patient-profile-documents-loading" hidden>Cargando…</div>
+        <div id="patient-profile-documents-error" hidden>
+          <div id="patient-profile-documents-error-message"></div>
+          <p id="patient-profile-documents-error-correlation" hidden></p>
+          <button id="retry-patient-documents" type="button">Reintentar</button>
+        </div>
+        <div id="patient-profile-documents-empty" hidden>Sin documentos.</div>
+        <div id="patient-profile-documents-list" hidden></div>
+      </div>
+
+      <div id="patient-profile-notes-card" hidden>
+        <span id="patient-profile-notes-count" hidden>0</span>
+        <select id="patient-note-type-filter">
+          <option value="">Todas</option>
+          <option value="EVOLUCION">Evolución</option>
+          <option value="POSTOPERATORIO">Postoperatorio</option>
+        </select>
+        <button id="patient-note-add-button" type="button" hidden>+ Nueva nota clínica</button>
+        <div id="patient-profile-notes-loading" hidden>Cargando…</div>
+        <div id="patient-profile-notes-error" hidden>
+          <div id="patient-profile-notes-error-message"></div>
+          <p id="patient-profile-notes-error-correlation" hidden></p>
+          <button id="retry-patient-notes" type="button">Reintentar</button>
+        </div>
+        <div id="patient-profile-notes-empty" hidden>Sin notas.</div>
+        <div id="patient-profile-notes-list" hidden></div>
+      </div>
+
+      <dialog id="clinical-document-dialog" hidden>
+        <button id="clinical-document-close-button" type="button">X</button>
+        <div id="clinical-document-form-error" hidden>
+          <div id="clinical-document-form-error-message"></div>
+          <p id="clinical-document-form-error-correlation" hidden></p>
+        </div>
+        <form id="clinical-document-form" novalidate>
+          <select id="clinical-document-type-select" class="pc-custom-select">
+            <option value="LABORATORIO">Laboratorio</option>
+            <option value="IMAGEN">Imagen</option>
+          </select>
+          <input id="clinical-document-title-input" type="text">
+          <input id="clinical-document-file-input" type="file">
+          <button id="clinical-document-cancel-button" type="button">Cancelar</button>
+          <button id="clinical-document-submit-button" type="submit">Subir documento</button>
+        </form>
+      </dialog>
+
+      <dialog id="clinical-note-dialog" hidden>
+        <button id="clinical-note-close-button" type="button">X</button>
+        <div id="clinical-note-form-error" hidden>
+          <div id="clinical-note-form-error-message"></div>
+          <p id="clinical-note-form-error-correlation" hidden></p>
+        </div>
+        <form id="clinical-note-form" novalidate>
+          <select id="clinical-note-type-select" class="pc-custom-select">
+            <option value="EVOLUCION">Evolución</option>
+            <option value="POSTOPERATORIO">Postoperatorio</option>
+          </select>
+          <textarea id="clinical-note-content-input"></textarea>
+          <button id="clinical-note-cancel-button" type="button">Cancelar</button>
+          <button id="clinical-note-submit-button" type="submit">Guardar nota</button>
+        </form>
+      </dialog>
+    </main>
+
+    <script type="module" src="./phase5-documents-notes.test.js"></script>
+  </body>
+</html>

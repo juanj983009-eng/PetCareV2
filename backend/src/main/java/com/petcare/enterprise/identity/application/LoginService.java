@@ -26,6 +26,8 @@ public class LoginService implements LoginUseCase {
     private final AuthenticationEventWriter eventWriter;
     private final Clock clock;
     private final String dummyPasswordHash;
+    private final TwoFactorRepository twoFactorRepository;
+    private final TwoFactorCrypto twoFactorCrypto;
 
     public LoginService(
             TenantRepository tenantRepository,
@@ -35,6 +37,21 @@ public class LoginService implements LoginUseCase {
             AccessTokenIssuer accessTokenIssuer,
             AuthenticationEventWriter eventWriter,
             Clock clock) {
+        this(tenantRepository, branchRepository, identityRepository, passwordHasher,
+                accessTokenIssuer, eventWriter, clock, null, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public LoginService(
+            TenantRepository tenantRepository,
+            BranchRepository branchRepository,
+            IdentityRepository identityRepository,
+            PasswordHasher passwordHasher,
+            AccessTokenIssuer accessTokenIssuer,
+            AuthenticationEventWriter eventWriter,
+            Clock clock,
+            TwoFactorRepository twoFactorRepository,
+            TwoFactorCrypto twoFactorCrypto) {
         this.tenantRepository = tenantRepository;
         this.branchRepository = branchRepository;
         this.identityRepository = identityRepository;
@@ -43,6 +60,8 @@ public class LoginService implements LoginUseCase {
         this.eventWriter = eventWriter;
         this.clock = clock;
         this.dummyPasswordHash = passwordHasher.hash(UUID.randomUUID().toString());
+        this.twoFactorRepository = twoFactorRepository;
+        this.twoFactorCrypto = twoFactorCrypto;
     }
 
     @Override
@@ -87,6 +106,20 @@ public class LoginService implements LoginUseCase {
                 .filter(branch -> branch.active())
                 .isEmpty()) {
             reject(tenant.id(), user.id(), AuthenticationEvent.Reason.BRANCH_INVALID, command.correlationId());
+        }
+
+        if (twoFactorRepository != null && twoFactorCrypto != null) {
+            boolean twoFactorEnabled = twoFactorRepository.findState(tenant.id(), user.id())
+                    .map(TwoFactorRepository.TwoFactorState::enabled)
+                    .orElse(false);
+            if (twoFactorEnabled) {
+                IssuedAccessToken challenge = twoFactorCrypto.issueChallengeToken(user.id(), tenant.id());
+                return LoginResult.twoFactorChallenge(
+                        challenge.value(),
+                        challenge.expiresAt(),
+                        user.id(),
+                        tenant.id());
+            }
         }
 
         Set<String> authorities = identityRepository.findEffectiveAuthorities(tenant.id(), user.id());

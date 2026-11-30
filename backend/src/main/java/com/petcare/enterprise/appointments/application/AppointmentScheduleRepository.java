@@ -51,6 +51,17 @@ public interface AppointmentScheduleRepository {
 
     void insertStatusHistory(AppointmentStatusHistoryRecord record);
 
+    boolean hasConsultationForAppointment(UUID tenantId, UUID appointmentId);
+
+    Optional<String> findLatestStatusBeforeTransitionTo(UUID tenantId, UUID appointmentId, String targetStatus);
+
+    boolean correctArrivalConditionally(
+            UUID tenantId,
+            UUID appointmentId,
+            String expectedPreviousStatus,
+            String newStatus,
+            Instant updatedAt);
+
     List<AppointmentActivityDayRecord> findActivityByDateRange(
             UUID tenantId,
             UUID branchId,
@@ -86,7 +97,30 @@ public interface AppointmentScheduleRepository {
             String reason,
             String notes,
             UUID createdBy,
-            Instant createdAt) {
+            Instant createdAt,
+            UUID rescheduledFromAppointmentId) {
+
+        public NewAppointmentRecord(
+                UUID id,
+                UUID tenantId,
+                UUID branchId,
+                String branchName,
+                UUID patientId,
+                String patientName,
+                UUID veterinarianId,
+                String veterinarianFullName,
+                Instant startsAt,
+                Instant endsAt,
+                String appointmentType,
+                String status,
+                String reason,
+                String notes,
+                UUID createdBy,
+                Instant createdAt) {
+            this(id, tenantId, branchId, branchName, patientId, patientName, veterinarianId,
+                    veterinarianFullName, startsAt, endsAt, appointmentType, status, reason,
+                    notes, createdBy, createdAt, null);
+        }
     }
 
     record RescheduleAppointmentMutation(

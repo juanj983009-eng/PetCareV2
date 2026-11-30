@@ -26,10 +26,47 @@ public interface AuthenticatedSessionProvider {
     }
 
     record UserProfile(
+            String firstName,
+            String lastName,
             String displayName,
             String email,
             List<String> roles,
             String clinicName,
-            String branchName) {
+            String branchName,
+            String coverPreset,
+            boolean hasAvatar,
+            boolean hasCustomCover) {
+
+        public UserProfile(
+                String firstName,
+                String lastName,
+                String displayName,
+                String email,
+                List<String> roles,
+                String clinicName,
+                String branchName,
+                String coverPreset) {
+            this(firstName, lastName, displayName, email, roles, clinicName, branchName, coverPreset, false, false);
+        }
+
+        public UserProfile(
+                String firstName,
+                String lastName,
+                String displayName,
+                String email,
+                List<String> roles,
+                String clinicName,
+                String branchName) {
+            this(firstName, lastName, displayName, email, roles, clinicName, branchName, "azul-petcare", false, false);
+        }
+
+        public UserProfile(
+                String displayName,
+                String email,
+                List<String> roles,
+                String clinicName,
+                String branchName) {
+            this("", "", displayName, email, roles, clinicName, branchName, "azul-petcare", false, false);
+        }
     }
 }

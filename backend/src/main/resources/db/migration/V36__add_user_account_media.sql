@@ -1,0 +1,5 @@
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS avatar_storage_key VARCHAR(255) NULL,
+    ADD COLUMN IF NOT EXISTS avatar_content_type VARCHAR(60) NULL,
+    ADD COLUMN IF NOT EXISTS cover_storage_key VARCHAR(255) NULL,
+    ADD COLUMN IF NOT EXISTS cover_content_type VARCHAR(60) NULL;

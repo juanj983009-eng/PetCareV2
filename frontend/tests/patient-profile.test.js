@@ -641,15 +641,15 @@ test("consulta historia clínica cronológica desde el perfil de paciente y rend
 
   // Tarjeta 1 (más reciente)
   const card1 = cards[0];
-  assert(card1.textContent.includes("BORRADOR"), "Tarjeta 1 debe tener estado BORRADOR");
+  assert(card1.textContent.toUpperCase().includes("BORRADOR"), "Tarjeta 1 debe tener estado BORRADOR");
   assert(card1.textContent.includes("Dr. Roberto Gómez"), "Tarjeta 1 debe tener profesional");
   assert(card1.textContent.includes("Vómitos agudos"), "Tarjeta 1 debe tener motivo");
-  assert(card1.textContent.includes("No registrados"), "Tarjeta 1 debe indicar diagnósticos 'No registrados'");
-  assert(card1.textContent.includes("No registradas"), "Tarjeta 1 debe indicar prescripciones 'No registradas'");
+  assert(card1.textContent.includes("0 diagnósticos · Sin registrar"), "Tarjeta 1 debe indicar diagnósticos '0 diagnósticos · Sin registrar'");
+  assert(card1.textContent.includes("0 medicamentos prescritos · Sin registrar"), "Tarjeta 1 debe indicar prescripciones '0 medicamentos prescritos · Sin registrar'");
 
   // Tarjeta 2 (más antigua)
   const card2 = cards[1];
-  assert(card2.textContent.includes("FINALIZADA"), "Tarjeta 2 debe tener estado FINALIZADA");
+  assert(card2.textContent.toUpperCase().includes("FINALIZADA"), "Tarjeta 2 debe tener estado FINALIZADA");
   assert(card2.textContent.includes("Dra. Natalia Reyes"), "Tarjeta 2 debe tener profesional");
   assert(card2.textContent.includes("Control post-operatorio"), "Tarjeta 2 debe tener motivo");
   assert(card2.textContent.includes("POST-01"), "Tarjeta 2 debe mostrar código de diagnóstico");
@@ -953,6 +953,180 @@ test("clic en 'Ver detalle' invoca onViewConsultation y returnToProfile restaura
 
   assert(!document.querySelector("#patient-profile-view").hidden, "returnToProfile debe restaurar #patient-profile-view");
   equal(document.querySelector("#patient-profile-name").textContent, "Luna", "El paciente activo debe conservarse");
+});
+
+test("cambio rápido de paciente invalida peticiones en vuelo y evita que respuestas tardías de A sobrescriban al paciente B", async () => {
+  const PATIENT_A = "11111111-aaaa-4111-8111-111111111111";
+  const PATIENT_B = "22222222-bbbb-4222-8222-222222222222";
+  let resolveA;
+  const promiseA = new Promise((resolve) => { resolveA = resolve; });
+
+  const client = {
+    requestJson: async (url) => {
+      if (url === `/api/v1/patients/${PATIENT_A}`) {
+        await promiseA;
+        return {
+          id: PATIENT_A,
+          name: "Paciente A Tardío",
+          owner: { id: OWNER_ID, fullName: "Tutor A" },
+          medicalRecord: { id: RECORD_ID, allergies: "Alergia A", medicalAlerts: "Alerta A", history: "Historia A" }
+        };
+      }
+      if (url === `/api/v1/patients/${PATIENT_B}`) {
+        return {
+          id: PATIENT_B,
+          name: "Paciente B Inmediato",
+          owner: { id: OWNER_ID, fullName: "Tutor B" },
+          medicalRecord: { id: RECORD_ID, allergies: "Alergia B", medicalAlerts: null, history: "Historia B" }
+        };
+      }
+      if (url.includes("/consultations") || url.includes("/diagnoses")) {
+        return [];
+      }
+      throw new Error(`Ruta inesperada: ${url}`);
+    }
+  };
+
+  const controller = createPatientsController({ document, client });
+  controller.sessionReady({ authorities: ["PATIENT_READ", "CONSULTATION_READ"] });
+
+  // Disparar carga de A (queda pendiente)
+  const openAPromise = controller.openPatientProfile(PATIENT_A);
+
+  // Inmediatamente cambiar a B (se resuelve primero)
+  await controller.openPatientProfile(PATIENT_B);
+  await flushPromises();
+
+  equal(document.querySelector("#patient-profile-title").textContent, "Paciente B Inmediato");
+  equal(document.querySelector("#patient-profile-allergies-value").textContent, "Alergia B");
+
+  // Ahora se resuelve la respuesta atrasada de A
+  resolveA();
+  await openAPromise;
+  await flushPromises();
+
+  // El perfil DEBE seguir siendo Paciente B, la respuesta tardía de A no debe contaminar la vista
+  equal(document.querySelector("#patient-profile-title").textContent, "Paciente B Inmediato");
+  equal(document.querySelector("#patient-profile-allergies-value").textContent, "Alergia B");
+  assert(!document.querySelector("#patient-profile-allergies-value").textContent.includes("Alergia A"));
+});
+
+test("cierre o cambio de sesión con consultas o diagnósticos en vuelo no contamina la interfaz posterior", async () => {
+  let resolveConsultations;
+  const promiseConsultations = new Promise((resolve) => { resolveConsultations = resolve; });
+
+  const client = {
+    requestJson: async (url) => {
+      if (url === `/api/v1/patients/${PATIENT_ID}`) {
+        return {
+          id: PATIENT_ID,
+          name: "Luna Sesión 1",
+          owner: { id: OWNER_ID, fullName: "Tutor 1" },
+          medicalRecord: { id: RECORD_ID, allergies: null, medicalAlerts: null, history: "Historial 1" }
+        };
+      }
+      if (url.includes("/consultations")) {
+        await promiseConsultations;
+        return {
+          page: 0,
+          totalPages: 1,
+          totalElements: 1,
+          items: [
+            {
+              id: "c-late-1",
+              status: "FINALIZADA",
+              reason: "Consulta de sesión anterior",
+              veterinarianFullName: "Dr. Fantasma"
+            }
+          ]
+        };
+      }
+      if (url.includes("/diagnoses")) {
+        return [];
+      }
+      throw new Error(`Ruta inesperada: ${url}`);
+    }
+  };
+
+  const controller = createPatientsController({ document, client });
+  controller.sessionReady({ authorities: ["PATIENT_READ", "CONSULTATION_READ"] });
+
+  const openPromise = controller.openPatientProfile(PATIENT_ID);
+  await flushPromises();
+
+  // Terminar sesión mientras consultations está en vuelo
+  controller.sessionEnded();
+
+  // Iniciar sesión nueva sin permisos de consulta
+  controller.sessionReady({ authorities: ["PATIENT_READ"] });
+
+  // Resolver la petición atrasada de la sesión 1
+  resolveConsultations();
+  await openPromise;
+  await flushPromises();
+
+  // La tarjeta de historia debe estar vacía o limpia de la sesión anterior
+  assert(document.querySelector("#patient-profile-view").hidden, "Al cambiar de sesión el perfil debe ocultarse");
+  equal(document.querySelector("#patient-profile-history-list")?.children.length ?? 0, 0, "No debe renderizar consultas de la sesión anterior");
+});
+
+test("durante carga y ante error nunca muestra estados inconsistentes como sin alertas o sin antecedentes", async () => {
+  let resolveProfile;
+  const promiseProfile = new Promise((resolve) => { resolveProfile = resolve; });
+
+  const client = {
+    requestJson: async () => {
+      await promiseProfile;
+      throw new ApiRequestError({
+        kind: "HTTP",
+        status: 500,
+        code: "SERVER_ERROR",
+        message: "Error de servidor intencional"
+      });
+    }
+  };
+
+  const controller = createPatientsController({ document, client });
+  controller.sessionReady({ authorities: ["PATIENT_READ"] });
+
+  const openPromise = controller.openPatientProfile(PATIENT_ID);
+
+  // Estado durante carga: loading activo, content oculto, sin alertas oculto
+  assert(!document.querySelector("#patient-profile-loading").hidden, "Loading debe estar visible");
+  assert(document.querySelector("#patient-profile-content").hidden, "Content debe estar oculto durante carga");
+  assert(document.querySelector("#patient-profile-no-alerts").hidden, "no-alerts debe estar oculto durante carga");
+  assert(document.querySelector("#patient-profile-medical-alerts-banner").hidden, "medical-alerts-banner debe estar oculto durante carga");
+
+  // Resolver con error 500
+  resolveProfile();
+  await openPromise;
+  await flushPromises();
+
+  // Estado ante error: error activo, content oculto, sin alertas oculto
+  assert(!document.querySelector("#patient-profile-error").hidden, "Error debe estar visible");
+  assert(document.querySelector("#patient-profile-content").hidden, "Content debe estar oculto ante error");
+  assert(document.querySelector("#patient-profile-no-alerts").hidden, "no-alerts debe permanecer oculto ante error");
+  assert(document.querySelector("#patient-profile-medical-alerts-banner").hidden, "medical-alerts-banner debe permanecer oculto ante error");
+});
+
+test("Historia clínica enfoca una sección real y limpia la selección al cerrar sesión", async () => {
+  const response = await fetch("../index.html");
+  const production = new DOMParser().parseFromString(await response.text(), "text/html");
+  const section = production.querySelector("#patient-profile-history-card");
+  assert(section && section.getAttribute("tabindex") === "-1", "El destino real de historia debe poder recibir foco");
+  const target = document.createElement("section");
+  target.id = "patient-profile-history-card";
+  target.tabIndex = -1;
+  document.querySelector("#patient-profile-view").append(target);
+  const controller = createPatientsController({ document, client: { requestJson: async url => url.endsWith("/diagnoses") ? [] : { id: PATIENT_ID, name: "Luna", owner: { id: OWNER_ID, fullName: "Tutor ficticio" } } } });
+  try {
+    controller.sessionReady({ authorities: ["PATIENT_READ"] });
+    await controller.openPatientProfile(PATIENT_ID);
+    await controller.openActiveHistory();
+    assert(document.activeElement === target, "Historia debe mover el foco al contenido");
+    controller.sessionEnded();
+    assert(!controller.hasSelectedPatient());
+  } finally { controller.sessionEnded(); target.remove(); }
 });
 
 run();

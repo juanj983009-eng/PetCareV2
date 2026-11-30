@@ -32,6 +32,8 @@ public class JdbcAppointmentScheduleRepositoryAdapter implements AppointmentSche
             FROM appointments a
             JOIN patients p
               ON p.tenant_id = a.tenant_id AND p.id = a.patient_id
+            JOIN owners o
+              ON o.tenant_id = p.tenant_id AND o.id = p.owner_id
             JOIN branches b
               ON b.tenant_id = a.tenant_id AND b.id = a.branch_id
             JOIN users v
@@ -39,9 +41,16 @@ public class JdbcAppointmentScheduleRepositoryAdapter implements AppointmentSche
             WHERE a.tenant_id = :tenantId
               AND a.starts_at >= :windowStart
               AND a.starts_at < :windowEnd
-              AND (a.starts_at AT TIME ZONE b.time_zone)::date = :targetDate
+              AND (a.starts_at AT TIME ZONE b.time_zone)::date BETWEEN :startDate AND :endDate
               AND (CAST(:branchId AS UUID) IS NULL OR a.branch_id = CAST(:branchId AS UUID))
               AND (CAST(:veterinarianId AS UUID) IS NULL OR a.veterinarian_id = CAST(:veterinarianId AS UUID))
+              AND (CAST(:patientId AS UUID) IS NULL OR a.patient_id = CAST(:patientId AS UUID))
+              AND (CAST(:status AS VARCHAR) IS NULL OR a.status = :status)
+              AND (
+                CAST(:searchPattern AS VARCHAR) IS NULL
+                OR lower(p.name) LIKE :searchPattern ESCAPE '\\'
+                OR lower(btrim(o.first_name || ' ' || o.last_name)) LIKE :searchPattern ESCAPE '\\'
+              )
             """;
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -52,16 +61,30 @@ public class JdbcAppointmentScheduleRepositoryAdapter implements AppointmentSche
 
     @Override
     public AppointmentPage search(UUID tenantId, NormalizedAppointmentQuery query) {
-        OffsetDateTime windowStart = query.date().minusDays(1).atStartOfDay().atOffset(ZoneOffset.UTC);
-        OffsetDateTime windowEnd = query.date().plusDays(2).atStartOfDay().atOffset(ZoneOffset.UTC);
+        OffsetDateTime windowStart = query.startDate().minusDays(1).atStartOfDay().atOffset(ZoneOffset.UTC);
+        OffsetDateTime windowEnd = query.endDate().plusDays(2).atStartOfDay().atOffset(ZoneOffset.UTC);
+
+        String searchPattern = null;
+        if (query.search() != null && !query.search().isBlank()) {
+            String escaped = query.search().trim()
+                    .toLowerCase(java.util.Locale.ROOT)
+                    .replace("\\", "\\\\")
+                    .replace("%", "\\%")
+                    .replace("_", "\\_");
+            searchPattern = "%" + escaped + "%";
+        }
 
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("tenantId", tenantId, Types.OTHER)
                 .addValue("windowStart", windowStart, Types.TIMESTAMP_WITH_TIMEZONE)
                 .addValue("windowEnd", windowEnd, Types.TIMESTAMP_WITH_TIMEZONE)
-                .addValue("targetDate", Date.valueOf(query.date()), Types.DATE)
+                .addValue("startDate", Date.valueOf(query.startDate()), Types.DATE)
+                .addValue("endDate", Date.valueOf(query.endDate()), Types.DATE)
                 .addValue("branchId", query.branchId(), Types.OTHER)
                 .addValue("veterinarianId", query.veterinarianId(), Types.OTHER)
+                .addValue("patientId", query.patientId(), Types.OTHER)
+                .addValue("status", query.status(), Types.VARCHAR)
+                .addValue("searchPattern", searchPattern, Types.VARCHAR)
                 .addValue("limit", query.size(), Types.INTEGER)
                 .addValue("offset", query.page() * query.size(), Types.INTEGER);
 
@@ -71,6 +94,8 @@ public class JdbcAppointmentScheduleRepositoryAdapter implements AppointmentSche
                     count(*) FILTER (WHERE a.status = 'PROGRAMADA') AS scheduled_count,
                     count(*) FILTER (WHERE a.status = 'CONFIRMADA') AS confirmed_count,
                     count(*) FILTER (WHERE a.status = 'EN_ESPERA') AS waiting_count,
+                    count(*) FILTER (WHERE a.status = 'EN_ATENCION') AS in_attention_count,
+                    count(*) FILTER (WHERE a.status = 'FINALIZADA') AS finished_count,
                     count(*) FILTER (WHERE a.status = 'NO_ASISTIO') AS no_show_count
                 """
                 + BASE_FROM_AND_WHERE;
@@ -82,6 +107,8 @@ public class JdbcAppointmentScheduleRepositoryAdapter implements AppointmentSche
                         rs.getLong("scheduled_count"),
                         rs.getLong("confirmed_count"),
                         rs.getLong("waiting_count"),
+                        rs.getLong("in_attention_count"),
+                        rs.getLong("finished_count"),
                         rs.getLong("no_show_count")));
         long totalElements = counts != null ? counts.totalElements() : 0L;
 
@@ -121,6 +148,8 @@ public class JdbcAppointmentScheduleRepositoryAdapter implements AppointmentSche
                 counts != null ? counts.scheduledCount() : 0L,
                 counts != null ? counts.confirmedCount() : 0L,
                 counts != null ? counts.waitingCount() : 0L,
+                counts != null ? counts.inAttentionCount() : 0L,
+                counts != null ? counts.finishedCount() : 0L,
                 counts != null ? counts.noShowCount() : 0L);
     }
 
@@ -129,6 +158,8 @@ public class JdbcAppointmentScheduleRepositoryAdapter implements AppointmentSche
             long scheduledCount,
             long confirmedCount,
             long waitingCount,
+            long inAttentionCount,
+            long finishedCount,
             long noShowCount) {
     }
 
@@ -366,7 +397,8 @@ public class JdbcAppointmentScheduleRepositoryAdapter implements AppointmentSche
                     notes,
                     created_by,
                     created_at,
-                    updated_at
+                    updated_at,
+                    rescheduled_from_appointment_id
                 ) VALUES (
                     :id,
                     :tenantId,
@@ -381,7 +413,8 @@ public class JdbcAppointmentScheduleRepositoryAdapter implements AppointmentSche
                     :notes,
                     :createdBy,
                     :createdAt,
-                    :updatedAt
+                    :updatedAt,
+                    :rescheduledFromAppointmentId
                 )
                 """;
         OffsetDateTime startsAtUtc = OffsetDateTime.ofInstant(record.startsAt(), ZoneOffset.UTC);
@@ -402,7 +435,8 @@ public class JdbcAppointmentScheduleRepositoryAdapter implements AppointmentSche
                 .addValue("notes", record.notes(), Types.VARCHAR)
                 .addValue("createdBy", record.createdBy(), Types.OTHER)
                 .addValue("createdAt", createdAtUtc, Types.TIMESTAMP_WITH_TIMEZONE)
-                .addValue("updatedAt", createdAtUtc, Types.TIMESTAMP_WITH_TIMEZONE);
+                .addValue("updatedAt", createdAtUtc, Types.TIMESTAMP_WITH_TIMEZONE)
+                .addValue("rescheduledFromAppointmentId", record.rescheduledFromAppointmentId(), Types.OTHER);
 
         jdbc.update(sql, params);
 
@@ -577,6 +611,75 @@ public class JdbcAppointmentScheduleRepositoryAdapter implements AppointmentSche
                 .addValue("changedAt", OffsetDateTime.ofInstant(record.changedAt(), ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE)
                 .addValue("correlationId", record.correlationId(), Types.OTHER);
         jdbc.update(sql, params);
+    }
+
+    @Override
+    public boolean hasConsultationForAppointment(UUID tenantId, UUID appointmentId) {
+        String sql = """
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM consultations
+                    WHERE tenant_id = :tenantId
+                      AND appointment_id = :appointmentId
+                )
+                """;
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("tenantId", tenantId, Types.OTHER)
+                .addValue("appointmentId", appointmentId, Types.OTHER);
+        Boolean exists = jdbc.queryForObject(sql, params, Boolean.class);
+        return Boolean.TRUE.equals(exists);
+    }
+
+    @Override
+    public Optional<String> findLatestStatusBeforeTransitionTo(
+            UUID tenantId,
+            UUID appointmentId,
+            String targetStatus) {
+        String sql = """
+                SELECT previous_status
+                FROM appointment_status_history
+                WHERE tenant_id = :tenantId
+                  AND appointment_id = :appointmentId
+                  AND new_status = :targetStatus
+                ORDER BY changed_at DESC, id DESC
+                LIMIT 1
+                """;
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("tenantId", tenantId, Types.OTHER)
+                .addValue("appointmentId", appointmentId, Types.OTHER)
+                .addValue("targetStatus", targetStatus, Types.VARCHAR);
+        List<String> rows = jdbc.query(sql, params, (rs, rowNum) -> rs.getString("previous_status"));
+        return rows.stream().findFirst();
+    }
+
+    @Override
+    public boolean correctArrivalConditionally(
+            UUID tenantId,
+            UUID appointmentId,
+            String expectedPreviousStatus,
+            String newStatus,
+            Instant updatedAt) {
+        String sql = """
+                UPDATE appointments
+                SET status = :newStatus,
+                    updated_at = :updatedAt
+                WHERE tenant_id = :tenantId
+                  AND id = :appointmentId
+                  AND status = :expectedPreviousStatus
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM consultations c
+                      WHERE c.tenant_id = :tenantId
+                        AND c.appointment_id = :appointmentId
+                  )
+                """;
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("tenantId", tenantId, Types.OTHER)
+                .addValue("appointmentId", appointmentId, Types.OTHER)
+                .addValue("expectedPreviousStatus", expectedPreviousStatus, Types.VARCHAR)
+                .addValue("newStatus", newStatus, Types.VARCHAR)
+                .addValue("updatedAt", OffsetDateTime.ofInstant(updatedAt, ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+        return jdbc.update(sql, params) == 1;
     }
 
     @Override

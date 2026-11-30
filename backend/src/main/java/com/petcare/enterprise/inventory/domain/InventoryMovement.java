@@ -104,4 +104,117 @@ public record InventoryMovement(
                 notes != null && !notes.isBlank() ? notes.trim() : null,
                 timestamp);
     }
+
+    public static InventoryMovement createClinicalConsumption(
+            UUID tenantId,
+            UUID branchId,
+            UUID productId,
+            UUID batchId,
+            InventoryMovementType type,
+            BigDecimal quantity,
+            UUID userId,
+            String referenceType,
+            UUID referenceId,
+            String notes,
+            Instant timestamp) {
+        if (type == null || type == InventoryMovementType.ENTRADA) {
+            throw new IllegalArgumentException("type must be a consumption movement type");
+        }
+        return new InventoryMovement(
+                UUID.randomUUID(),
+                tenantId,
+                branchId,
+                productId,
+                batchId,
+                type,
+                quantity,
+                -1,
+                timestamp,
+                referenceType,
+                referenceId,
+                userId,
+                notes != null && !notes.isBlank() ? notes.trim() : null,
+                timestamp);
+    }
+
+    public static InventoryMovement createAdjustment(
+            UUID tenantId,
+            UUID branchId,
+            UUID productId,
+            UUID batchId,
+            int sign,
+            BigDecimal quantity,
+            UUID userId,
+            String reason,
+            Instant timestamp) {
+        return createAdjustmentWithReference(
+                tenantId,
+                branchId,
+                productId,
+                batchId,
+                sign,
+                quantity,
+                userId,
+                "AJUSTE_MANUAL",
+                null,
+                reason,
+                timestamp);
+    }
+
+    public static InventoryMovement createPhysicalCountAdjustment(
+            UUID tenantId,
+            UUID branchId,
+            UUID productId,
+            UUID batchId,
+            int sign,
+            BigDecimal quantity,
+            UUID userId,
+            UUID physicalCountId,
+            String reason,
+            Instant timestamp) {
+        return createAdjustmentWithReference(
+                tenantId,
+                branchId,
+                productId,
+                batchId,
+                sign,
+                quantity,
+                userId,
+                "CONTEO_FISICO",
+                physicalCountId,
+                reason,
+                timestamp);
+    }
+
+    private static InventoryMovement createAdjustmentWithReference(
+            UUID tenantId,
+            UUID branchId,
+            UUID productId,
+            UUID batchId,
+            int sign,
+            BigDecimal quantity,
+            UUID userId,
+            String referenceType,
+            UUID referenceId,
+            String reason,
+            Instant timestamp) {
+        if (sign != 1 && sign != -1) {
+            throw new IllegalArgumentException("sign must be 1 or -1");
+        }
+        return new InventoryMovement(
+                UUID.randomUUID(),
+                tenantId,
+                branchId,
+                productId,
+                batchId,
+                sign == 1 ? InventoryMovementType.AJUSTE_POSITIVO : InventoryMovementType.AJUSTE_NEGATIVO,
+                quantity,
+                sign,
+                timestamp,
+                referenceType,
+                referenceId,
+                userId,
+                reason != null && !reason.isBlank() ? reason.trim() : null,
+                timestamp);
+    }
 }

@@ -33,9 +33,27 @@
           <button type="submit">Aplicar</button><button id="clear-user-filters" type="button">Limpiar</button>
           <button type="button" data-user-status="" aria-pressed="true">Todos</button><button type="button" data-user-status="ACTIVO" aria-pressed="false">Activos</button><button type="button" data-user-status="INACTIVO" aria-pressed="false">Inactivos</button>
         </form>
+        <div id="users-initial" hidden></div>
         <div id="users-loading" hidden></div><div id="users-empty" hidden></div>
         <div id="users-error" hidden><p id="users-error-message"></p><p id="users-error-correlation" hidden></p><button id="retry-users-list" type="button">Reintentar</button></div>
         <div id="users-content" hidden><table><tbody id="users-table-body"></tbody></table><div id="users-cards"></div></div>
+        <aside id="users-detail-panel" aria-label="Detalle del usuario">
+          <div id="users-detail-placeholder">
+            <p>Selecciona un usuario del directorio</p>
+          </div>
+          <div id="users-detail-card" hidden>
+            <span id="users-detail-id"></span>
+            <span id="users-detail-avatar"></span>
+            <h3 id="users-detail-name"></h3>
+            <p id="users-detail-email"></p>
+            <span id="users-detail-status-badge"></span>
+            <span id="users-detail-role"></span>
+            <span id="users-detail-branch"></span>
+            <span id="users-detail-created"></span>
+            <button id="users-detail-edit-button" type="button">Editar usuario</button>
+            <button id="users-detail-status-button" type="button">Desactivar</button>
+          </div>
+        </aside>
         <button id="users-previous-page" type="button">Anterior</button>
         <button id="users-next-page" type="button">Siguiente</button><p id="users-page-status"></p>
       </section>

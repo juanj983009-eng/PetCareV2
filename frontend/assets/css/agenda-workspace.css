@@ -1,224 +1,2386 @@
-/* Agenda clínica: superficies y jerarquía de la referencia aprobada. */
+/* ==========================================================================
+   PetCare Enterprise — Agenda de Citas (Espacio de Trabajo Clínico Unificado)
+   Paleta: Tokens Canónicos PetCare (--pc-primary: #2450F5, --pc-border: #E5EAF4)
+   Contraste WCAG 2.1 AA estricto en todos los estados.
+   ========================================================================== */
+
 #appointments-view {
-  --agenda-ink: #063f32;
-  --agenda-border: #dcebe6;
-  --agenda-shadow: 0 2px 4px #164d3e07, 0 9px 22px #164d3e0c;
-  color: #163e36;
-}
-#appointments-view .pc-agenda-hero { position: relative; display: flex; align-items: center; gap: 20px; min-height: 152px; padding: 0 10px 18px; isolation: isolate; }
-#appointments-view .pc-agenda-hero-copy { position: relative; z-index: 2; flex: 1; min-width: 0; }
-#appointments-back-button { color: #0a5840; font-weight: 600; font-size: .85rem; margin-bottom: 12px; }
-#appointments-view #appointments-title { display: flex; align-items: center; gap: 14px; color: var(--agenda-ink); font: 750 clamp(1.6rem, 2.4vw, 2.3rem)/1.15 'Source Sans 3', 'Segoe UI', sans-serif; letter-spacing: -.03em; margin: 0 0 16px; font-family: 'Source Sans 3', 'Segoe UI', sans-serif !important; }
-#appointments-title > svg { width: 32px; height: 32px; flex-shrink: 0; }
-#appointments-title:focus-visible { outline: 2px solid #0e7664; outline-offset: 6px; border-radius: 4px; }
-#appointments-title:focus:not(:focus-visible) { outline: none; }
-#appointments-view .pc-agenda-title-accent { position: relative; }
-#appointments-view .pc-agenda-title-accent::after { position: absolute; content: ''; height: 3px; background: #edb718; border-radius: 50%; left: 0; right: 0; bottom: -5px; transform: rotate(-2deg); }
-#appointments-view .pc-agenda-hero-copy > p { max-width: 550px; font-size: .92rem; margin: 0; color: #36564f; }
-#appointments-view .pc-agenda-hero-art { position: absolute; width: 240px; height: 150px; right: 140px; bottom: 0; z-index: -1; pointer-events: none; }
-#appointments-view .pc-agenda-hero-art > span { position: absolute; inset: 25% -15px 0; background: linear-gradient(140deg,#99cdb9,#126b50); border-radius: 120px 120px 0 0; }
-#appointments-view .pc-agenda-hero-art img { position: relative; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
-#appointments-view .pc-agenda-create { position: relative; z-index: 2; align-self: flex-end; margin-bottom: 8px; white-space: nowrap; border: 2px solid #fff; border-radius: 13px; min-height: 44px; padding: .65rem 1.1rem; background: linear-gradient(135deg,#f2c441,#e9ac17); color: #423000; box-shadow: 0 4px 12px #b4801024; font-weight: 700; }
-#appointments-view .pc-agenda-create:hover { background: #eab229; color: #2f2200; }
-#appointments-view .pc-agenda-create:focus-visible { outline: 3px solid #0e7664; outline-offset: 3px; }
-#appointments-view .pc-agenda-overview { margin: 0 0 18px; }
-#appointments-view .pc-agenda-overview-label { font-size: .72rem; color: #52766b; margin: 0 4px 7px; }
-#appointments-view .pc-agenda-stat-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
-#appointments-view .pc-agenda-stat { display: flex; align-items: center; gap: 13px; padding: 13px 18px; border-radius: 17px; border: 1px solid #ffffff; box-shadow: var(--agenda-shadow); background: linear-gradient(125deg,#fff,#e1f5ec); }
-#appointments-view .pc-agenda-stat--green { background: linear-gradient(125deg,#fff,#e8f9f1); }
-#appointments-view .pc-agenda-stat--gold { background: linear-gradient(125deg,#fff,#fff5d9); }
-#appointments-view .pc-agenda-stat--neutral { background: linear-gradient(125deg,#fff,#edf4f1); }
-#appointments-view .pc-agenda-stat-icon { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border-radius: 15px; background: #d1f0e1; color: #06704a; }
-#appointments-view .pc-agenda-stat--gold .pc-agenda-stat-icon { background: #ffedb8; color: #986100; }
-#appointments-view .pc-agenda-stat-icon svg { width: 26px; height: 26px; }
-#appointments-view .pc-agenda-stat > div { min-width: 0; }
-#appointments-view .pc-agenda-stat > div > span { display: block; font-size: .8rem; font-weight: 600; }
-#appointments-view .pc-agenda-stat strong { display: block; font: 750 1.85rem/1.1 'Source Sans 3','Segoe UI',sans-serif; color: #103f32; font-variant-numeric: tabular-nums; margin-top: 3px; }
-#appointments-view #appointment-search-form { margin: 0 0 18px !important; padding: 18px 20px !important; border: 1px solid var(--agenda-border) !important; border-radius: 18px !important; box-shadow: var(--agenda-shadow); }
-#appointments-view #appointment-search-form > div { margin-top: 0; }
-#appointments-view #appointment-search-form > div:last-child { margin-top: 14px; }
-#appointments-view .form-label { color: #164b3b; font-weight: 600; margin-bottom: 7px; font-size: .85rem; }
-#appointments-view .form-control, #appointments-view .form-select { border-radius: 11px; border-color: #d6e3df; min-height: 43px; color: #193e34; background-color: #fff; font-size: .85rem; }
-#appointments-view .form-control:focus, #appointments-view .form-select:focus { border-color: #27836c; box-shadow: 0 0 0 3px #27836c24; }
-#appointments-view #appointment-search-submit, #appointments-view #appointment-search-clear { border-radius: 11px; min-height: 43px; padding: .55rem 1.15rem; font-size: .85rem; font-weight: 600; }
-#appointments-view #appointment-search-submit { background: #07553f; border-color: #07553f; }
-#appointments-view #appointment-search-submit:hover { background: #003e2e; }
-#appointments-view #appointment-search-clear { background: #fff; border-color: #91b7a9; color: #174e3c; }
-#appointments-view #appointment-search-clear:hover { background: #eef7f3; }
-#appointments-view .pc-agenda-result-summary { margin: 0 4px 12px !important; font-size: .8rem; }
-#appointments-view .pc-filter-chip { background: #f6fbf9; border: 1px solid #d8e9e1; color: #395e51; padding: .5rem .65rem; border-radius: 10px; font-weight: 500; }
-#appointments-view .pc-agenda-table-surface { background: #fff; border: 1px solid var(--agenda-border); border-radius: 17px; padding: 7px; box-shadow: var(--agenda-shadow); }
-#appointments-view .table { margin: 0 !important; font-size: .85rem; }
-#appointments-view .table thead { --bs-table-bg: #e8f5ee; --bs-table-color: #215946; }
-#appointments-view .table th { padding: 13px 10px; font-weight: 600; font-size: .72rem; letter-spacing: .035em; border-bottom: 0; }
-#appointments-view .table th:first-child { border-radius: 10px 0 0 10px; }
-#appointments-view .table th:last-child { border-radius: 0 10px 10px 0; }
-#appointments-view .table td { padding: 16px 10px; border-color: #e8efeb; color: #153d31; overflow-wrap: anywhere; }
-#appointments-view .table tr:last-child td { border-bottom: 0; }
-#appointments-view .table td .btn { border-radius: 9px; min-height: 36px; white-space: nowrap; }
-#appointments-view .pc-agenda-patient { max-width: 190px; }
-#appointments-view .pc-agenda-patient-avatar { display: grid; place-items: center; width: 36px; height: 38px; flex-shrink: 0; background: #e1f3eb; color: #095c42; border-radius: 11px; font-weight: 700; font-size: 1rem; }
-#appointments-view .table .badge { padding: .55rem .65rem; border-radius: 8px; }
-#appointments-view .pc-record-card { border: 1px solid var(--agenda-border); border-radius: 16px; box-shadow: var(--agenda-shadow); background: #fff; }
-#appointments-view .pc-record-card h3 { font: 700 1.1rem/1.25 'Source Sans 3','Segoe UI',sans-serif; }
-#appointments-view .pc-empty-state { border: 1px dashed #a5cdbd; background: #f7fcf9; border-radius: 15px; }
-#appointments-view #appointments-results > div:last-child { border-top: 0 !important; padding: 14px 8px 0 !important; }
-#appointments-view #appointments-results > div:last-child .btn { border-radius: 10px; min-height: 40px; }
-@media (min-width: 1200px) and (max-width: 1399.98px) {
-  #appointments-view .pc-agenda-hero-copy > p { max-width: 440px; }
-  #appointments-view .pc-agenda-hero-art { width: 190px; right: 135px; }
-}
-@media (max-width: 1199.98px) {
-  #appointments-view .pc-agenda-hero-art { display: none; }
-  #appointments-view .pc-agenda-stat { padding: 12px; gap: 9px; }
-  #appointments-view .pc-agenda-stat-icon { width: 34px; height: 38px; flex-basis: 34px; border-radius: 12px; }
-  #appointments-view .pc-agenda-stat-icon svg { width: 22px; height: 22px; }
-}
-@media (max-width: 767.98px) {
-  #appointments-view .pc-agenda-hero { min-height: 0; padding: 0 2px 18px; align-items: flex-end; gap: 10px; }
-  #appointments-view #appointments-title { font-size: 1.7rem; gap: 9px; margin-bottom: 10px; }
-  #appointments-title > svg { width: 27px; height: 27px; }
-  #appointments-view .pc-agenda-hero-copy > p { font-size: .82rem; }
-  #appointments-view .pc-agenda-create { padding: .6rem .75rem; font-size: .8rem; margin-bottom: 0; }
-  #appointments-view .pc-agenda-stat-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
-  #appointments-view .pc-agenda-stat strong { font-size: 1.55rem; }
-  #appointments-view #appointment-search-form { padding: 15px !important; }
-  #appointments-view #appointment-search-form > div { margin-top: 10px; }
-  #appointments-view #appointment-search-form > div:first-child { margin-top: 0; }
-  #appointments-view #appointment-search-submit, #appointments-view #appointment-search-clear { flex: 1 1 auto; }
-  #appointments-view .pc-agenda-result-summary > div { flex-wrap: wrap; }
-  #appointments-view #appointments-cards .btn { min-height: 44px; }
-}
-@media (max-width: 420px) {
-  #appointments-view .pc-agenda-hero { flex-wrap: wrap; }
-  #appointments-view .pc-agenda-hero-copy { flex-basis: 100%; }
-  #appointments-view .pc-agenda-create { width: 100%; }
+  width: 100% !important;
+  max-width: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  color: var(--pc-text, #17233C);
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
 }
 
-#appointments-view #appointments-results .table thead th { background: #e5f4ed; color: #215946; }
-#appointments-view #appointments-results .table tbody td { background-color: #fff; }
-#appointments-view #appointments-results .table tbody tr:hover td { background-color: #f3faf6; }
-
-/* Retratos explícitos de los registros ficticios de la demo. */
-.pc-home-theme .pc-demo-patient-photo { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
-.pc-home-theme .pc-demo-patient-avatar { display: inline-block; width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0; vertical-align: middle; margin-right: 8px; }
-.pc-home-theme .pc-species-avatar:has(.pc-demo-patient-photo) { padding: 0; overflow: hidden; }
-#appointments-view .pc-agenda-hero-art { width: 260px; }
-@media (min-width:1200px) and (max-width:1399.98px) { #appointments-view .pc-agenda-hero-art { width: 220px; } }
-
-/* Ilustración integrada en la cabecera, sin marco independiente. */
-#appointments-view .pc-agenda-hero {
-  padding: 12px 18px 18px;
-  margin-bottom: 14px;
-  min-height: 166px;
-  border-radius: 18px;
-  background: linear-gradient(105deg, #f7fcfa 0%, #e9f6f0 70%, #d5ece1 100%);
-  border: 1px solid #ffffff;
-  overflow: hidden;
+#appointments-view [hidden] {
+  display: none !important;
 }
-#appointments-view .pc-agenda-hero-art {
-  height: 152px;
-  bottom: -2px;
-  right: 150px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+
+/* Espacio de trabajo a ancho completo sin columnas secundarias vacías */
+#appointments-view .pc-agenda-workspace {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* --------------------------------------------------------------------------
+   1. Cabecera Compacta del Módulo
+   -------------------------------------------------------------------------- */
+#appointments-view .pc-agenda-header {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  gap: 0.5rem 1rem !important;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--pc-border, #E5EAF4);
+  margin-bottom: 0.75rem;
+}
+
+/* Grupo de título y badge alineado a la izquierda */
+#appointments-view .pc-agenda-header > div:first-child {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 0.5rem !important;
+  min-width: 0;
+}
+
+/* Ocultar visualmente "Volver" conservando elemento e ID para listeners */
+#appointments-view #appointments-back-button,
+#dashboard-view #appointments-back-button {
+  display: none !important;
+}
+
+/* Título de Agenda alineado a la izquierda */
+#appointments-view #appointments-title,
+#dashboard-view #appointments-view #appointments-title {
+  font-size: 1.25rem !important;
+  font-weight: 700 !important;
+  color: var(--pc-text, #17233C) !important;
+  letter-spacing: -0.02em;
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 1.2 !important;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+}
+
+#appointments-view #appointments-title:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.pc-agenda-subtitle {
+  display: none !important;
+}
+
+/* Badge de fecha inmediatamente posterior al título */
+#appointments-view .pc-date-badge,
+#appointments-view #appointments-active-date-badge {
+  background-color: var(--pc-primary-soft, #E8EEFF);
+  color: var(--pc-primary, #2450F5);
+  border: 1px solid var(--pc-border-strong, #CDD7EA);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.2rem 0.55rem;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+/* Grupo de acciones alineado a la derecha */
+#appointments-view .pc-agenda-header > div:last-child {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.5rem !important;
+  margin-left: auto !important;
+  flex-shrink: 0;
+}
+
+/* Botones "Hoy" y "Nueva cita" con misma altura y alineación uniforme */
+#appointments-view #new-appointment-view-button,
+#appointments-view #appointment-today-quick-button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0.35rem !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  max-height: 34px !important;
+  font-size: 0.8125rem !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  border-radius: var(--pc-radius-sm, 6px) !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
+  vertical-align: middle !important;
+}
+
+#appointments-view #new-appointment-view-button svg,
+#appointments-view #appointment-today-quick-button svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+#appointments-view #new-appointment-view-button {
+  background-color: var(--pc-primary, #2450F5) !important;
+  border: 1px solid var(--pc-primary, #2450F5) !important;
+  color: #ffffff !important;
+  padding: 0 0.85rem !important;
+  box-shadow: 0 1px 2px rgba(36, 80, 245, 0.2);
+  transition: all 150ms ease;
+}
+
+#appointments-view #new-appointment-view-button:hover:not(:disabled) {
+  background-color: var(--pc-primary-hover, #1638C8) !important;
+  border-color: var(--pc-primary-hover, #1638C8) !important;
+}
+
+#appointments-view #new-appointment-view-button:focus-visible,
+#appointments-view #appointment-today-quick-button:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
+  outline-offset: 2px;
+}
+
+#appointments-view #appointment-today-quick-button {
+  border: 1px solid var(--pc-border-strong, #CDD7EA) !important;
+  color: var(--pc-text-muted, #667085) !important;
+  padding: 0 0.75rem !important;
+  background-color: var(--pc-surface, #ffffff) !important;
+  transition: all 150ms ease;
+}
+
+#appointments-view #appointment-today-quick-button:hover {
+  background-color: var(--pc-surface-muted, #F8FAFD) !important;
+  border-color: var(--pc-text-subtle, #98A2B3) !important;
+  color: var(--pc-text, #17233C) !important;
+}
+
+/* --------------------------------------------------------------------------
+   2. Barra de Filtros Compacta y Profesional
+   -------------------------------------------------------------------------- */
+@keyframes pcAgendaFilterEntrance {
+  from {
+    opacity: 0.88;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+#appointments-view .pc-agenda-shell-card {
+  background: var(--pc-surface, #ffffff);
+  border: 1px solid var(--pc-border, #E5EAF4);
+  border-radius: var(--pc-radius-md, 12px);
+  box-shadow: var(--pc-shadow-card, 0 2px 8px rgba(23, 35, 60, 0.05));
   overflow: visible;
 }
-#appointments-view .pc-agenda-hero-art > span { display: none; }
-#appointments-view .pc-agenda-hero-art img { height: 100%; object-position: center bottom; }
-#appointments-view .pc-agenda-create { margin-bottom: 3px; }
-#appointments-view .pc-agenda-patient-avatar { width: 46px; height: 48px; border-radius: 12px; }
-@media (max-width: 767.98px) {
-  #appointments-view .pc-agenda-hero { padding: 14px; min-height: 0; }
+
+#appointments-view .pc-agenda-shell-state {
+  margin: 1rem !important;
 }
-/* Arco salvia y huellas veterinarias, en continuidad con Inicio. */
-#appointments-view .pc-agenda-hero-art { z-index: 0; }
-#appointments-view .pc-agenda-hero-art > span {
-  display: block;
-  inset: 6% -80% -90% -18%;
-  border-radius: 55% 45% 0 0;
-  background: linear-gradient(140deg, #b5d9ca, #589d80);
-  transform: rotate(12deg);
-  z-index: -1;
+
+#appointments-view #appointment-search-form {
+  background: linear-gradient(180deg, var(--pc-primary-subtle, #F3F6FF) 0%, #EDF2FF 100%) !important;
+  border: 1px solid #D5E0F7 !important;
+  border-radius: var(--pc-radius-md, 12px) !important;
+  padding: 0.875rem 1rem !important;
+  margin: 0.75rem 0.875rem 0.25rem !important;
+  box-shadow: 0 2px 8px rgba(36, 80, 245, 0.06), 0 1px 2px rgba(23, 35, 60, 0.04) !important;
+  display: block !important;
+  position: relative;
+  z-index: 2;
+  animation: pcAgendaFilterEntrance 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
-#appointments-view .pc-agenda-paw { position: absolute; color: #ebfaf2; opacity: .3; display: block; pointer-events: none; }
-#appointments-view .pc-agenda-paw svg { width: 100%; height: 100%; display: block; }
-#appointments-view .pc-agenda-paw-one { width: 62px; height: 62px; top: 21px; right: -86px; transform: rotate(19deg); }
-#appointments-view .pc-agenda-paw-two { width: 35px; height: 35px; top: 49px; left: -28px; transform: rotate(-23deg); }
-#appointments-view .pc-agenda-hero-art img { z-index: 1; }
-/* Apoyo de las mascotas y filtros compactos en escritorio. */
-#appointments-view .pc-agenda-hero-art img { transform: translateY(8px); }
-@media (min-width: 1280px) {
-  #appointments-view #appointment-search-form {
-    display: grid;
-    grid-template-columns: minmax(130px,.85fr) minmax(140px,1fr) minmax(150px,1fr) minmax(170px,1.1fr) auto;
-    gap: 12px;
-    align-items: end;
-    padding: 15px 18px !important;
+
+#appointments-view .pc-agenda-filter-grid {
+  display: grid !important;
+  grid-template-columns: minmax(130px, 1fr) minmax(150px, 1.2fr) minmax(160px, 1.3fr) minmax(130px, 1fr) minmax(120px, 0.95fr) !important;
+  grid-template-areas:
+    "date branch vet status direction"
+    "search search search actions actions" !important;
+  gap: 0.65rem 0.75rem !important;
+  align-items: end !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+#appointments-view .pc-agenda-filter-col,
+#appointments-view .pc-agenda-filter-grid > div {
+  width: 100% !important;
+  max-width: none !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  flex: none !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+#appointments-view .pc-col-date { grid-area: date !important; }
+#appointments-view .pc-col-branch { grid-area: branch !important; }
+#appointments-view .pc-col-vet { grid-area: vet !important; }
+#appointments-view .pc-col-status { grid-area: status !important; }
+#appointments-view .pc-col-direction { grid-area: direction !important; }
+#appointments-view .pc-col-search {
+  grid-area: search !important;
+  justify-self: start;
+}
+
+#appointments-view .pc-agenda-search-group {
+  position: relative;
+  width: 100%;
+  max-width: 300px;
+}
+
+#appointments-view #appointment-patient-owner-search {
+  width: 100%;
+  min-height: 36px;
+  height: 36px;
+  padding-right: 2.15rem;
+  border-radius: var(--pc-radius-sm, 8px);
+}
+
+#appointments-view #appointment-patient-owner-search::-webkit-search-decoration,
+#appointments-view #appointment-patient-owner-search::-webkit-search-cancel-button,
+#appointments-view #appointment-patient-owner-search::-webkit-search-results-button,
+#appointments-view #appointment-patient-owner-search::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+#appointments-view #appointment-patient-owner-search::-ms-clear {
+  display: none;
+}
+
+#appointments-view #appointment-patient-owner-clear {
+  position: absolute;
+  right: 0.4rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pc-text-muted, #667085);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 2;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+#appointments-view #appointment-patient-owner-clear[hidden] {
+  display: none !important;
+}
+
+#appointments-view #appointment-patient-owner-clear:hover {
+  background: var(--pc-primary-soft, #E8EEFF);
+  color: var(--pc-primary, #2450F5);
+}
+
+#appointments-view #appointment-patient-owner-clear:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
+  outline-offset: 1px;
+}
+
+#appointments-view .pc-col-actions {
+  grid-area: actions !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-end !important;
+  justify-content: flex-end !important;
+  gap: 0.5rem !important;
+  width: auto !important;
+  justify-self: end;
+}
+
+#appointments-view .pc-col-actions #appointment-search-submit,
+#appointments-view .pc-col-actions #appointment-search-clear {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-height: 36px;
+  height: 36px;
+  padding-left: 0.9rem;
+  padding-right: 0.9rem;
+}
+
+#appointments-view .form-label {
+  color: #2E426D;
+  font-weight: 700;
+  margin-bottom: 0.3rem !important;
+  font-size: var(--pc-font-card-legend, 0.72rem) !important;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#appointments-view .form-control,
+#appointments-view .form-select {
+  border-radius: var(--pc-radius-sm, 8px);
+  border: 1px solid var(--pc-border-strong, #CDD7EA);
+  min-height: 36px;
+  height: 36px;
+  padding: 0.35rem 0.65rem;
+  color: var(--pc-text, #17233C);
+  background-color: var(--pc-surface, #ffffff);
+  font-size: 0.8125rem;
+  width: 100%;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease, background-color 150ms ease;
+}
+
+#appointments-view .form-control:hover,
+#appointments-view .form-select:hover {
+  border-color: rgba(36, 80, 245, 0.45);
+}
+
+#appointments-view .form-control:focus,
+#appointments-view .form-select:focus {
+  border-color: var(--pc-primary, #2450F5);
+  box-shadow: 0 0 0 3px rgba(36, 80, 245, 0.14);
+  transform: translateY(-1px);
+}
+
+#appointments-view #appointment-search-submit {
+  background: var(--pc-lime, #8BEF3D) !important;
+  border: 1px solid var(--pc-lime-hover, #73D92C) !important;
+  color: #17233C !important;
+  border-radius: var(--pc-radius-sm, 8px);
+  min-height: 36px;
+  height: 36px;
+  padding: 0.35rem 0.95rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex: 1 1 auto;
+  min-width: 4.85rem;
+  transition: transform 120ms ease, background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+#appointments-view #appointment-search-submit:hover:not(:disabled) {
+  background: var(--pc-lime-hover, #73D92C) !important;
+  border-color: #5EC21B !important;
+  color: #17233C !important;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(115, 217, 44, 0.25);
+}
+
+#appointments-view #appointment-search-submit:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5) !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 3px rgba(139, 239, 61, 0.45) !important;
+}
+
+#appointments-view #appointment-search-submit:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+#appointments-view #appointment-search-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+#appointments-view #appointment-search-clear {
+  background: var(--pc-surface, #ffffff) !important;
+  border: 1px solid #C6D3ED !important;
+  color: #334155 !important;
+  border-radius: var(--pc-radius-sm, 8px);
+  min-height: 36px;
+  height: 36px;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  min-width: 4.5rem;
+  transition: transform 120ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+#appointments-view #appointment-search-clear:hover:not(:disabled) {
+  background: var(--pc-primary-subtle, #F3F6FF) !important;
+  border-color: rgba(36, 80, 245, 0.45) !important;
+  color: var(--pc-primary, #2450F5) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 5px rgba(36, 80, 245, 0.08);
+}
+
+#appointments-view #appointment-search-clear:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+/* Breakpoint para Desktop intermedio y Tablet Landscape (768px a 1279.98px, incluyendo 1040px) */
+@media (min-width: 768px) and (max-width: 1279.98px) {
+  #appointments-view .pc-agenda-filter-grid {
+    grid-template-columns: 1fr 1.15fr 1.25fr !important;
+    grid-template-areas:
+      "date branch vet"
+      "status direction actions"
+      "search search actions" !important;
+    gap: 0.75rem 1rem !important;
   }
-  #appointments-view #appointment-search-form > div {
-    width: auto;
+
+  #appointments-view .pc-col-actions {
+    justify-content: flex-end !important;
     min-width: 0;
-    padding: 0;
-    margin: 0 !important;
   }
-  #appointments-view #appointment-search-form > div:last-child {
-    flex-wrap: nowrap !important;
-    padding-top: 0 !important;
-    gap: 6px !important;
+
+  #appointments-view .pc-col-actions #appointment-search-submit {
+    flex: 0 1 auto !important;
+    min-width: 5.5rem;
+  }
+
+  #appointments-view .pc-col-actions #appointment-search-clear {
+    flex: 0 0 auto !important;
+    min-width: 4.5rem;
+  }
+}
+
+/* Breakpoint para Móvil y Tablet Portrait (< 768px) */
+@media (max-width: 767.98px) {
+  #appointments-view .pc-agenda-filter-grid {
+    grid-template-columns: 1fr 1fr !important;
+    grid-template-areas:
+      "search search"
+      "date branch"
+      "vet vet"
+      "status direction"
+      "actions actions" !important;
+    gap: 0.65rem !important;
+  }
+
+  #appointments-view .pc-col-search {
+    justify-self: stretch;
+  }
+
+  #appointments-view .pc-agenda-search-group {
+    max-width: none;
+    width: 100%;
+  }
+
+  #appointments-view .pc-col-actions {
+    display: flex !important;
+    flex-direction: row !important;
+    width: 100% !important;
+    justify-self: stretch;
+    margin-top: 0.25rem;
+  }
+
+  #appointments-view .pc-col-actions #appointment-search-submit {
+    flex: 1 1 55% !important;
+    min-width: 0 !important;
+  }
+
+  #appointments-view .pc-col-actions #appointment-search-clear {
+    flex: 1 1 45% !important;
+    min-width: 0 !important;
+  }
+}
+
+/* Breakpoint para Móvil estrecho (< 480px) */
+@media (max-width: 479.98px) {
+  #appointments-view .pc-agenda-filter-grid {
+    grid-template-columns: 1fr !important;
+    grid-template-areas:
+      "search"
+      "date"
+      "branch"
+      "vet"
+      "status"
+      "direction"
+      "actions" !important;
+    gap: 0.55rem !important;
+  }
+
+  #appointments-view .pc-col-actions {
+    margin-top: 0.35rem;
+  }
+}
+
+/* Respeto estricto a preferencias de reducción de movimiento */
+@media (prefers-reduced-motion: reduce) {
+  #appointments-view #appointment-search-form,
+  #appointments-view .form-control,
+  #appointments-view .form-select,
+  #appointments-view #appointment-search-submit,
+  #appointments-view #appointment-search-clear {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+#appointments-view .pc-filter-actions {
+  min-width: 10rem;
+  flex-wrap: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   3. Resumen de la Jornada (Franja Compacta)
+   -------------------------------------------------------------------------- */
+#appointments-view .pc-agenda-summary-strip {
+  margin-bottom: 0.75rem !important;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+}
+
+#appointments-view .pc-agenda-strip-card {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  display: block !important;
+}
+
+/* Fila uniforme de 6 tarjetas compactas sobre el fondo de la vista */
+#appointments-view .pc-agenda-strip-metrics {
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  gap: 0.65rem !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
+
+/* Tarjeta individual reutilizando .pc-kpi-card */
+@keyframes pcAgendaKpiEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+#appointments-view:not([hidden]) .pc-agenda-stat-pill.pc-kpi-card {
+  animation: pcAgendaKpiEnter 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+#appointments-view:not([hidden]) .pc-agenda-stat-pill.pc-kpi-card:nth-of-type(1) { animation-delay: 0ms; }
+#appointments-view:not([hidden]) .pc-agenda-stat-pill.pc-kpi-card:nth-of-type(2) { animation-delay: 40ms; }
+#appointments-view:not([hidden]) .pc-agenda-stat-pill.pc-kpi-card:nth-of-type(3) { animation-delay: 80ms; }
+#appointments-view:not([hidden]) .pc-agenda-stat-pill.pc-kpi-card:nth-of-type(4) { animation-delay: 120ms; }
+#appointments-view:not([hidden]) .pc-agenda-stat-pill.pc-kpi-card:nth-of-type(5) { animation-delay: 160ms; }
+#appointments-view:not([hidden]) .pc-agenda-stat-pill.pc-kpi-card:nth-of-type(6) { animation-delay: 200ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  #appointments-view:not([hidden]) .pc-agenda-stat-pill.pc-kpi-card {
+    animation: none !important;
+  }
+}
+
+#appointments-view .pc-agenda-stat-pill.pc-kpi-card {
+  background: var(--pc-kpi-bg) !important;
+  border-color: var(--pc-kpi-border) !important;
+  color: var(--pc-kpi-text) !important;
+  cursor: default;
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #appointments-view .pc-agenda-stat-pill.pc-kpi-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 14px rgba(17, 28, 56, 0.08) !important;
+  }
+}
+
+#appointments-view .pc-agenda-stat-pill.pc-kpi-card:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
+  outline-offset: 2px;
+}
+
+#appointments-view .pc-agenda-stat-pill.pc-kpi-card .pc-kpi-card-icon {
+  background: var(--pc-kpi-icon-bg) !important;
+  color: var(--pc-kpi-icon-color) !important;
+}
+
+#appointments-view .pc-agenda-stat-pill.pc-kpi-card .pc-kpi-card-label {
+  color: var(--pc-kpi-label) !important;
+}
+
+#appointments-view .pc-agenda-stat-pill.pc-kpi-card .pc-kpi-card-value,
+#appointments-view .pc-agenda-stat-pill.pc-kpi-card [data-agenda-count] {
+  color: var(--pc-kpi-text) !important;
+  font-weight: 600 !important;
+  display: inline-block;
+  min-width: 2.2ch;
+  min-height: 1.25em;
+  line-height: 1.25;
+}
+
+#appointments-view .pc-agenda-stat-pill.pc-kpi-card [data-agenda-count].is-kpi-loading {
+  color: transparent !important;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    rgba(148, 163, 184, 0.18) 25%,
+    rgba(148, 163, 184, 0.34) 50%,
+    rgba(148, 163, 184, 0.18) 75%
+  );
+  background-size: 200% 100%;
+  animation: pcAgendaKpiShimmer 1.4s ease-in-out infinite;
+  user-select: none;
+}
+
+@keyframes pcAgendaKpiShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes pcAgendaKpiValueReveal {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+#appointments-view .pc-agenda-stat-pill.pc-kpi-card [data-agenda-count].is-kpi-reveal {
+  animation: pcAgendaKpiValueReveal 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #appointments-view .pc-agenda-stat-pill.pc-kpi-card {
+    transition: none;
+  }
+  #appointments-view .pc-agenda-stat-pill.pc-kpi-card:hover {
+    transform: none;
+  }
+  #appointments-view .pc-agenda-stat-pill.pc-kpi-card [data-agenda-count].is-kpi-loading {
+    animation: none;
+    background: rgba(148, 163, 184, 0.22);
+  }
+  #appointments-view .pc-agenda-stat-pill.pc-kpi-card [data-agenda-count].is-kpi-reveal {
+    animation: none;
+  }
+}
+
+/* Adaptabilidad responsive: Tablet (3 columnas) y Móvil (2 columnas) */
+@media (max-width: 1199.98px) {
+  #appointments-view .pc-agenda-strip-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 767.98px) {
+  #appointments-view .pc-agenda-strip-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.5rem !important;
+  }
+  #appointments-view .pc-agenda-stat-pill {
+    padding: 0.45rem 0.55rem !important;
+  }
+}
+
+/* Soporte fallback de tarjetas anteriores si se usaran */
+#appointments-view .pc-agenda-overview {
+  margin-bottom: 0.75rem !important;
+}
+
+#appointments-view .pc-agenda-stat-grid {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 0.75rem !important;
+}
+
+#appointments-view .pc-agenda-stat {
+  background: var(--pc-surface, #ffffff) !important;
+  border: 1px solid var(--pc-border, #E5EAF4) !important;
+  border-radius: 10px !important;
+  padding: 0.5rem 0.75rem !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 0.65rem !important;
+}
+
+#appointments-view .pc-agenda-stat-icon {
+  display: grid !important;
+  place-items: center !important;
+  flex: 0 0 32px !important;
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 8px !important;
+  background: var(--pc-primary-soft, #E8EEFF) !important;
+  color: var(--pc-primary, #2450F5) !important;
+}
+
+#appointments-view .pc-agenda-stat-icon svg {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+#appointments-view .pc-agenda-stat-title {
+  display: block;
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pc-text-muted, #667085);
+  margin-bottom: 0.1rem;
+}
+
+#appointments-view .pc-agenda-stat strong {
+  display: block;
+  font-size: 1.15rem !important;
+  font-weight: 700 !important;
+  color: var(--pc-text, #17233C) !important;
+  line-height: 1.2 !important;
+  font-variant-numeric: tabular-nums;
+  margin: 0 !important;
+}
+
+/* --------------------------------------------------------------------------
+   FullCalendar — Agenda Central Operativa (Inspiración Time Tracker / PetCare)
+   -------------------------------------------------------------------------- */
+@keyframes pcCalendarViewFadeIn {
+  from {
+    opacity: 0.88;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.pc-cal-animating {
+  animation: pcCalendarViewFadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.pc-agenda-empty-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.8rem;
+  margin-bottom: 0.625rem;
+  border-radius: var(--pc-radius-sm, 8px);
+  background-color: var(--pc-primary-subtle, #F3F6FF);
+  border: 1px solid var(--pc-border, #E5EAF4);
+  color: var(--pc-text-muted, #667085);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.pc-agenda-empty-banner svg {
+  color: var(--pc-primary, #2450F5);
+  flex-shrink: 0;
+}
+
+.pc-agenda-empty-banner[hidden] {
+  display: none !important;
+}
+
+#appointments-calendar.pc-agenda-calendar-surface {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0.875rem 1rem 1rem;
+  box-shadow: none;
+  margin-bottom: 0;
+  overflow: visible;
+}
+
+.fc,
+.fc *,
+.fc *::before,
+.fc *::after {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important;
+}
+
+.fc {
+  font-size: 0.8125rem !important;
+}
+
+/* Ocultar iconos de fuente FullCalendar para evitar cuadros vacíos o glifos rotos */
+.fc .fc-icon {
+  display: none !important;
+}
+
+/* Cabecera del calendario */
+.fc .fc-toolbar {
+  margin-bottom: 0.875rem !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 0.75rem !important;
+  flex-wrap: wrap !important;
+  padding: 0.25rem 0.15rem !important;
+}
+
+.fc .fc-toolbar-chunk {
+  display: flex !important;
+  align-items: center !important;
+  gap: 0.375rem !important;
+}
+
+.fc .fc-toolbar-title {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+  font-size: 1.15rem !important;
+  font-weight: 700 !important;
+  color: var(--pc-text, #17233C) !important;
+  letter-spacing: -0.02em !important;
+  text-transform: capitalize !important;
+  margin: 0 !important;
+}
+
+/* Botones de navegación y vistas unificados con tokens PetCare */
+.fc .fc-button-group {
+  display: inline-flex !important;
+  align-items: center !important;
+  border-radius: 8px !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  overflow: hidden !important;
+  border: 1px solid var(--pc-border-strong, #CDD7EA) !important;
+  background: #ffffff !important;
+}
+
+.fc .fc-button-group > .fc-button {
+  border: none !important;
+  border-radius: 0 !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+}
+
+.fc .fc-button-group > .fc-button:not(:last-child) {
+  border-right: 1px solid var(--pc-border-strong, #CDD7EA) !important;
+}
+
+.fc .fc-button {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+  min-height: 34px !important;
+  height: 34px !important;
+  padding: 0.25rem 0.75rem !important;
+  font-size: 0.8125rem !important;
+  font-weight: 600 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0.35rem !important;
+  transition: all 120ms ease !important;
+  cursor: pointer !important;
+}
+
+.fc .fc-button-primary {
+  background: var(--pc-surface, #ffffff) !important;
+  border: 1px solid var(--pc-border-strong, #CDD7EA) !important;
+  color: var(--pc-text, #17233C) !important;
+}
+
+.fc .fc-button-primary:hover:not(:disabled) {
+  background: var(--pc-primary-soft, #E8EEFF) !important;
+  border-color: var(--pc-primary, #2450F5) !important;
+  color: var(--pc-primary, #2450F5) !important;
+}
+
+.fc .fc-button-primary.fc-button-active,
+.fc .fc-button-primary:not(:disabled):active {
+  background: var(--pc-primary, #2450F5) !important;
+  border-color: var(--pc-primary, #2450F5) !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  box-shadow: 0 1px 3px rgba(36, 80, 245, 0.25) !important;
+}
+
+.fc .fc-button-primary:is(.fc-timeGridDay-button, .fc-timeGridWeek-button, .fc-listWeek-button, .fc-listMode-button):is(.fc-button-active, [aria-pressed="true"]) {
+  background: var(--pc-sidebar-bg, #2447A8) !important;
+  border-color: var(--pc-sidebar-bg, #2447A8) !important;
+  color: #FFFFFF !important;
+  font-weight: 700 !important;
+  box-shadow: 0 1px 2px rgba(27, 56, 130, 0.16) !important;
+}
+
+.fc .fc-button-primary:is(.fc-timeGridDay-button, .fc-timeGridWeek-button, .fc-listWeek-button, .fc-listMode-button):focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5) !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 3px rgba(36, 80, 245, 0.18) !important;
+  position: relative;
+  z-index: 2;
+}
+
+.fc .fc-button-primary:disabled {
+  opacity: 0.45 !important;
+  cursor: not-allowed !important;
+}
+
+.fc .fc-today-button {
+  border-radius: 8px !important;
+  font-weight: 700 !important;
+}
+
+.fc .fc-today-button:disabled {
+  background: var(--pc-surface-muted, #F8FAFD) !important;
+  border-color: var(--pc-border, #E5EAF4) !important;
+  color: var(--pc-text-muted, #667085) !important;
+  opacity: 0.65 !important;
+  cursor: default !important;
+}
+
+.fc .fc-prev-button,
+.fc .fc-next-button {
+  width: 34px !important;
+  min-width: 34px !important;
+  padding: 0 !important;
+}
+
+/* Cheurones SVG nítidos y funcionales en botones Anterior y Siguiente */
+.fc .fc-prev-button::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2317233C' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 18-6-6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  vertical-align: -2px;
+}
+
+.fc .fc-next-button::after {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2317233C' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  vertical-align: -2px;
+}
+
+.fc .fc-prev-button:hover:not(:disabled)::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232450F5' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 18-6-6 6-6'/%3E%3C/svg%3E");
+}
+
+.fc .fc-next-button:hover:not(:disabled)::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232450F5' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
+}
+
+/* Grilla semanal y encabezados de columnas (Tokens PetCare) */
+.fc-theme-standard .fc-scrollgrid {
+  border-radius: 12px !important;
+  overflow: hidden !important;
+  border: 1px solid var(--pc-border, #E5EAF4) !important;
+  background-color: var(--pc-surface, #FFFFFF) !important;
+}
+
+.fc-theme-standard th,
+.fc-theme-standard td,
+.fc-theme-standard .fc-scrollgrid {
+  border-color: var(--pc-border, #E5EAF4) !important;
+}
+
+.fc-col-header-cell {
+  background: var(--pc-surface-muted, #F8FAFD) !important;
+  padding: 0.45rem 0.25rem !important;
+  border-bottom: 1px solid var(--pc-border, #E5EAF4) !important;
+}
+
+/* En vista Día la fecha completa ya se muestra en .fc-toolbar-title */
+.fc .fc-timeGridDay-view .fc-scrollgrid-section-header {
+  display: none !important;
+}
+
+.fc-col-header-cell-cushion {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+  text-decoration: none !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 2px 4px !important;
+}
+
+.pc-cal-day-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.pc-cal-day-name {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--pc-text-muted, #667085);
+  letter-spacing: 0.05em;
+  line-height: 1.1;
+}
+
+.pc-cal-day-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--pc-text, #17233C);
+  line-height: 1;
+}
+
+.fc-day-today {
+  background: rgba(36, 80, 245, 0.025) !important;
+}
+
+.fc-day-today .pc-cal-day-name {
+  color: var(--pc-primary, #2450F5);
+}
+
+.fc-day-today .pc-cal-day-num {
+  background-color: var(--pc-primary, #2450F5);
+  color: #FFFFFF;
+}
+
+.fc .fc-timegrid-axis {
+  width: 58px !important;
+  min-width: 58px !important;
+}
+
+.fc-timegrid-slot-label-cushion {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+  color: var(--pc-text-muted, #667085) !important;
+  font-size: 0.71rem !important;
+  font-weight: 600 !important;
+  font-variant-numeric: tabular-nums !important;
+  padding-right: 0.5rem !important;
+}
+
+.fc-timegrid-slot {
+  height: 46px !important;
+}
+
+.fc .fc-timegrid-slot-minor {
+  border-top-style: dashed !important;
+  border-top-color: rgba(205, 215, 234, 0.55) !important;
+}
+
+.fc-timegrid-slot-lane {
+  vertical-align: middle !important;
+}
+
+/* Sombreado horizontal intercalado por bloques de 1 hora en Día y Semana */
+.fc :is(.fc-timeGridDay-view, .fc-timeGridWeek-view) .fc-timegrid-slots tbody tr:nth-child(4n + 1) > td,
+.fc :is(.fc-timeGridDay-view, .fc-timeGridWeek-view) .fc-timegrid-slots tbody tr:nth-child(4n + 2) > td {
+  background-color: #FFFFFF !important;
+}
+
+.fc :is(.fc-timeGridDay-view, .fc-timeGridWeek-view) .fc-timegrid-slots tbody tr:nth-child(4n + 3) > td,
+.fc :is(.fc-timeGridDay-view, .fc-timeGridWeek-view) .fc-timegrid-slots tbody tr:nth-child(4n + 4) > td {
+  background-color: #F5F8FC !important;
+}
+
+.fc .fc-timeGridWeek-view .fc-timegrid-cols .fc-timegrid-col:not(:first-child) {
+  border-left-color: transparent;
+}
+
+.fc .fc-timeGridWeek-view .fc-timegrid-cols .fc-timegrid-col:not(:last-child) {
+  border-right-color: transparent;
+}
+
+.fc .fc-timeGridWeek-view .fc-timegrid-cols .fc-timegrid-col + .fc-timegrid-col .fc-timegrid-col-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -1px;
+  width: 1px;
+  background: var(--fc-border-color, #CFDAEE);
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* Línea horaria actual discreta y semántica con azul PetCare */
+.fc-timegrid-now-indicator-line {
+  border-color: var(--pc-primary, #2450F5) !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  opacity: 0.75 !important;
+}
+
+.fc-timegrid-now-indicator-arrow {
+  border-color: var(--pc-primary, #2450F5) !important;
+  border-width: 4px 0 4px 5px !important;
+  opacity: 0.85 !important;
+}
+
+/* Eventos en FullCalendar — Tarjetas clínicas modernas y proporcionales */
+.fc-timegrid-event,
+.fc-daygrid-event {
+  border-radius: 8px !important;
+  cursor: pointer !important;
+  padding: 4px 7px !important;
+  margin: 1px 2px !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  transition: box-shadow 140ms ease, filter 140ms ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-timegrid-event,
+  .fc-daygrid-event {
+    transition: none !important;
+  }
+}
+
+.fc-timegrid-event .fc-event-main,
+.fc-timegrid-event .fc-event-main-frame {
+  padding: 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  height: 100% !important;
+}
+
+.fc-timegrid-event:hover,
+.fc-daygrid-event:hover {
+  filter: brightness(0.985) !important;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.09) !important;
+}
+
+.fc-timegrid-event.fc-event-reschedulable {
+  cursor: grab !important;
+}
+
+.fc-timegrid-event.fc-event-reschedulable:active,
+.fc-timegrid-event.fc-event-dragging {
+  cursor: grabbing !important;
+  opacity: 0.9 !important;
+}
+
+.fc-timegrid-event:focus-visible,
+.fc-daygrid-event:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5) !important;
+  outline-offset: 1px !important;
+}
+
+.pc-cal-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-right: 5px;
+}
+
+.pc-status-dot-programada { background-color: #2450F5; }
+.pc-status-dot-confirmada { background-color: #10B981; }
+.pc-status-dot-en-espera { background-color: #F59E0B; }
+.pc-status-dot-en-atencion { background-color: #4F46E5; }
+.pc-status-dot-finalizada { background-color: #64748B; }
+.pc-status-dot-cancelada,
+.pc-status-dot-no-asistio { background-color: #EF4444; }
+
+/* Paleta clínica canónica PetCare: Bordes sutiles de 3px, fondos pastel suaves y alto contraste */
+
+/* 1. Programada: Azul PetCare */
+.fc-event-programada {
+  background-color: #F0F4FF !important;
+  border-left: 3px solid #2450F5 !important;
+  border-top: 1px solid #D6E2FC !important;
+  border-right: 1px solid #D6E2FC !important;
+  border-bottom: 1px solid #D6E2FC !important;
+  color: #1A3DB8 !important;
+}
+.fc-event-programada .pc-cal-status-pill {
+  background: #E0ECFF !important;
+  border: 1px solid #C4D7FA !important;
+  color: #1A3DB8 !important;
+}
+
+/* 2. Confirmada: Verde PetCare */
+.fc-event-confirmada {
+  background-color: #F0FDF4 !important;
+  border-left: 3px solid #10B981 !important;
+  border-top: 1px solid #DCFCE7 !important;
+  border-right: 1px solid #DCFCE7 !important;
+  border-bottom: 1px solid #DCFCE7 !important;
+  color: #065F46 !important;
+}
+.fc-event-confirmada .pc-cal-status-pill {
+  background: #DCFCE7 !important;
+  border: 1px solid #BBF7D0 !important;
+  color: #065F46 !important;
+}
+
+/* 3. En espera: Ámbar moderado */
+.fc-event-en-espera {
+  background-color: #FFFBEB !important;
+  border-left: 3px solid #F59E0B !important;
+  border-top: 1px solid #FEF3C7 !important;
+  border-right: 1px solid #FEF3C7 !important;
+  border-bottom: 1px solid #FEF3C7 !important;
+  color: #92400E !important;
+}
+.fc-event-en-espera .pc-cal-status-pill {
+  background: #FEF3C7 !important;
+  border: 1px solid #FDE68A !important;
+  color: #92400E !important;
+}
+
+/* 4. En atención: Azul profundo / violeta armónico */
+.fc-event-en-atencion {
+  background-color: #F5F3FF !important;
+  border-left: 3px solid #4F46E5 !important;
+  border-top: 1px solid #EDE9FE !important;
+  border-right: 1px solid #EDE9FE !important;
+  border-bottom: 1px solid #EDE9FE !important;
+  color: #3730A3 !important;
+}
+.fc-event-en-atencion .pc-cal-status-pill {
+  background: #EDE9FE !important;
+  border: 1px solid #DDD6FE !important;
+  color: #3730A3 !important;
+}
+
+/* 5. Finalizada: Gris neutro */
+.fc-event-finalizada {
+  background-color: #F8FAFC !important;
+  border-left: 3px solid #64748B !important;
+  border-top: 1px solid #E2E8F0 !important;
+  border-right: 1px solid #E2E8F0 !important;
+  border-bottom: 1px solid #E2E8F0 !important;
+  color: #334155 !important;
+}
+.fc-event-finalizada .pc-cal-status-pill {
+  background: #F1F5F9 !important;
+  border: 1px solid #CBD5E1 !important;
+  color: #334155 !important;
+}
+
+/* 6. Cancelada / No asistió: Rojo suave */
+.fc-event-cancelada,
+.fc-event-no-asistio {
+  background-color: #FEF2F2 !important;
+  border-left: 3px solid #EF4444 !important;
+  border-top: 1px solid #FEE2E2 !important;
+  border-right: 1px solid #FEE2E2 !important;
+  border-bottom: 1px solid #FEE2E2 !important;
+  color: #991B1B !important;
+}
+.fc-event-cancelada .pc-cal-status-pill,
+.fc-event-no-asistio .pc-cal-status-pill {
+  background: #FEE2E2 !important;
+  border: 1px solid #FECACA !important;
+  color: #991B1B !important;
+}
+
+/* Prevención absoluta de texto blanco sobre fondos claros */
+#appointments-calendar .fc-event,
+#appointments-calendar .fc-event-main,
+#appointments-calendar .fc-event-main-frame,
+#appointments-calendar .fc-event a,
+#appointments-calendar .pc-cal-event-inner,
+#appointments-calendar .pc-cal-event-inner * {
+  color: inherit !important;
+}
+
+/* Jerarquía unificada del evento en Día y Semana:
+   1) Cabecera: paciente arriba a la izquierda + estado arriba a la derecha
+   2) Hora: inicio o rango completo
+   3) Tipo de atención (solo tarjetas altas) */
+.pc-cal-event-inner {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  height: 100% !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  gap: 2px !important;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+}
+
+.pc-cal-event-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+  width: 100% !important;
+}
+
+.pc-cal-event-header .pc-cal-status-pill {
+  flex-shrink: 0 !important;
+}
+
+/* Mascota destacada (lo más visible del turno) */
+.pc-cal-event-patient {
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  line-height: 1.15 !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+
+.pc-cal-avatar {
+  display: inline-grid !important;
+  place-items: center !important;
+  border-radius: 50% !important;
+  background-color: rgba(255, 255, 255, 0.78) !important;
+  border: 1px solid rgba(17, 28, 56, 0.14) !important;
+  color: inherit !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  overflow: hidden !important;
+  flex-shrink: 0 !important;
+}
+
+.pc-cal-avatar--sm {
+  width: 18px !important;
+  height: 18px !important;
+  font-size: 0.6rem !important;
+}
+
+.pc-cal-avatar--md {
+  width: 22px !important;
+  height: 22px !important;
+  font-size: 0.68rem !important;
+}
+
+.pc-cal-avatar--list {
+  width: 32px !important;
+  height: 32px !important;
+  font-size: 0.8125rem !important;
+}
+
+.pc-cal-view-timeGridDay .pc-cal-avatar--sm {
+  width: 20px !important;
+  height: 20px !important;
+  font-size: 0.65rem !important;
+}
+
+.pc-cal-view-timeGridDay .pc-cal-avatar--md {
+  width: 24px !important;
+  height: 24px !important;
+  font-size: 0.72rem !important;
+}
+
+.pc-cal-avatar img.pc-demo-patient-photo {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 50% !important;
+  display: block !important;
+}
+
+/* Vista Lista: diseño propio definido en la sección de Vista Lista */
+
+.pc-cal-patient-name {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+  font-size: 0.8125rem !important;
+  font-weight: 750 !important;
+  letter-spacing: -0.015em !important;
+  line-height: 1.15 !important;
+  color: inherit !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.pc-cal-event-time {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+  font-size: 0.6875rem !important;
+  font-weight: 600 !important;
+  line-height: 1.15 !important;
+  white-space: nowrap !important;
+  letter-spacing: -0.01em !important;
+  font-variant-numeric: tabular-nums !important;
+  color: inherit !important;
+  opacity: 0.88 !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.pc-cal-time-start {
+  display: none !important;
+}
+
+.fc-timegrid-event.pc-cal-block--narrow-time .pc-cal-time-range {
+  display: none !important;
+}
+
+.fc-timegrid-event.pc-cal-block--narrow-time .pc-cal-time-start {
+  display: inline !important;
+}
+
+.fc-timegrid-event.pc-cal-block--hide-avatar .pc-cal-avatar {
+  display: none !important;
+}
+
+.fc-timegrid-event.pc-cal-block--icon-status .pc-cal-status-label {
+  display: none !important;
+}
+
+.fc-timegrid-event.pc-cal-block--icon-status .pc-cal-status-pill {
+  padding: 2px 4px !important;
+  gap: 0 !important;
+}
+
+.fc-timegrid-event.pc-cal-block--ultra-short {
+  padding: 1px 5px !important;
+}
+
+.fc-timegrid-event.pc-cal-block--ultra-short .pc-cal-event-inner {
+  justify-content: center !important;
+  gap: 1px !important;
+}
+
+.fc-timegrid-event.pc-cal-block--ultra-short .pc-cal-patient-name {
+  font-size: 0.74rem !important;
+  line-height: 1.08 !important;
+}
+
+.fc-timegrid-event.pc-cal-block--ultra-short .pc-cal-event-time {
+  font-size: 0.64rem !important;
+  line-height: 1.05 !important;
+}
+
+.pc-cal-event-meta {
+  display: none !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 3px !important;
+  margin-top: 1px !important;
+  line-height: 1 !important;
+  overflow: hidden !important;
+}
+
+.fc-timegrid-event.pc-cal-block--show-type .pc-cal-event-meta {
+  display: flex !important;
+}
+
+/* Badges compactos y legibles */
+.pc-cal-status-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 2.5px !important;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+  font-size: 0.625rem !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.02em !important;
+  padding: 1.5px 4.5px !important;
+  border-radius: 4px !important;
+  white-space: nowrap !important;
+  box-sizing: border-box !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+}
+
+.pc-cal-status-pill svg {
+  width: 9px !important;
+  height: 9px !important;
+  flex-shrink: 0 !important;
+}
+
+.pc-cal-type-tag {
+  display: inline-flex !important;
+  align-items: center !important;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+  font-size: 0.625rem !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  padding: 1px 4px !important;
+  border-radius: 4px !important;
+  background: rgba(255, 255, 255, 0.7) !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  color: inherit !important;
+  opacity: 0.9 !important;
+  box-sizing: border-box !important;
+}
+
+/* En Vista Semana: Columnas más estrechas, priorizando la etiqueta de estado */
+.fc-timeGridWeek-view .pc-cal-dur-short .pc-cal-status-pill {
+  font-size: 0.58rem !important;
+  padding: 1px 4px !important;
+  gap: 2px !important;
+}
+
+.fc-timeGridWeek-view .pc-cal-dur-short .pc-cal-event-time {
+  font-size: 0.65rem !important;
+}
+
+/* En Vista Día: Mayor amplitud y disposición vertical ordenada */
+.fc-timeGridDay-view .pc-cal-dur-long .pc-cal-event-inner {
+  gap: 3px !important;
+}
+
+.fc-timeGridDay-view .pc-cal-dur-long .pc-cal-patient-name {
+  font-size: 0.875rem !important;
+}
+
+.fc-timeGridDay-view .pc-cal-type-tag {
+  display: inline-flex !important;
+}
+
+/* Barra discreta de rango (Por día / Por semana) y coincidencias en Vista Lista */
+.pc-agenda-list-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.5rem 1rem 0;
+  margin-bottom: 0;
+}
+
+.pc-agenda-list-controls[hidden] {
+  display: none !important;
+}
+
+#appointments-list-controls:not([hidden]) + #appointments-calendar.pc-agenda-calendar-surface {
+  padding-top: 0.35rem;
+}
+
+.pc-agenda-list-range-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  background: var(--pc-surface-muted, #F8FAFD);
+  border: 1px solid var(--pc-border, #D5DFEE);
+  border-radius: 8px;
+  gap: 2px;
+}
+
+.pc-agenda-list-range-btn {
+  border: none;
+  background: transparent;
+  color: var(--pc-text-muted, #667085);
+  font-size: 0.78125rem;
+  font-weight: 600;
+  padding: 0.28rem 0.7rem;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.pc-agenda-list-range-btn:hover {
+  color: var(--pc-text, #17233C);
+}
+
+.pc-agenda-list-range-btn.is-active {
+  background: var(--pc-surface, #FFFFFF);
+  color: var(--pc-primary, #2450F5);
+  box-shadow: 0 1px 2px rgba(23, 35, 60, 0.08);
+}
+
+.pc-agenda-list-range-btn:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
+  outline-offset: 1px;
+}
+
+.pc-agenda-list-matches {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--pc-text-muted, #667085);
+}
+
+/* Vista Lista en FullCalendar — Superficie blanca agrupada por día y 3 zonas alineadas */
+.fc :is(.fc-listDay-view, .fc-listWeek-view).fc-list {
+  border: 1px solid var(--pc-border, #D5DFEE) !important;
+  border-radius: 12px !important;
+  overflow: hidden !important;
+  background: var(--pc-surface, #FFFFFF) !important;
+  box-shadow: var(--pc-shadow-card) !important;
+}
+
+.fc :is(.fc-listDay-view, .fc-listWeek-view) .fc-list-table {
+  border-collapse: collapse !important;
+  border-spacing: 0 !important;
+  border: none !important;
+  width: 100% !important;
+  table-layout: auto !important;
+  background: var(--pc-surface, #FFFFFF) !important;
+}
+
+.fc :is(.fc-listDay-view, .fc-listWeek-view) tr.fc-list-day th {
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+}
+
+.fc :is(.fc-listDay-view, .fc-listWeek-view) .fc-list-day-cushion {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+  background: #EEF3FA !important;
+  color: var(--pc-text, #17233C) !important;
+  font-size: 0.8125rem !important;
+  font-weight: 700 !important;
+  padding: 0.45rem 1rem !important;
+  border-radius: 0 !important;
+  border: none !important;
+  border-top: 1px solid var(--pc-border, #D5DFEE) !important;
+  border-bottom: 1px solid var(--pc-border, #D5DFEE) !important;
+}
+
+.fc :is(.fc-listDay-view, .fc-listWeek-view) tr.fc-list-day:first-child .fc-list-day-cushion {
+  border-top: none !important;
+}
+
+.pc-list-day-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.pc-list-day-title {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--pc-text, #17233C);
+  letter-spacing: -0.01em;
+}
+
+.pc-list-day-today-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 0.14rem 0.55rem;
+  border-radius: 9999px;
+  background-color: var(--pc-primary-soft, #E8EEFF);
+  color: var(--pc-primary, #2450F5);
+  border: 1px solid #C4D7FA;
+}
+
+.fc :is(.fc-listDay-view, .fc-listWeek-view) .fc-list-event-time,
+.fc :is(.fc-listDay-view, .fc-listWeek-view) .fc-list-event-graphic,
+.fc :is(.fc-listDay-view, .fc-listWeek-view) .fc-list-event-dot {
+  display: none !important;
+}
+
+.fc :is(.fc-listDay-view, .fc-listWeek-view) tr.fc-list-event {
+  background-color: transparent !important;
+  cursor: pointer;
+}
+
+.fc :is(.fc-listDay-view, .fc-listWeek-view) tr.fc-list-event td {
+  background-color: var(--pc-surface, #FFFFFF) !important;
+  border: none !important;
+  border-bottom: 1px solid #E8EEF7 !important;
+  padding: 0 !important;
+  vertical-align: middle !important;
+  transition: background-color 120ms ease !important;
+}
+
+.fc :is(.fc-listDay-view, .fc-listWeek-view) tr.fc-list-event td.fc-list-event-title {
+  width: 100% !important;
+}
+
+.fc :is(.fc-listDay-view, .fc-listWeek-view) tr.fc-list-event td.fc-list-event-title > a {
+  display: block !important;
+  width: 100% !important;
+  color: inherit !important;
+  text-decoration: none !important;
+}
+
+.fc :is(.fc-listDay-view, .fc-listWeek-view) tr.fc-list-event:last-child td {
+  border-bottom: none !important;
+}
+
+.fc :is(.fc-listDay-view, .fc-listWeek-view) tr.fc-list-event:hover td {
+  background-color: var(--pc-primary-subtle, #F3F6FF) !important;
+}
+
+.fc :is(.fc-listDay-view, .fc-listWeek-view) tr.fc-list-event:focus-visible {
+  outline: none !important;
+}
+
+.fc :is(.fc-listDay-view, .fc-listWeek-view) tr.fc-list-event:focus-visible td {
+  background-color: var(--pc-primary-subtle, #F3F6FF) !important;
+  box-shadow: inset 0 0 0 2px var(--pc-primary, #2450F5) !important;
+}
+
+/* Celda de contenido en Vista Lista: 3 zonas alineadas */
+#appointments-calendar .pc-cal-view-listWeek {
+  display: grid !important;
+  grid-template-columns: 8rem minmax(0, 1fr) auto !important;
+  grid-template-areas: "time main status" !important;
+  align-items: center !important;
+  gap: 0.75rem 1rem !important;
+  padding: 0.75rem 1rem !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  color: var(--pc-text, #17233C) !important;
+}
+
+#appointments-calendar .pc-cal-view-listWeek .pc-cal-list-time {
+  grid-area: time;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--pc-text-muted, #667085) !important;
+  white-space: nowrap;
+}
+
+#appointments-calendar .pc-cal-view-listWeek .pc-cal-list-main {
+  grid-area: main;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+#appointments-calendar .pc-cal-view-listWeek .pc-cal-avatar--list {
+  background-color: var(--pc-primary-soft, #E8EEFF) !important;
+  color: var(--pc-primary, #2450F5) !important;
+  border: 1px solid #D6E2FC !important;
+}
+
+#appointments-calendar .pc-cal-view-listWeek .pc-cal-list-patient-group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 0.125rem;
+}
+
+#appointments-calendar .pc-cal-view-listWeek .pc-cal-list-patient {
+  font-size: 0.875rem !important;
+  font-weight: 700 !important;
+  color: var(--pc-text, #17233C) !important;
+  line-height: 1.3 !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#appointments-calendar .pc-cal-view-listWeek .pc-cal-list-type {
+  font-size: 0.78125rem !important;
+  font-weight: 500 !important;
+  color: var(--pc-text-muted, #667085) !important;
+  line-height: 1.25 !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#appointments-calendar .pc-cal-view-listWeek .pc-cal-list-status {
+  grid-area: status;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+}
+
+#appointments-calendar .pc-cal-view-listWeek .pc-cal-status-pill {
+  font-size: 0.78125rem !important;
+  line-height: 1.2 !important;
+  padding: 0.25rem 0.625rem !important;
+  border-radius: 9999px !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+}
+
+#appointments-calendar .fc-list-event.fc-event-programada .pc-cal-status-pill { color: #1A3DB8 !important; }
+#appointments-calendar .fc-list-event.fc-event-confirmada .pc-cal-status-pill { color: #065F46 !important; }
+#appointments-calendar .fc-list-event.fc-event-en-espera .pc-cal-status-pill { color: #92400E !important; }
+#appointments-calendar .fc-list-event.fc-event-en-atencion .pc-cal-status-pill { color: #3730A3 !important; }
+#appointments-calendar .fc-list-event.fc-event-finalizada .pc-cal-status-pill { color: #334155 !important; }
+#appointments-calendar .fc-list-event.fc-event-cancelada .pc-cal-status-pill,
+#appointments-calendar .fc-list-event.fc-event-no-asistio .pc-cal-status-pill { color: #991B1B !important; }
+
+@media (max-width: 639.98px) {
+  .fc :is(.fc-listDay-view, .fc-listWeek-view) .fc-list-day-cushion {
+    padding: 0.45rem 0.75rem !important;
+  }
+
+  #appointments-calendar .pc-cal-view-listWeek {
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    grid-template-areas:
+      "main main"
+      "time status" !important;
+    gap: 0.45rem 0.75rem !important;
+    padding: 0.75rem !important;
+  }
+
+  #appointments-calendar .pc-cal-view-listWeek .pc-cal-list-time {
+    padding-left: calc(32px + 0.65rem);
+    font-size: 0.78125rem;
+  }
+
+  #appointments-calendar .pc-cal-view-listWeek .pc-cal-status-pill {
+    font-size: 0.75rem !important;
+    padding: 0.22rem 0.55rem !important;
+  }
+}
+
+.fc .fc-list-empty {
+  background: var(--pc-surface, #ffffff) !important;
+  padding: 1.5rem 1rem !important;
+  border-radius: 8px;
+  color: var(--pc-text-muted, #667085) !important;
+  font-size: 0.8125rem !important;
+  text-align: center;
+}
+
+/* Popover de detalle/acciones de FullCalendar */
+.pc-agenda-event-popover[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  max-width: 340px;
+  max-height: calc(100vh - 24px);
+  border: 1px solid var(--pc-border-strong, #BFCDE2);
+  border-radius: 12px;
+  background: var(--pc-surface, #ffffff);
+  box-shadow: var(--pc-shadow-floating, 0 14px 34px -6px rgba(17, 28, 56, 0.18), 0 0 0 1px rgba(23, 35, 60, 0.05));
+  z-index: 1060;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.pc-agenda-event-popover .pc-popover-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem 0.75rem;
+  background-color: var(--pc-surface, #ffffff);
+  border-bottom: 1px solid var(--pc-border, #E5EAF4);
+}
+
+.pc-agenda-event-popover .pc-popover-header-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.pc-agenda-event-popover .pc-popover-patient {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--pc-text, #17233C);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.pc-agenda-event-popover .btn-close-sm {
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  flex-shrink: 0;
+  border-radius: 6px;
+}
+
+.pc-agenda-event-popover .btn-close-sm:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
+  outline-offset: 2px;
+}
+
+.pc-agenda-event-popover .pc-popover-body {
+  padding: 0.875rem 1rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.pc-agenda-event-popover .pc-popover-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.pc-agenda-event-popover .pc-popover-detail-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.pc-agenda-event-popover .pc-popover-detail-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background-color: var(--pc-primary-soft, #E8EEFF);
+  color: var(--pc-primary, #2450F5);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.pc-agenda-event-popover .pc-popover-detail-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.pc-agenda-event-popover .pc-popover-detail-label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pc-text-muted, #64748B);
+  line-height: 1.2;
+}
+
+.pc-agenda-event-popover .pc-popover-detail-value {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--pc-text, #17233C);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.pc-agenda-event-popover .pc-popover-status-note {
+  margin-top: 0.6rem;
+  padding: 0.4rem 0.65rem;
+  border-radius: 8px;
+  background-color: #FFFBEB;
+  border: 1px solid #FDE68A;
+  color: #92400E;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.pc-agenda-event-popover .pc-popover-error-slot {
+  margin-top: 0.6rem;
+}
+
+.pc-action-inline-error {
+  border-radius: 8px;
+}
+
+.pc-action-error-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: inherit;
+}
+
+.pc-agenda-event-popover .pc-popover-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--pc-border, #E5EAF4);
+}
+
+.pc-agenda-event-popover .pc-popover-btn-primary {
+  width: 100%;
+  background-color: var(--pc-primary, #2450F5);
+  border: 1px solid var(--pc-primary, #2450F5);
+  color: #FFFFFF;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  min-height: 36px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pc-agenda-event-popover .pc-popover-btn-primary:hover:not(:disabled) {
+  background-color: var(--pc-primary-hover, #1638C8);
+  border-color: var(--pc-primary-hover, #1638C8);
+  color: #FFFFFF;
+}
+
+.pc-agenda-event-popover .pc-popover-secondary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.pc-agenda-event-popover .pc-popover-btn-secondary {
+  width: 100%;
+  background-color: var(--pc-surface, #FFFFFF);
+  border: 1px solid var(--pc-border-strong, #CDD7EA);
+  color: var(--pc-text, #17233C);
+  font-size: 0.78125rem;
+  font-weight: 600;
+  min-height: 34px;
+  padding: 0.3rem 0.5rem;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.pc-agenda-event-popover .pc-popover-btn-secondary:hover:not(:disabled) {
+  background-color: var(--pc-surface-muted, #F8FAFD);
+  border-color: var(--pc-primary, #2450F5);
+  color: var(--pc-primary-hover, #1638C8);
+}
+
+.pc-agenda-event-popover .pc-popover-secondary-grid > .pc-popover-btn-secondary:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.pc-agenda-event-popover .pc-popover-btn-danger {
+  width: 100%;
+  background-color: #FFF5F5;
+  border: 1px solid #FCA5A5;
+  color: #B91C1C;
+  font-size: 0.78125rem;
+  font-weight: 600;
+  min-height: 34px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pc-agenda-event-popover .pc-popover-btn-danger:hover:not(:disabled) {
+  background-color: #DC2626;
+  border-color: #DC2626;
+  color: #FFFFFF;
+}
+
+.pc-agenda-event-popover .pc-popover-actions .btn:focus-visible {
+  outline: 2px solid var(--pc-primary, #2450F5);
+  outline-offset: 2px;
+}
+
+.pc-agenda-event-popover .pc-popover-actions .btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 479.98px) {
+  .pc-agenda-event-popover .pc-popover-secondary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   4. Resultados, Tabla y Tarjetas
+   -------------------------------------------------------------------------- */
+#appointments-view #appointments-results {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+#appointments-view .pc-agenda-result-summary {
+  font-size: 0.8125rem;
+  margin-bottom: 0.625rem !important;
+}
+
+#appointments-view #appointments-summary {
+  font-size: 0.8125rem !important;
+  font-weight: 600 !important;
+  color: var(--pc-text-muted, #667085) !important;
+  letter-spacing: -0.01em;
+}
+
+/* Ocultar chips duplicados 'En filtro' y su contenedor para dejar una única fuente de resumen */
+#appointments-view .pc-agenda-result-summary > div:has(#appointments-status-indicators),
+#appointments-view #appointments-status-indicators {
+  display: none !important;
+}
+
+#appointments-view .pc-filter-chip {
+  background: var(--pc-surface-muted, #F8FAFD);
+  border: 1px solid var(--pc-border, #E5EAF4);
+  color: var(--pc-text-muted, #667085);
+  padding: 0.35rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+#appointments-view .pc-agenda-table-surface {
+  background: var(--pc-surface, #ffffff) !important;
+  border: 1px solid var(--pc-border, #D5DFEE) !important;
+  border-radius: 12px !important;
+  overflow: hidden !important;
+  box-shadow: var(--pc-shadow-card) !important;
+  padding: 0 !important;
+}
+
+#appointments-view .table {
+  margin: 0 !important;
+  font-size: 0.8125rem !important;
+  color: var(--pc-text, #17233C);
+  width: 100% !important;
+}
+
+#appointments-view .table thead th {
+  background-color: var(--pc-surface-muted, #F8FAFD) !important;
+  color: var(--pc-text-muted, #667085) !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.75rem 1rem !important;
+  border-bottom: 1px solid var(--pc-border, #E5EAF4) !important;
+}
+
+#appointments-view .table tbody td {
+  padding: 0.875rem 1rem !important;
+  border-bottom: 1px solid var(--pc-border, #E5EAF4) !important;
+  color: var(--pc-text, #17233C);
+  vertical-align: middle;
+  background-color: var(--pc-surface, #ffffff) !important;
+}
+
+#appointments-view .table tbody tr:hover td {
+  background-color: var(--pc-surface-muted, #F8FAFD) !important;
+}
+
+#appointments-view .pc-agenda-patient {
+  display: flex !important;
+  align-items: center !important;
+  gap: 0.65rem !important;
+}
+
+#appointments-view .pc-agenda-patient-avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  background: var(--pc-primary-soft, #E8EEFF);
+  color: var(--pc-primary, #2450F5);
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+
+#appointments-view .table .badge {
+  padding: 0.35rem 0.55rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+#appointments-view .pc-data-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8125rem;
+  color: var(--pc-text, #17233C);
+}
+
+/* Opciones de acciones de cita */
+#appointments-view .pc-agenda-actions-toggle {
+  min-height: 32px;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: 6px;
+}
+
+.pc-agenda-action-menu[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 6px;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  border: 1px solid var(--pc-border, #E5EAF4);
+  border-radius: 10px;
+  background: var(--pc-surface, #ffffff);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  z-index: 1060;
+}
+
+.pc-agenda-action-menu[popover]:popover-open {
+  display: grid;
+  gap: 4px;
+}
+
+.pc-agenda-action-menu[popover] > .btn {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  border: 0;
+  border-radius: 6px;
+  padding: 0.45rem 0.75rem;
+  text-align: left;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   5. Tarjetas Móviles
+   -------------------------------------------------------------------------- */
+#appointments-view .pc-record-card {
+  background: var(--pc-surface, #ffffff);
+  border: 1px solid var(--pc-border, #E5EAF4);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+}
+
+/* --------------------------------------------------------------------------
+   6. Estados Vacíos, Inicial y Carga
+   -------------------------------------------------------------------------- */
+#appointments-view .pc-empty-state-card {
+  background: var(--pc-surface, #ffffff) !important;
+  border: 1px dashed var(--pc-border-strong, #CDD7EA) !important;
+  border-radius: 12px !important;
+  padding: 1.25rem 1.5rem !important;
+  text-align: center;
+  margin-bottom: 0.875rem !important;
+  box-shadow: none !important;
+}
+
+#appointments-view .pc-empty-state-icon-wrap {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background-color: var(--pc-primary-soft, #E8EEFF);
+  color: var(--pc-primary, #2450F5);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.5rem;
+}
+
+#appointments-view .pc-empty-state-card p.fw-semibold {
+  font-size: 0.875rem;
+  color: var(--pc-text, #17233C);
+  margin-bottom: 0.2rem;
+}
+
+#appointments-view .pc-empty-state-card p.text-secondary {
+  font-size: 0.78rem;
+  color: var(--pc-text-muted, #667085);
+  margin-bottom: 0;
+}
+
+/* --------------------------------------------------------------------------
+   7. Responsividad y Accesibilidad
+   -------------------------------------------------------------------------- */
+@media (max-width: 991.98px) {
+  #appointments-view .pc-agenda-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .fc-timegrid .fc-scrollgrid-sync-table,
+  .fc-timegrid-body {
+    min-width: 650px !important;
+  }
+}
+
+@media (max-width: 767.98px) {
+  #appointments-view .pc-agenda-stat-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
   }
   #appointments-view #appointment-search-submit,
   #appointments-view #appointment-search-clear {
-    white-space: nowrap;
-    padding: .55rem .75rem;
-    font-size: .78rem;
+    flex: 1 1 auto;
+  }
+  .fc .fc-toolbar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 0.5rem !important;
+  }
+  .fc .fc-toolbar-chunk {
+    justify-content: center !important;
+    width: 100% !important;
+  }
+  .fc .fc-toolbar-title {
+    text-align: center !important;
   }
 }
-/* Filas de agenda: identidad unida y acciones alineadas, sin enlaces sueltos. */
-#appointments-view .pc-agenda-patient {
-  display: grid !important;
-  grid-template-columns: 46px minmax(65px,1fr);
-  grid-template-rows: auto auto;
-  column-gap: 10px !important;
-  row-gap: 3px !important;
-  max-width: 210px;
-  min-width: 125px;
-  align-items: center !important;
-}
-#appointments-view .pc-agenda-patient-avatar { grid-column: 1; grid-row: 1 / span 2; }
-#appointments-view .pc-agenda-patient > .fw-semibold { grid-column: 2; grid-row: 1; align-self: end; color: #0a4d36; }
-#appointments-view .table td .pc-agenda-patient > .btn {
-  grid-column: 2;
-  grid-row: 2;
-  justify-self: start;
-  align-self: start;
-  min-height: 24px;
-  padding: 0 !important;
-  font-size: .73rem;
-  line-height: 1.4;
-  text-align: left;
-  color: #497665;
-}
-#appointments-view .pc-agenda-patient > .btn:hover { color: #004e35; text-decoration: underline !important; }
-#appointments-view .pc-agenda-row-actions { display: inline-grid !important; grid-template-columns: repeat(2,max-content); gap: 5px !important; }
-#appointments-view .pc-agenda-row-actions > .btn { min-height: 34px; padding: .4rem .6rem; font-size: .73rem; }
-#appointments-view .pc-agenda-row-actions > .btn:only-child { grid-column: 1 / -1; }
-#appointments-view #appointments-results .table td { padding: 12px 10px; }
-#appointments-view #appointments-results .table td:nth-child(3),
-#appointments-view #appointments-results .table td:nth-child(4),
-#appointments-view #appointments-results .table td:nth-child(5) { white-space: nowrap; }
 
-/* Opciones nativas en la capa superior: no quedan recortadas por la tabla. */
-.pc-agenda-action-menu[popover] { position: fixed; inset: auto; margin: 0; padding: 7px; max-height: calc(100dvh - 24px); overflow-y: auto; border: 1px solid #d4e5db; border-radius: 13px; background: #fff; box-shadow: 0 5px 12px #134f3a15,0 16px 36px #134f3a20; }
-.pc-agenda-action-menu[popover]:popover-open { display: grid; gap: 4px; }
-.pc-agenda-action-menu[popover] > .btn { display: block; width: 100%; min-height: 39px; border: 0; border-radius: 8px; padding: 9px 11px; text-align: left; font-size: .82rem; white-space: normal; }
-.pc-agenda-action-menu[popover] > .btn:not(.btn-primary) { background: #fff; color: #24543e; }
-.pc-agenda-action-menu[popover] > .btn:not(.btn-primary):hover { background: #edf7f1; }
-.pc-agenda-action-menu[popover] > .btn-outline-danger { color: #b72828 !important; }
-.pc-agenda-action-menu[popover] > .btn-outline-danger:hover { background: #fff0ee !important; }
-.pc-agenda-action-menu[popover] > .btn:focus-visible { outline: 2px solid #26795a; outline-offset: -2px; }
-#appointments-view .pc-agenda-actions-toggle { min-width: 105px; min-height: 39px; border-radius: 10px; font-weight: 600; }
-#appointments-view #appointments-results .table td { padding-top: 12px; padding-bottom: 12px; }
-@media (max-width:767.98px) { .pc-agenda-action-menu[popover] > .btn { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) {
+  #appointments-calendar,
+  #appointments-calendar .fc-view-harness,
+  #appointments-calendar .fc-event,
+  .pc-cal-animating {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+#appointment-correct-arrival-dialog #appointment-correct-arrival-info .alert,
+#appointment-reschedule-arrival-notice .alert-info {
+  padding: 0.45rem 0.75rem;
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 400;
+  color: #1e3a5f;
+}
+
+#appointment-reschedule-arrival-notice .alert-info > .d-flex > span:first-child {
+  display: flex;
+  align-items: center;
+  min-height: 1.4em;
+  margin-top: 0 !important;
+}
+
+#appointment-correct-arrival-dialog #appointment-correct-arrival-info .alert p,
+#appointment-reschedule-arrival-notice .alert-info p {
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 400;
+  color: #1e3a5f;
+}
+
+#appointment-correct-arrival-dialog #appointment-correct-arrival-reason-help {
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+#appointment-correct-arrival-dialog #appointment-correct-arrival-reason-help.is-invalid-feedback {
+  color: #92400e !important;
+  font-weight: 500;
+}
+
+#appointments-calendar .pc-cal-block--compact .pc-cal-avatar,
+#appointments-calendar .pc-cal-block--compact .pc-cal-type-tag,
+#appointments-calendar .pc-cal-block--compact .pc-cal-status-pill span {
+  display: none !important;
+}
+
+#appointments-calendar .pc-cal-event-sub .pc-cal-event-time {
+  flex-shrink: 0 !important;
+}
+
+.pc-agenda-event-hint {
+  position: fixed;
+  z-index: 1080;
+  display: grid;
+  gap: 0.125rem;
+  max-inline-size: min(18rem, calc(100vw - 16px));
+  padding: 0.4rem 0.625rem;
+  border: 1px solid #cdd9ee;
+  border-radius: 0.5rem;
+  background: #fff;
+  box-shadow: 0 4px 14px rgb(28 53 108 / 15%);
+  color: #536581;
+  font: 0.75rem/1.35 'Plus Jakarta Sans', system-ui, sans-serif;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+
+.pc-agenda-event-hint strong {
+  color: #183178;
+  font-weight: 700;
+}

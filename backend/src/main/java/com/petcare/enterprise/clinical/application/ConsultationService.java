@@ -119,6 +119,20 @@ public class ConsultationService implements ConsultationUseCase {
         }
 
         Instant now = clock.instant();
+        java.time.ZoneId branchZone = java.time.ZoneId.of("America/Lima");
+        if (appointment.branchTimeZone() != null && !appointment.branchTimeZone().isBlank()) {
+            try {
+                branchZone = java.time.ZoneId.of(appointment.branchTimeZone());
+            } catch (Exception ignored) {
+                branchZone = java.time.ZoneId.of("America/Lima");
+            }
+        }
+        if (appointment.startsAt() != null
+                && appointment.startsAt().atZone(branchZone).toLocalDate().isBefore(now.atZone(branchZone).toLocalDate())) {
+            throw new InvalidAppointmentStatusTransitionException(
+                    "No se puede iniciar la atención porque la fecha de la cita ya pasó según la zona horaria de la sede. Reprográmala para atender al paciente.");
+        }
+
         boolean transitioned = appointmentGateway.startAttention(new StartAppointmentAttentionCommand(
                 tenantId,
                 appointment.id(),
@@ -897,6 +911,97 @@ public class ConsultationService implements ConsultationUseCase {
                         "hasGeneralInstructions", String.valueOf(normalizedGeneralInstructions != null))));
 
         return created;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ConsultationAddendumSummary> listAddendums(UUID consultationId) {
+        Objects.requireNonNull(consultationId, "consultationId is required");
+        UUID tenantId = audit.requireTenantMetadata().tenantId();
+        consultationRepository.findById(tenantId, consultationId)
+                .orElseThrow(ConsultationResourceNotFoundException::new);
+        return consultationRepository.findAddendums(tenantId, consultationId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ConsultationAddendumSummary getAddendum(UUID consultationId, UUID addendumId) {
+        Objects.requireNonNull(consultationId, "consultationId is required");
+        Objects.requireNonNull(addendumId, "addendumId is required");
+        UUID tenantId = audit.requireTenantMetadata().tenantId();
+        consultationRepository.findById(tenantId, consultationId)
+                .orElseThrow(ConsultationResourceNotFoundException::new);
+        return consultationRepository.findAddendumById(tenantId, consultationId, addendumId)
+                .orElseThrow(ConsultationResourceNotFoundException::new);
+    }
+
+    @Override
+    @Transactional
+    public ConsultationAddendumSummary addAddendum(UUID consultationId, CreateAddendumCommand command) {
+        Objects.requireNonNull(consultationId, "consultationId is required");
+        if (command == null) {
+            throw new InvalidConsultationDataException("addendum", "Los datos de la adenda son obligatorios.");
+        }
+        AuditMetadata metadata = audit.requireTenantMetadata();
+        UUID tenantId = metadata.tenantId();
+        UUID actorUserId = metadata.actorUserId();
+
+        ConsultationSummary consultation = consultationRepository.findById(tenantId, consultationId)
+                .orElseThrow(ConsultationResourceNotFoundException::new);
+
+        if (!ConsultationStatus.FINALIZADA.name().equals(consultation.status())) {
+            throw new InvalidConsultationStatusException(
+                    "Solo se pueden registrar adendas clínicas sobre consultas finalizadas.");
+        }
+
+        if (command.reason() == null || command.reason().isBlank()) {
+            throw new InvalidConsultationDataException("reason", "La justificación de la adenda es obligatoria.");
+        }
+        String normalizedReason = command.reason().trim();
+        if (normalizedReason.length() > 250) {
+            throw new InvalidConsultationDataException("reason", "La justificación excede los 250 caracteres.");
+        }
+
+        if (command.content() == null || command.content().isBlank()) {
+            throw new InvalidConsultationDataException("content", "El contenido de la adenda es obligatorio.");
+        }
+        String normalizedContent = command.content().trim();
+        if (normalizedContent.length() > 4000) {
+            throw new InvalidConsultationDataException("content", "El contenido de la adenda excede los 4000 caracteres.");
+        }
+
+        Instant now = clock.instant();
+        UUID addendumId = UUID.randomUUID();
+        consultationRepository.insertAddendum(
+                addendumId,
+                tenantId,
+                consultationId,
+                actorUserId,
+                normalizedReason,
+                normalizedContent,
+                now);
+
+        auditWriter.append(new AuditRecord(
+                UUID.randomUUID(),
+                tenantId,
+                actorUserId,
+                consultation.branchId(),
+                "CONSULTATION_ADDENDUM",
+                addendumId,
+                "CONSULTATION_ADDENDUM_CREATED",
+                now,
+                null,
+                metadata.correlationId(),
+                null,
+                Map.of(
+                        "addendumId", addendumId.toString(),
+                        "consultationId", consultationId.toString(),
+                        "patientId", consultation.patientId().toString(),
+                        "branchId", consultation.branchId().toString(),
+                        "authorUserId", actorUserId.toString())));
+
+        return consultationRepository.findAddendumById(tenantId, consultationId, addendumId)
+                .orElseThrow(ConsultationResourceNotFoundException::new);
     }
 
     private boolean hasMatchingContent(

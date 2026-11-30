@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fase 3 — Procedimientos clínicos y cirugías</title>
+    <link rel="stylesheet" href="../assets/css/app.css">
+  </head>
+  <body>
+    <main class="container py-4">
+      <h1 class="h4 mb-2">Fase 3 — Pruebas de Procedimientos Clínicos y Cirugías</h1>
+      <p id="test-summary" class="text-secondary">Ejecutando…</p>
+      <ol id="test-results" class="mb-4"></ol>
+
+      <div id="patient-profile-procedures-card">
+        <span id="patient-profile-procedures-count" hidden>0</span>
+        <select id="patient-procedure-type-filter"><option value="">Todos</option><option value="CIRUGIA">Cirugía</option><option value="CURACION">Curación</option></select>
+        <select id="patient-procedure-status-filter"><option value="">Todos</option><option value="PROGRAMADO">Programado</option><option value="REALIZADO">Realizado</option></select>
+        <button id="patient-procedure-add-button" type="button" hidden>+ Registrar procedimiento</button>
+        <div id="patient-profile-procedures-loading" hidden></div>
+        <div id="patient-profile-procedures-error" hidden>
+          <div id="patient-profile-procedures-error-message"></div>
+          <p id="patient-profile-procedures-error-correlation" hidden></p>
+          <button id="retry-patient-procedures" type="button"></button>
+        </div>
+        <div id="patient-profile-procedures-empty" hidden>Sin procedimientos.</div>
+        <div id="patient-profile-procedures-list" hidden></div>
+      </div>
+
+      <dialog id="procedure-editor-dialog">
+        <h3 id="procedure-dialog-title"></h3>
+        <button id="procedure-dialog-close-button" type="button"></button>
+        <div id="procedure-context-patient-name"></div>
+        <div id="procedure-dialog-error" hidden><div id="procedure-dialog-error-message"></div><p id="procedure-dialog-error-correlation" hidden></p></div>
+        <form id="procedure-editor-form">
+          <div id="procedure-origin-wrap"><select id="procedure-origin-select"><option value="DIRECTA_CLINICA">Directa</option><option value="CONSULTA_CLINICA">Consulta</option><option value="HISTORICO_EXTERNO">Histórico externo</option></select></div>
+          <div id="procedure-status-wrap"><select id="procedure-status-select"><option value="PROGRAMADO">Programado</option><option value="EN_EJECUCION">En ejecución</option><option value="REALIZADO">Realizado</option></select></div>
+          <div id="procedure-branch-wrap"><select id="procedure-branch-select"><option value="">Sucursal actual</option></select></div>
+          <div id="procedure-consultation-wrap" hidden><select id="procedure-consultation-select"><option value="">Seleccionar</option></select></div>
+          <div id="procedure-appointment-wrap"><select id="procedure-appointment-select"><option value="">Sin cita</option></select></div>
+          <select id="procedure-type-select">
+            <option value="CURACION">Curación</option>
+            <option value="SUTURA">Sutura</option>
+            <option value="ODONTOLOGIA">Odontología</option>
+            <option value="PROCEDIMIENTO_DIAGNOSTICO">Diagnóstico</option>
+            <option value="CIRUGIA">Cirugía</option>
+            <option value="ESTERILIZACION">Esterilización</option>
+            <option value="OTRO">Otro</option>
+          </select>
+          <input id="procedure-name-input">
+          <div id="procedure-scheduled-wrap"><input id="procedure-scheduled-input" type="datetime-local"></div>
+          <div id="procedure-started-wrap" hidden><input id="procedure-started-input" type="datetime-local"></div>
+          <div id="procedure-completed-wrap" hidden><input id="procedure-completed-input" type="datetime-local"></div>
+          <div id="procedure-external-source-wrap" hidden><input id="procedure-external-source-input"></div>
+          <input id="procedure-indication-input"><input id="procedure-description-input">
+          <textarea id="procedure-pre-observations-input"></textarea>
+          <div id="procedure-surgical-section" hidden>
+            <textarea id="procedure-anesthesia-input"></textarea><span id="procedure-anesthesia-required-mark" hidden>*</span>
+            <select id="procedure-asa-select"><option value="">-</option><option value="ASA I">ASA I</option><option value="ASA II">ASA II</option></select>
+            <input id="procedure-approach-input">
+          </div>
+          <div id="procedure-outcome-section" hidden>
+            <textarea id="procedure-findings-input"></textarea><textarea id="procedure-results-input"></textarea>
+            <input id="procedure-complications-input">
+            <select id="procedure-followup-status-select"><option value="SIN_SEGUIMIENTO">Sin seguimiento</option><option value="EN_SEGUIMIENTO">En seguimiento</option></select>
+            <input id="procedure-postop-input"><input id="procedure-next-followup-input" type="date">
+          </div>
+          <div id="procedure-materials-section">
+            <button id="procedure-add-material-button" type="button">+</button>
+            <div id="procedure-materials-rows"></div>
+          </div>
+          <div id="procedure-correction-wrap" hidden><input id="procedure-correction-reason-input"></div>
+          <button id="procedure-cancel-button" type="button"></button>
+          <button id="procedure-submit-button" type="submit"></button>
+        </form>
+      </dialog>
+
+      <dialog id="procedure-detail-dialog">
+        <h3 id="procedure-detail-title"></h3><button id="procedure-detail-close-button" type="button"></button>
+        <dl id="procedure-detail-body"></dl>
+        <div id="procedure-detail-materials-wrap" hidden><div id="procedure-detail-materials-list"></div></div>
+        <div id="procedure-detail-followups-wrap" hidden><div id="procedure-detail-followups-list"></div></div>
+        <div id="procedure-detail-corrections-wrap" hidden><div id="procedure-detail-corrections-list"></div></div>
+        <button id="procedure-detail-ok-button" type="button"></button>
+      </dialog>
+
+      <dialog id="procedure-followup-dialog">
+        <button id="procedure-followup-close-button" type="button"></button>
+        <div id="procedure-followup-error" hidden><div id="procedure-followup-error-message"></div></div>
+        <form id="procedure-followup-form">
+          <select id="procedure-followup-modal-status"><option value="EN_SEGUIMIENTO">En seguimiento</option><option value="ALTA_CLINICA">Alta</option></select>
+          <input id="procedure-followup-modal-next-date" type="date">
+          <textarea id="procedure-followup-modal-notes"></textarea>
+          <input id="procedure-followup-modal-complications"><input id="procedure-followup-modal-postop">
+          <button id="procedure-followup-cancel-button" type="button"></button>
+          <button id="procedure-followup-submit-button" type="submit"></button>
+        </form>
+      </dialog>
+
+      <dialog id="procedure-cancel-dialog">
+        <button id="procedure-cancel-close-button" type="button"></button>
+        <div id="procedure-cancel-error" hidden><div id="procedure-cancel-error-message"></div></div>
+        <form id="procedure-cancel-form">
+          <textarea id="procedure-cancel-reason-input"></textarea>
+          <button id="procedure-cancel-dismiss-button" type="button"></button>
+          <button id="procedure-cancel-confirm-button" type="submit"></button>
+        </form>
+      </dialog>
+    </main>
+
+    <script type="module">
+      import { run } from "./phase3-procedures.test.js";
+      run();
+    </script>
+  </body>
+</html>

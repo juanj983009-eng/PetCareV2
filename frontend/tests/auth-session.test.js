@@ -36,6 +36,23 @@ test("token válido restaura identidad y dashboard", async () => {
   controller.destroy();
 });
 
+test("un fallo al preparar un módulo no invalida una sesión ya verificada", async () => {
+  const lifecycle = {
+    authenticated() {
+      throw new Error("El calendario no pudo inicializarse");
+    }
+  };
+  const { controller, client } = setup({ token: "valid-test-token", lifecycle });
+  client.behavior = () => sessionResponse();
+
+  await controller.start();
+
+  equal(controller.snapshot().status, "AUTHENTICATED");
+  equal(client.token, "valid-test-token");
+  visible("#dashboard-view");
+  controller.destroy();
+});
+
 test("sesión aditiva preserva campos actuales y extrae profile completo", async () => {
   const { controller, client } = setup({ token: "valid-test-token" });
   client.behavior = () => ({
@@ -307,14 +324,15 @@ function test(name, body) {
   tests.push({ name, body });
 }
 
-function setup({ token = null } = {}) {
+function setup({ token = null, lifecycle = {} } = {}) {
   resetFixture();
   const client = new FakeClient(token);
   const controller = createAuthController({
     document,
     window,
     client,
-    errors: { applyApiError, clearApiErrors }
+    errors: { applyApiError, clearApiErrors },
+    lifecycle
   });
   return { controller, client };
 }

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fase 6 — Pruebas de Perfil de 8 Pestañas</title>
+    <link rel="stylesheet" href="../assets/vendor/bootstrap/bootstrap.min.css">
+    <link rel="stylesheet" href="../assets/css/app.css">
+  </head>
+  <body>
+    <main class="container py-4">
+      <h1 class="h4 mb-2">Fase 6 — Expediente de 8 Pestañas y Resumen</h1>
+      <p id="test-summary" class="text-secondary">Ejecutando…</p>
+      <ol id="test-results" class="mb-4"></ol>
+
+      <div id="dashboard-home" hidden></div>
+      <section id="patients-view" hidden>
+        <h2 id="patients-title">Pacientes</h2>
+        <button id="patients-nav-button" type="button" hidden>Pacientes</button>
+        <button id="patients-back-button" type="button">Volver</button>
+        <button id="new-patient-button" type="button" hidden>Nuevo</button>
+        <form id="patient-search-form"><input id="patient-search-query" type="search"><select id="patient-species-filter"></select><select id="patient-status-filter"></select><select id="patient-sort"></select><select id="patient-direction"></select><button id="patient-search-submit" type="submit">Buscar</button><button id="clear-patient-filters" type="button">Limpiar</button></form>
+        <div id="patients-initial"></div><div id="patients-validation" hidden></div><div id="patients-forbidden" hidden></div><div id="patients-loading" hidden></div><div id="patients-empty" hidden><button id="patients-empty-clear-btn" type="button">Limpiar</button></div><div id="patients-error" hidden><span id="patients-error-message"></span><button id="retry-patients" type="button"></button></div>
+        <div id="patients-content" hidden><table><tbody id="patients-table-body"></tbody></table><div id="patients-cards"></div><div id="patients-pagination"><span id="patients-page-status"></span><button id="patients-previous-page" type="button"></button><button id="patients-next-page" type="button"></button></div></div>
+      </section>
+
+      <dialog id="patient-editor-dialog" hidden><form id="patient-editor-form"><select id="patient-owner-id"></select><input id="patient-name"><select id="patient-species"></select><input id="patient-breed"><select id="patient-sex"></select><input id="patient-birth-date"><input id="patient-color"><input id="patient-microchip"><input id="patient-sterilized" type="checkbox"><div id="patient-form-error" hidden></div><div id="patient-form-validation" hidden></div><button id="cancel-patient-button" type="button"></button><button id="save-patient-button" type="submit"></button></form></dialog><div id="patient-notice" hidden></div>
+
+      <section id="patient-profile-view" hidden>
+        <button id="patient-profile-back-button" type="button">Volver</button>
+        <div id="patient-profile-species-avatar"></div>
+        <h2 id="patient-profile-title">Perfil</h2>
+        <span id="patient-profile-status-badge"></span>
+        <div id="patient-profile-subtitle"></div>
+        <button id="patient-profile-edit-button" type="button" hidden>Editar</button>
+        <button id="patient-profile-new-appointment-button" type="button" hidden>Nueva cita</button>
+        <button id="patient-profile-new-consultation-button" type="button" hidden>Consulta</button>
+        <div id="patient-profile-notice" hidden></div>
+        <div id="patient-profile-loading" hidden></div>
+        <div id="patient-profile-forbidden" hidden></div>
+        <div id="patient-profile-not-found" hidden><span id="patient-profile-not-found-message"></span></div>
+        <div id="patient-profile-error" hidden><p id="patient-profile-error-message"></p><p id="patient-profile-error-correlation" hidden></p><button id="retry-patient-profile" type="button">Reintentar</button></div>
+
+        <div id="patient-profile-content" hidden>
+          <div id="patient-profile-medical-alerts-banner" hidden><div id="patient-profile-allergies-row" hidden><span id="patient-profile-allergies-value"></span></div><div id="patient-profile-alerts-row" hidden><span id="patient-profile-alerts-value"></span></div></div>
+          <div id="patient-profile-no-alerts"><span>Sin alergias</span></div>
+
+          <div id="patient-profile-tabs" role="tablist">
+            <button id="patient-tab-resumen" type="button" role="tab" data-tab="resumen" aria-selected="true" aria-controls="patient-tab-panel-resumen" tabindex="0">Resumen</button>
+            <button id="patient-tab-historia" type="button" role="tab" data-tab="historia" aria-selected="false" aria-controls="patient-tab-panel-historia" tabindex="-1">Historia clínica</button>
+            <button id="patient-tab-vacunas" type="button" role="tab" data-tab="vacunas" aria-selected="false" aria-controls="patient-tab-panel-vacunas" tabindex="-1">Vacunas</button>
+            <button id="patient-tab-desparasitacion" type="button" role="tab" data-tab="desparasitacion" aria-selected="false" aria-controls="patient-tab-panel-desparasitacion" tabindex="-1">Desparasitación</button>
+            <button id="patient-tab-tratamientos" type="button" role="tab" data-tab="tratamientos" aria-selected="false" aria-controls="patient-tab-panel-tratamientos" tabindex="-1">Tratamientos</button>
+            <button id="patient-tab-procedimientos" type="button" role="tab" data-tab="procedimientos" aria-selected="false" aria-controls="patient-tab-panel-procedimientos" tabindex="-1">Procedimientos</button>
+            <button id="patient-tab-documentos" type="button" role="tab" data-tab="documentos" aria-selected="false" aria-controls="patient-tab-panel-documentos" tabindex="-1">Documentos</button>
+            <button id="patient-tab-notas" type="button" role="tab" data-tab="notas" aria-selected="false" aria-controls="patient-tab-panel-notas" tabindex="-1">Notas</button>
+          </div>
+
+          <div id="patient-tab-panel-resumen" role="tabpanel">
+            <div id="patient-summary-kpi-weight">—</div><div id="patient-summary-kpi-weight-meta"></div>
+            <div id="patient-summary-kpi-vitals">—</div><div id="patient-summary-kpi-vitals-meta"></div>
+            <div id="patient-summary-kpi-appointment">—</div><div id="patient-summary-kpi-appointment-meta"></div>
+            <div id="patient-summary-kpi-control">—</div><div id="patient-summary-kpi-control-meta"></div>
+            <span id="patient-summary-weight-badge" hidden>0</span>
+            <div id="patient-summary-weight-empty"></div>
+            <div id="patient-summary-weight-chart" hidden></div>
+            <div id="patient-summary-vitals-list" hidden></div>
+            <button id="patient-summary-go-history" type="button">Ver todas</button>
+            <div id="patient-summary-consultations-empty"></div><div id="patient-summary-consultations-list" hidden></div>
+            <div id="patient-summary-agenda-empty"></div><div id="patient-summary-agenda-list" hidden></div>
+            <div id="patient-profile-allergies-card"><span id="patient-profile-allergies-count" hidden>0</span><button id="patient-allergy-add-button" type="button" hidden></button><div id="patient-profile-allergies-notice" hidden></div><div id="patient-profile-allergies-legacy-box" hidden><div id="patient-profile-allergies-legacy-text"></div></div><div id="patient-profile-allergies-loading" hidden></div><div id="patient-profile-allergies-error" hidden><div id="patient-profile-allergies-error-message"></div><p id="patient-profile-allergies-error-correlation" hidden></p><button id="retry-patient-allergies" type="button"></button></div><div id="patient-profile-allergies-empty" hidden></div><div id="patient-profile-allergies-list" hidden></div></div>
+            <div id="patient-profile-identification"><span id="patient-profile-name"></span><span id="patient-profile-species"></span><span id="patient-profile-breed"></span><span id="patient-profile-sex"></span><span id="patient-profile-birth-date"></span><span id="patient-profile-color"></span><span id="patient-profile-sterilized"></span><span id="patient-profile-microchip"></span></div>
+            <div id="patient-profile-owner"><span id="patient-profile-owner-initials"></span><div id="patient-profile-owner-name"></div><span id="patient-profile-owner-document"></span><span id="patient-profile-owner-phone"></span><span id="patient-profile-owner-email"></span></div>
+            <span id="patient-profile-record-meta"></span><div id="patient-profile-summary-alerts" hidden></div><div id="patient-profile-summary-history-box" hidden><p id="patient-profile-record-history"></p></div><div id="patient-profile-summary-empty"></div>
+            <p id="patient-profile-appointments-empty"></p><p id="patient-profile-vaccines-empty"></p><p id="patient-profile-prescriptions-empty"></p>
+          </div>
+          <div id="patient-tab-panel-historia" role="tabpanel" hidden><div id="patient-profile-history-card"><span id="patient-profile-history-count" hidden></span><div id="patient-profile-history-loading" hidden></div><div id="patient-profile-history-forbidden" hidden></div><div id="patient-profile-history-error" hidden><p id="patient-profile-history-error-message"></p><p id="patient-profile-history-error-correlation" hidden></p><button id="retry-patient-history" type="button"></button></div><div id="patient-profile-history-empty" hidden><button id="patient-profile-history-empty-action" type="button"></button></div><div id="patient-profile-history-list" hidden></div><nav id="patient-profile-history-pagination" hidden><p id="patient-profile-history-page-info"></p><button id="patient-profile-history-prev" type="button"></button><button id="patient-profile-history-next" type="button"></button></nav><p id="patient-profile-consultations-empty" hidden></p></div></div>
+          <div id="patient-tab-panel-vacunas" role="tabpanel" hidden><div id="patient-profile-vaccinations-card"><span id="patient-profile-vaccinations-count" hidden></span><button id="patient-vaccination-add-button" type="button" hidden></button><div id="patient-profile-vaccinations-loading" hidden></div><div id="patient-profile-vaccinations-error" hidden><div id="patient-profile-vaccinations-error-message"></div><p id="patient-profile-vaccinations-error-correlation" hidden></p><button id="retry-patient-vaccinations" type="button"></button></div><div id="patient-profile-vaccinations-empty" hidden></div><div id="patient-profile-vaccinations-list" hidden></div></div></div>
+          <div id="patient-tab-panel-desparasitacion" role="tabpanel" hidden><div id="patient-profile-dewormings-card"><span id="patient-profile-dewormings-count" hidden></span><button id="patient-deworming-add-button" type="button" hidden></button><div id="patient-profile-dewormings-loading" hidden></div><div id="patient-profile-dewormings-error" hidden><div id="patient-profile-dewormings-error-message"></div><p id="patient-profile-dewormings-error-correlation" hidden></p><button id="retry-patient-dewormings" type="button"></button></div><div id="patient-profile-dewormings-empty" hidden></div><div id="patient-profile-dewormings-list" hidden></div></div></div>
+          <div id="patient-tab-panel-tratamientos" role="tabpanel" hidden><div id="patient-profile-treatments-card" hidden><span id="patient-profile-treatments-count" hidden></span><button id="patient-treatment-add-button" type="button" hidden></button><div id="patient-profile-treatments-kpis" hidden></div><div id="patient-profile-treatments-loading" hidden></div><div id="patient-profile-treatments-error" hidden><div id="patient-profile-treatments-error-message"></div><p id="patient-profile-treatments-error-correlation" hidden></p><button id="retry-patient-treatments" type="button"></button></div><div id="patient-profile-treatments-empty" hidden></div><div id="patient-profile-treatments-list" hidden></div></div></div>
+          <div id="patient-tab-panel-procedimientos" role="tabpanel" hidden><div id="patient-profile-procedures-card"><span id="patient-profile-procedures-count" hidden></span><button id="patient-procedure-add-button" type="button" hidden></button><div id="patient-profile-procedures-loading" hidden></div><div id="patient-profile-procedures-error" hidden><div id="patient-profile-procedures-error-message"></div><p id="patient-profile-procedures-error-correlation" hidden></p><button id="retry-patient-procedures" type="button"></button></div><div id="patient-profile-procedures-empty" hidden></div><div id="patient-profile-procedures-list" hidden></div></div></div>
+          <div id="patient-tab-panel-documentos" role="tabpanel" hidden><div id="patient-profile-documents-card" hidden><span id="patient-profile-documents-count" hidden></span><button id="patient-document-add-button" type="button" hidden></button><div id="patient-profile-documents-disabled-notice" hidden></div><div id="patient-profile-documents-loading" hidden></div><div id="patient-profile-documents-error" hidden><div id="patient-profile-documents-error-message"></div><p id="patient-profile-documents-error-correlation" hidden></p><button id="retry-patient-documents" type="button"></button></div><div id="patient-profile-documents-empty" hidden></div><div id="patient-profile-documents-list" hidden></div></div></div>
+          <div id="patient-tab-panel-notas" role="tabpanel" hidden><div id="patient-profile-notes-card" hidden><span id="patient-profile-notes-count" hidden></span><button id="patient-note-add-button" type="button" hidden></button><div id="patient-profile-notes-loading" hidden></div><div id="patient-profile-notes-error" hidden><div id="patient-profile-notes-error-message"></div><p id="patient-profile-notes-error-correlation" hidden></p><button id="retry-patient-notes" type="button"></button></div><div id="patient-profile-notes-empty" hidden></div><div id="patient-profile-notes-list" hidden></div></div></div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./phase6-profile-tabs.test.js"></script>
+  </body>
+</html>

@@ -23,9 +23,19 @@
       </div>
 
       <section id="patients-view" aria-labelledby="patients-title" hidden>
+        <div id="patients-selection-hint" role="status" class="alert alert-info" hidden>
+          <span id="patients-selection-hint-text">Selecciona un paciente del directorio para consultar su perfil o historia clínica.</span>
+        </div>
         <h2 id="patients-title" tabindex="-1">Padrón de pacientes</h2>
         <button id="patients-new-patient-button" type="button" hidden>Nuevo paciente</button>
         <button id="patients-back-button" type="button">Volver al inicio</button>
+
+        <div class="pc-patients-metrics">
+          <strong id="patient-metric-total">—</strong>
+          <strong id="patient-metric-active">—</strong>
+          <strong id="patient-metric-other">—</strong>
+          <strong id="patient-metric-chip">—</strong>
+        </div>
 
         <form id="patient-search-form" novalidate>
           <label for="patient-search-query">Buscar paciente o propietario</label>
@@ -72,13 +82,17 @@
         <div id="patients-validation" role="alert" tabindex="-1" hidden></div>
         <div id="patients-forbidden" role="alert" tabindex="-1" hidden>No tienes permisos (PATIENT_READ).</div>
         <div id="patients-loading" role="status" aria-live="polite" hidden>Consultando…</div>
-        <div id="patients-empty" role="status" hidden>No se encontraron pacientes.</div>
+        <div id="patients-empty" role="status" hidden>
+          No se encontraron pacientes.
+          <button id="patients-empty-clear-btn" type="button">Limpiar filtros</button>
+        </div>
         <div id="patients-error" role="alert" hidden>
           <span id="patients-error-message">Error</span>
           <button id="retry-patients" type="button">Reintentar</button>
         </div>
 
         <div id="patients-content" hidden>
+          <span id="patients-result-count"></span>
           <table>
             <tbody id="patients-table-body"></tbody>
           </table>

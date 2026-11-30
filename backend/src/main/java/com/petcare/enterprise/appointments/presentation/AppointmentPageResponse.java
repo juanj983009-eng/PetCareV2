@@ -15,6 +15,8 @@ record AppointmentPageResponse(
         long scheduledCount,
         long confirmedCount,
         long waitingCount,
+        long inAttentionCount,
+        long finishedCount,
         long noShowCount) {
 
     static AppointmentPageResponse from(AppointmentPage page) {
@@ -27,6 +29,8 @@ record AppointmentPageResponse(
                 page.scheduledCount(),
                 page.confirmedCount(),
                 page.waitingCount(),
+                page.inAttentionCount(),
+                page.finishedCount(),
                 page.noShowCount());
     }
 

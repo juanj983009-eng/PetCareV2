@@ -1,8 +1,12 @@
 import { ApiRequestError } from "./api-client.js";
+import { showToast } from "./notifications-toast.js";
+import { getLocale } from "./i18n.js";
 
 const OWNER_READ = "OWNER_READ";
 const OWNER_CREATE = "OWNER_CREATE";
 const OWNER_UPDATE = "OWNER_UPDATE";
+const ALLOWED_SORT_FIELDS = new Set(["name", "document", "phone"]);
+const ALLOWED_SORT_DIRECTIONS = new Set(["asc", "desc"]);
 
 export function createOwnersController({ document, client }) {
   const e = elements(document);
@@ -11,10 +15,16 @@ export function createOwnersController({ document, client }) {
   let canUpdate = false;
   let page = 0;
   let totalPages = 0;
+  let currentSortBy = "name";
+  let currentDirection = "asc";
   let loading = false;
   let activeSearchId = 0;
+  let sessionGeneration = 0;
+  let editorRequestId = 0;
   let submitting = false;
   let editingOwnerId = null;
+  let selectedOwner = null;
+  let lastSelectedOwnerId = null;
   let editTrigger = null;
   const ownersById = new Map();
 
@@ -34,41 +44,90 @@ export function createOwnersController({ document, client }) {
   e.editor.addEventListener("submit", submitEditor);
   e.rows.addEventListener("click", handleEditAction);
   e.cards.addEventListener("click", handleEditAction);
+  e.detailEditButton?.addEventListener("click", () => {
+    if (selectedOwner) openEditOwner(selectedOwner.id, e.detailEditButton);
+  });
+  e.sortButtons?.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      handleColumnSort(btn.dataset.sortField);
+    });
+  });
+  syncSortHeadersUI();
 
   return Object.freeze({
     sessionReady,
     sessionEnded,
-    openEditOwnerById: (ownerId) => openEditOwner(ownerId, null)
+    openEditOwnerById: (ownerId) => openEditOwner(ownerId, null),
+    openDirectory: open,
+    openActiveContact,
+    hasSelectedOwner: () => Boolean(selectedOwner),
+    getSelectedOwner: () => selectedOwner,
+    selectOwnerById: (ownerId) => {
+      const found = ownersById.get(String(ownerId));
+      if (found) selectOwner(found);
+    },
+    clearSelection
   });
 
   function sessionReady(identity) {
+    sessionGeneration += 1;
+    editorRequestId += 1;
+    activeSearchId += 1;
+    loading = false;
+    submitting = false;
+    e.save.disabled = false;
+    totalPages = 0;
+    clearSelection();
+    ownersById.clear();
+    e.rows.replaceChildren();
+    e.cards.replaceChildren();
+    e.search.value = "";
+    resetSearchValidation();
+    closeEditor({ restoreFocus: false });
+
     const authorities = new Set(identity?.authorities ?? []);
     permitted = authorities.has(OWNER_READ);
     canCreate = authorities.has(OWNER_CREATE);
     canUpdate = authorities.has(OWNER_UPDATE);
     e.open.hidden = !permitted;
     e.newOwner.hidden = !canCreate;
+    const overview = document.querySelector("#owners-overview");
+    if (overview) overview.hidden = !permitted;
+    resetOverviewMetrics();
+    const hint = document.querySelector("#owners-selection-hint");
+    if (hint) hint.hidden = true;
+    state("initial");
     home();
   }
 
   function sessionEnded() {
+    sessionGeneration += 1;
+    editorRequestId += 1;
+    activeSearchId += 1;
+    loading = false;
+    submitting = false;
+    e.save.disabled = false;
     permitted = false;
     canCreate = false;
     canUpdate = false;
     editingOwnerId = null;
     editTrigger = null;
+    clearSelection();
     ownersById.clear();
-    activeSearchId += 1;
-    loading = false;
     e.open.hidden = true;
     e.newOwner.hidden = true;
     e.view.hidden = true;
     e.home.hidden = false;
     if (e.notice) e.notice.hidden = true;
+    const hint = document.querySelector("#owners-selection-hint");
+    if (hint) hint.hidden = true;
     e.rows.replaceChildren();
     e.cards.replaceChildren();
     e.search.value = "";
     resetSearchValidation();
+    const overview = document.querySelector("#owners-overview");
+    if (overview) overview.hidden = true;
+    resetOverviewMetrics();
     state("initial");
     closeEditor({ restoreFocus: false });
   }
@@ -76,10 +135,15 @@ export function createOwnersController({ document, client }) {
   function open() {
     if (!permitted) return;
     resetSearchValidation();
+    const hint = document.querySelector("#owners-selection-hint");
+    if (hint) hint.hidden = true;
     e.home.hidden = true;
     e.view.hidden = false;
     e.title.focus({ preventScroll: true });
-    e.search.focus({ preventScroll: true });
+    if (!loading && e.rows.childElementCount === 0 && e.empty.hidden && e.error.hidden) {
+      totalPages = 0;
+      search(0);
+    }
   }
 
   function home() {
@@ -110,20 +174,66 @@ export function createOwnersController({ document, client }) {
     e.search.removeAttribute("aria-invalid");
   }
 
+  function syncSortHeadersUI() {
+    if (!e.sortButtons) return;
+    const iconNeutral = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>';
+    const iconAsc = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>';
+    const iconDesc = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+
+    for (const btn of e.sortButtons) {
+      const field = btn.dataset.sortField;
+      const th = btn.closest("th");
+      const iconEl = btn.querySelector(".pc-sort-icon");
+      const isActive = field === currentSortBy;
+      btn.classList.toggle("is-active", isActive);
+      if (th) {
+        th.setAttribute("aria-sort", isActive ? (currentDirection === "desc" ? "descending" : "ascending") : "none");
+      }
+      if (iconEl) {
+        iconEl.innerHTML = isActive ? (currentDirection === "desc" ? iconDesc : iconAsc) : iconNeutral;
+      }
+    }
+  }
+
+  function handleColumnSort(rawField) {
+    if (!permitted || !ALLOWED_SORT_FIELDS.has(rawField)) return;
+    if (currentSortBy === rawField) {
+      currentDirection = currentDirection === "asc" ? "desc" : "asc";
+    } else {
+      currentSortBy = rawField;
+      currentDirection = "asc";
+    }
+    if (e.sort) e.sort.value = currentSortBy;
+    if (e.direction) e.direction.value = currentDirection;
+    syncSortHeadersUI();
+    totalPages = 0;
+    search(0);
+  }
+
   function clearSearch() {
     activeSearchId += 1;
     loading = false;
     e.search.value = "";
-    e.sort.value = "name";
-    e.direction.value = "asc";
+    currentSortBy = "name";
+    currentDirection = "asc";
+    if (e.sort) e.sort.value = "name";
+    if (e.direction) e.direction.value = "asc";
     page = 0;
     totalPages = 0;
     resetSearchValidation();
+    syncSortHeadersUI();
+    clearSelection();
     e.rows.replaceChildren();
     e.cards.replaceChildren();
     ownersById.clear();
-    state("initial");
-    e.search.focus({ preventScroll: true });
+    const hint = document.querySelector("#owners-selection-hint");
+    if (hint) hint.hidden = true;
+    resetOverviewMetrics();
+    if (permitted) {
+      search(0);
+    } else {
+      state("initial");
+    }
   }
 
   async function search(requestedPage, { keepNotice = false } = {}) {
@@ -133,15 +243,21 @@ export function createOwnersController({ document, client }) {
     const searchId = ++activeSearchId;
     state("loading");
     try {
+      const safeSortBy = ALLOWED_SORT_FIELDS.has(currentSortBy)
+        ? currentSortBy
+        : (ALLOWED_SORT_FIELDS.has(e.sort?.value) ? e.sort.value : "name");
+      const safeDirection = ALLOWED_SORT_DIRECTIONS.has(currentDirection)
+        ? currentDirection
+        : (ALLOWED_SORT_DIRECTIONS.has(e.direction?.value) ? e.direction.value : "asc");
       const q = new URLSearchParams({
         query: e.search.value.trim(),
         page: String(requestedPage),
         size: "6",
-        sortBy: e.sort.value,
-        direction: e.direction.value
+        sortBy: safeSortBy,
+        direction: safeDirection
       });
       const result = valid(await client.requestJson(`/api/v1/owners?${q}`));
-      if (searchId !== activeSearchId) return;
+      if (searchId !== activeSearchId || !permitted) return;
       page = result.page;
       totalPages = result.totalPages;
       render(result.content);
@@ -150,7 +266,7 @@ export function createOwnersController({ document, client }) {
       if (e.resultCount) e.resultCount.textContent = `${result.totalElements} ${result.totalElements === 1 ? "resultado" : "resultados"}`;
       state(result.content.length ? "content" : "empty");
     } catch (error) {
-      if (searchId !== activeSearchId) return;
+      if (searchId !== activeSearchId || !permitted) return;
       e.errorMessage.textContent = error instanceof ApiRequestError
         ? error.message
         : "No fue posible buscar propietarios.";
@@ -168,73 +284,262 @@ export function createOwnersController({ document, client }) {
     for (const owner of owners) {
       const ownerId = String(owner.id ?? "");
       ownersById.set(ownerId, owner);
-      const name = `${owner.firstName ?? ""} ${owner.lastName ?? ""}`.trim();
-      const documentText = [owner.documentType, owner.documentNumber].filter(Boolean).join(" ") || "Sin documento";
+      e.rows.append(createTableRow(owner));
+      e.cards.append(createMobileCard(owner));
+    }
 
-      const row = document.createElement("tr");
-      row.dataset.ownerId = ownerId;
-      const nameCell = document.createElement("td");
-      const identity = document.createElement("div");
-      identity.className = "pc-owner-identity";
-      const avatar = document.createElement("span");
-      avatar.className = "pc-owner-avatar";
-      avatar.setAttribute("aria-hidden", "true");
-      avatar.textContent = ownerInitials(owner);
-      const label = document.createElement("strong");
-      label.textContent = name;
-      identity.append(avatar, label);
-      nameCell.append(identity);
-      row.append(nameCell);
-      for (const [value, fallback] of [[owner.documentNumber ? documentText : null, "Sin documento"], [owner.phone, "Sin teléfono"], [owner.email, "Sin correo"]]) {
-        const cell = document.createElement("td");
-        cell.textContent = value || fallback;
-        if (!value) cell.className = "pc-owner-missing";
-        row.append(cell);
+    if (selectedOwner) {
+      const fresh = ownersById.get(String(selectedOwner.id));
+      if (fresh) {
+        selectOwner(fresh);
+      } else {
+        clearSelection();
       }
-      const actionCell = document.createElement("td");
-      actionCell.className = "text-end";
-      actionCell.append(createOwnerActionElement(ownerId));
-      row.append(actionCell);
-      e.rows.append(row);
-
-      const cardCol = document.createElement("div");
-      cardCol.className = "col-12";
-      const card = document.createElement("article");
-      card.className = "card";
-      card.dataset.ownerId = ownerId;
-      const body = document.createElement("div");
-      body.className = "card-body";
-      const cardAvatar = document.createElement("span");
-      cardAvatar.className = "pc-owner-avatar";
-      cardAvatar.setAttribute("aria-hidden", "true");
-      cardAvatar.textContent = ownerInitials(owner);
-      body.append(cardAvatar);
-      for (const [tag, text, css] of [
-        ["h3", name, "h6 mb-2"],
-        ["p", documentText, "small mb-1"],
-        ["p", owner.phone || "Sin teléfono", "small text-secondary mb-1"],
-        ["p", owner.email || "Sin correo", "small text-secondary mb-2 text-break"]
-      ]) {
-        const node = document.createElement(tag);
-        node.className = css;
-        node.textContent = text;
-        body.append(node);
-      }
-      body.append(createOwnerActionElement(ownerId));
-      card.append(body);
-      cardCol.append(card);
-      e.cards.append(cardCol);
+    } else {
+      clearSelection();
     }
   }
 
-  function createOwnerActionElement(ownerId) {
+  function selectOwner(owner) {
+    if (!owner) {
+      clearSelection();
+      return;
+    }
+    selectedOwner = owner;
+    lastSelectedOwnerId = String(owner.id);
+
+    const hint = document.querySelector("#owners-selection-hint");
+    if (hint) hint.hidden = true;
+
+    if (e.detailPlaceholder) e.detailPlaceholder.hidden = true;
+    if (e.detailCard) {
+      e.detailCard.hidden = false;
+      if (e.detailId) {
+        const shortId = owner.id ? String(owner.id).slice(0, 8).toUpperCase() : "—";
+        e.detailId.textContent = `ID: #${shortId}`;
+      }
+      if (e.detailAvatar) {
+        e.detailAvatar.textContent = ownerInitials(owner) || "—";
+      }
+      if (e.detailName) {
+        e.detailName.textContent = ownerFullName(owner);
+      }
+      if (e.detailDocument) {
+        const doc = [owner.documentType, owner.documentNumber].filter(Boolean).join(" ");
+        e.detailDocument.textContent = doc || "Sin documento";
+      }
+      if (e.detailPhone) {
+        e.detailPhone.textContent = owner.phone || "Sin teléfono";
+      }
+      if (e.detailEmail) {
+        e.detailEmail.textContent = owner.email || "Sin correo";
+      }
+      if (e.detailAddress) {
+        e.detailAddress.textContent = owner.address || "Sin dirección registrada";
+      }
+      if (e.detailNotifications) {
+        e.detailNotifications.textContent = owner.notificationsAccepted
+          ? "Aceptadas (SMS / correo)"
+          : "No autorizadas";
+      }
+      if (e.detailEditButton) {
+        e.detailEditButton.hidden = !canUpdate;
+        if (e.detailEditLabel) {
+          e.detailEditLabel.textContent = "Editar propietario";
+        }
+      }
+    }
+
+    for (const row of e.rows.querySelectorAll("tr")) {
+      const isMatch = row.dataset.ownerId === String(owner.id);
+      row.classList.toggle("is-selected", isMatch);
+      row.setAttribute("aria-selected", String(isMatch));
+    }
+    for (const card of e.cards.querySelectorAll(".card, .pc-owner-card")) {
+      const isMatch = card.dataset.ownerId === String(owner.id);
+      card.classList.toggle("is-selected", isMatch);
+      card.setAttribute("aria-selected", String(isMatch));
+    }
+  }
+
+  function clearSelection() {
+    selectedOwner = null;
+    lastSelectedOwnerId = null;
+    if (e.detailPlaceholder) e.detailPlaceholder.hidden = false;
+    if (e.detailCard) e.detailCard.hidden = true;
+    for (const row of e.rows.querySelectorAll("tr")) {
+      row.classList.remove("is-selected");
+      row.setAttribute("aria-selected", "false");
+    }
+    for (const card of e.cards.querySelectorAll(".card, .pc-owner-card")) {
+      card.classList.remove("is-selected");
+      card.setAttribute("aria-selected", "false");
+    }
+  }
+
+  function createTableRow(owner) {
+    const ownerId = String(owner.id ?? "");
+    const isSelected = selectedOwner && String(selectedOwner.id) === ownerId;
+    const name = ownerFullName(owner);
+    const documentText = [owner.documentType, owner.documentNumber].filter(Boolean).join(" ") || "Sin documento";
+
+    const row = document.createElement("tr");
+    row.className = `pc-owner-row ${isSelected ? "is-selected" : ""}`.trim();
+    row.dataset.ownerId = ownerId;
+    row.tabIndex = 0;
+    row.setAttribute("role", "row");
+    row.setAttribute("aria-selected", isSelected ? "true" : "false");
+
+    row.addEventListener("click", (evt) => {
+      if (!evt.target.closest("button, a")) {
+        selectOwner(owner);
+      }
+    });
+    row.addEventListener("keydown", (evt) => {
+      if ((evt.key === "Enter" || evt.key === " ") && !evt.target.closest("button, a")) {
+        evt.preventDefault();
+        selectOwner(owner);
+      }
+    });
+
+    const nameCell = document.createElement("td");
+    nameCell.className = "pc-col-owner-name";
+    const identity = document.createElement("div");
+    identity.className = "pc-owner-identity";
+    const avatar = document.createElement("span");
+    avatar.className = "pc-owner-avatar";
+    avatar.setAttribute("aria-hidden", "true");
+    avatar.textContent = ownerInitials(owner);
+    const label = document.createElement("strong");
+    label.className = "pc-owner-name-label";
+    label.textContent = name;
+    label.title = name;
+    identity.append(avatar, label);
+    nameCell.append(identity);
+
+    const docCell = document.createElement("td");
+    docCell.className = owner.documentNumber ? "pc-col-owner-doc pc-data-mono" : "pc-col-owner-doc pc-owner-missing";
+    docCell.textContent = owner.documentNumber ? documentText : "Sin documento";
+    if (owner.documentNumber) docCell.title = documentText;
+
+    const phoneCell = document.createElement("td");
+    phoneCell.className = owner.phone ? "pc-col-owner-phone pc-data-mono" : "pc-col-owner-phone pc-owner-missing";
+    phoneCell.textContent = owner.phone || "Sin teléfono";
+
+    const emailCell = document.createElement("td");
+    emailCell.className = owner.email ? "pc-col-owner-email" : "pc-col-owner-email pc-owner-missing";
+    const emailSpan = document.createElement("span");
+    emailSpan.className = "pc-owner-email-text";
+    emailSpan.textContent = owner.email || "Sin correo";
+    if (owner.email) emailSpan.title = owner.email;
+    emailCell.append(emailSpan);
+
+    const actionCell = document.createElement("td");
+    actionCell.className = "text-end pc-col-owner-actions";
+    actionCell.append(createOwnerActionElement(ownerId, name));
+
+    row.append(nameCell, docCell, phoneCell, emailCell, actionCell);
+    return row;
+  }
+
+  function createMobileCard(owner) {
+    const ownerId = String(owner.id ?? "");
+    const isSelected = selectedOwner && String(selectedOwner.id) === ownerId;
+    const name = ownerFullName(owner);
+    const documentText = [owner.documentType, owner.documentNumber].filter(Boolean).join(" ") || "Sin documento";
+
+    const cardCol = document.createElement("div");
+    cardCol.className = "col-12";
+    const card = document.createElement("article");
+    card.className = `card pc-owner-card ${isSelected ? "is-selected" : ""}`.trim();
+    card.dataset.ownerId = ownerId;
+    card.tabIndex = 0;
+    card.setAttribute("aria-selected", isSelected ? "true" : "false");
+
+    card.addEventListener("click", (evt) => {
+      if (!evt.target.closest("button, a")) {
+        selectOwner(owner);
+      }
+    });
+    card.addEventListener("keydown", (evt) => {
+      if ((evt.key === "Enter" || evt.key === " ") && !evt.target.closest("button, a")) {
+        evt.preventDefault();
+        selectOwner(owner);
+      }
+    });
+
+    const body = document.createElement("div");
+    body.className = "card-body";
+
+    const header = document.createElement("div");
+    header.className = "d-flex align-items-center gap-2 mb-2";
+
+    const cardAvatar = document.createElement("span");
+    cardAvatar.className = "pc-owner-avatar flex-shrink-0";
+    cardAvatar.setAttribute("aria-hidden", "true");
+    cardAvatar.textContent = ownerInitials(owner);
+
+    const nameWrap = document.createElement("div");
+    nameWrap.className = "min-w-0 flex-grow-1";
+    const h3 = document.createElement("h3");
+    h3.className = "h6 mb-0 text-truncate fw-bold";
+    h3.textContent = name;
+    nameWrap.append(h3);
+    header.append(cardAvatar, nameWrap);
+    body.append(header);
+
+    for (const [text, css] of [
+      [documentText, "small mb-1 text-secondary"],
+      [owner.phone || "Sin teléfono", "small text-secondary mb-1"],
+      [owner.email || "Sin correo", "small text-secondary mb-2 text-break"]
+    ]) {
+      const p = document.createElement("p");
+      p.className = css;
+      p.textContent = text;
+      body.append(p);
+    }
+
+    const actionsWrap = document.createElement("div");
+    actionsWrap.className = "d-flex flex-wrap align-items-center gap-2 pt-2 border-top";
+
+    const selectBtn = document.createElement("button");
+    selectBtn.type = "button";
+    selectBtn.className = "btn btn-sm btn-outline-primary pc-owner-select-button flex-fill";
+    selectBtn.textContent = "Ver detalle";
+    selectBtn.setAttribute("aria-label", `Ver detalle de ${name}`);
+    selectBtn.addEventListener("click", (evt) => {
+      evt.stopPropagation();
+      selectOwner(owner);
+    });
+    actionsWrap.append(selectBtn);
+
+    const editAction = createOwnerActionElement(ownerId, name);
+    if (editAction.nodeType === Node.ELEMENT_NODE && editAction.tagName === "BUTTON") {
+      editAction.classList.add("flex-fill");
+    }
+    actionsWrap.append(editAction);
+
+    body.append(actionsWrap);
+    card.append(body);
+    cardCol.append(card);
+    return cardCol;
+  }
+
+  function ownerFullName(owner) {
+    return `${owner.firstName ?? ""} ${owner.lastName ?? ""}`.trim() || "Sin nombre";
+  }
+
+  function createOwnerActionElement(ownerId, ownerName = "") {
     if (canUpdate && ownerId) {
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "btn btn-sm btn-outline-primary";
+      button.className = "btn btn-sm btn-outline-primary d-inline-flex align-items-center justify-content-center gap-1 pc-owner-edit-btn";
       button.dataset.action = "edit-owner";
       button.dataset.ownerId = ownerId;
-      button.textContent = "Editar propietario";
+      const accessibleLabel = ownerName ? `Editar a ${ownerName}` : "Editar propietario";
+      button.setAttribute("aria-label", accessibleLabel);
+      button.title = accessibleLabel;
+      button.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg><span>Editar</span>`;
       return button;
     }
     const label = document.createElement("span");
@@ -255,12 +560,17 @@ export function createOwnersController({ document, client }) {
   function pagination(result) {
     e.previous.disabled = result.page <= 0;
     e.next.disabled = result.page + 1 >= result.totalPages;
+    const pageSize = Number.isInteger(result.size) && result.size > 0 ? result.size : (result.content.length || 6);
+    const startRange = result.totalElements === 0 ? 0 : result.page * pageSize + 1;
+    const endRange = Math.min(startRange + result.content.length - 1, result.totalElements);
     e.pageStatus.textContent = result.totalPages
-      ? `Página ${result.page + 1} de ${result.totalPages} · ${result.totalElements} ${result.totalElements === 1 ? "propietario" : "propietarios"}`
+      ? `Mostrando ${startRange}–${endRange} de ${result.totalElements} ${result.totalElements === 1 ? "propietario" : "propietarios"} · Página ${result.page + 1} de ${result.totalPages}`
       : "Sin resultados";
   }
 
   function renderOverview(result) {
+    const overview = document.querySelector("#owners-overview");
+    if (overview) overview.setAttribute("aria-busy", "false");
     const values = {
       "owners-summary-total": result.totalElements,
       "owners-summary-phone": result.content.filter(owner => owner.phone?.trim()).length,
@@ -269,7 +579,21 @@ export function createOwnersController({ document, client }) {
     };
     for (const [id, value] of Object.entries(values)) {
       const element = document.getElementById(id);
-      if (element) element.textContent = String(value);
+      if (!element) continue;
+      const wasLoading = element.classList.contains("is-kpi-loading");
+      const prevText = element.textContent;
+      element.classList.remove("is-kpi-loading");
+      const nextText = Number.isInteger(value) && value >= 0
+        ? new Intl.NumberFormat(getLocale()).format(value)
+        : "—";
+      element.textContent = nextText;
+      if ((wasLoading || prevText !== nextText) && nextText !== "—") {
+        element.classList.remove("is-kpi-reveal");
+        void element.offsetWidth;
+        element.classList.add("is-kpi-reveal");
+      } else {
+        element.classList.remove("is-kpi-reveal");
+      }
     }
   }
 
@@ -277,14 +601,27 @@ export function createOwnersController({ document, client }) {
     return [owner.firstName, owner.lastName].map(value => Array.from(value?.trim() ?? "")[0] ?? "").join("").toLocaleUpperCase("es");
   }
 
+  function resetOverviewMetrics(isLoading = false) {
+    const overview = document.querySelector("#owners-overview");
+    if (overview) overview.setAttribute("aria-busy", isLoading ? "true" : "false");
+    for (const id of ["owners-summary-total", "owners-summary-phone", "owners-summary-email", "owners-summary-document"]) {
+      const metric = document.getElementById(id);
+      if (!metric) continue;
+      metric.classList.remove("is-kpi-reveal");
+      metric.classList.toggle("is-kpi-loading", isLoading);
+      metric.textContent = "—";
+    }
+  }
+
   function state(value) {
     const overview = document.querySelector("#owners-overview");
-    if (overview) overview.hidden = !permitted;
-    if (value === "initial" || value === "loading" || value === "error") {
-      for (const id of ["owners-summary-total", "owners-summary-phone", "owners-summary-email", "owners-summary-document"]) {
-        const metric = document.getElementById(id);
-        if (metric) metric.textContent = "—";
-      }
+    if (overview) {
+      overview.hidden = !permitted;
+    }
+    if (value === "loading") {
+      resetOverviewMetrics(true);
+    } else if (value === "initial" || value === "error") {
+      resetOverviewMetrics(false);
     }
     if (e.initial) e.initial.hidden = value !== "initial";
     e.loading.hidden = value !== "loading";
@@ -304,6 +641,9 @@ export function createOwnersController({ document, client }) {
 
   function openCreateEditor() {
     if (!canCreate) return;
+    editorRequestId += 1;
+    submitting = false;
+    e.save.disabled = false;
     editingOwnerId = null;
     editTrigger = e.newOwner;
     e.editor.reset();
@@ -318,7 +658,11 @@ export function createOwnersController({ document, client }) {
     if (!canUpdate) return;
     const owner = ownersById.get(String(ownerId));
     if (!owner) return;
+    editorRequestId += 1;
+    submitting = false;
+    e.save.disabled = false;
     editingOwnerId = String(owner.id);
+    lastSelectedOwnerId = String(owner.id);
     editTrigger = trigger ?? null;
     e.editor.reset();
     resetEditorValidation();
@@ -336,7 +680,25 @@ export function createOwnersController({ document, client }) {
     e.firstName.focus();
   }
 
+  function openActiveContact() {
+    const hint = document.querySelector("#owners-selection-hint");
+    if (lastSelectedOwnerId && ownersById.has(lastSelectedOwnerId)) {
+      if (hint) hint.hidden = true;
+      open();
+      openEditOwner(lastSelectedOwnerId, null);
+    } else {
+      open();
+      if (hint) {
+        hint.hidden = false;
+        hint.focus({ preventScroll: true });
+      }
+    }
+  }
+
   function closeEditor({ restoreFocus = false } = {}) {
+    editorRequestId += 1;
+    submitting = false;
+    e.save.disabled = false;
     if (e.dialog.open) e.dialog.close();
     e.phone.value = "";
     const target = editTrigger;
@@ -386,6 +748,8 @@ export function createOwnersController({ document, client }) {
 
   async function sendOwnerRequest(payload, targetOwnerId) {
     const isEditing = targetOwnerId !== null;
+    const requestGen = sessionGeneration;
+    const requestId = ++editorRequestId;
     submitting = true;
     e.save.disabled = true;
     e.formError.hidden = true;
@@ -397,13 +761,16 @@ export function createOwnersController({ document, client }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
+
+      if (requestGen !== sessionGeneration || requestId !== editorRequestId || !permitted) return;
+
       closeEditor({ restoreFocus: false });
       if (isEditing) {
         if (e.notice) {
-          e.notice.textContent = "Datos del propietario actualizados correctamente.";
-          e.notice.hidden = false;
-          e.notice.focus({ preventScroll: true });
+          e.notice.hidden = true;
+          e.notice.textContent = "";
         }
+        showToast({ variant: "success", message: "Datos del propietario actualizados correctamente.", document });
         if (e.search.value.trim().length !== 1) {
           await search(page, { keepNotice: true });
         } else {
@@ -417,6 +784,8 @@ export function createOwnersController({ document, client }) {
         await search(0);
       }
     } catch (error) {
+      if (requestGen !== sessionGeneration || requestId !== editorRequestId || !permitted) return;
+
       const confirmQuestion = isEditing
         ? "Ya existe un teléfono igual en la clínica. ¿Confirmas la actualización?"
         : "Ya existe un teléfono igual. ¿Confirmas el registro?";
@@ -424,20 +793,29 @@ export function createOwnersController({ document, client }) {
         error instanceof ApiRequestError
         && error.status === 409
         && error.message.includes("teléfono")
-        && window.confirm(confirmQuestion)
       ) {
-        payload.confirmPhoneDuplicate = true;
-        submitting = false;
-        e.save.disabled = false;
-        return sendOwnerRequest(payload, targetOwnerId);
+        if (requestGen !== sessionGeneration || requestId !== editorRequestId || !permitted) return;
+        const confirmed = window.confirm(confirmQuestion);
+        if (requestGen !== sessionGeneration || requestId !== editorRequestId || !permitted) return;
+        if (confirmed) {
+          payload.confirmPhoneDuplicate = true;
+          submitting = false;
+          e.save.disabled = false;
+          return sendOwnerRequest(payload, targetOwnerId);
+        }
       }
+
+      if (requestGen !== sessionGeneration || requestId !== editorRequestId || !permitted) return;
+
       e.formError.textContent = error instanceof ApiRequestError
         ? error.message
         : (isEditing ? "No fue posible actualizar el propietario." : "No fue posible registrar el propietario.");
       e.formError.hidden = false;
     } finally {
-      submitting = false;
-      e.save.disabled = false;
+      if (requestGen === sessionGeneration && requestId === editorRequestId) {
+        submitting = false;
+        e.save.disabled = false;
+      }
     }
   }
 }
@@ -451,8 +829,6 @@ function elements(document) {
     title: "#owners-title",
     form: "#owner-search-form",
     search: "#owner-search",
-    sort: "#owner-sort",
-    direction: "#owner-direction",
     loading: "#owners-loading",
     empty: "#owners-empty",
     content: "#owners-content",
@@ -487,10 +863,26 @@ function elements(document) {
     if (!value) throw new Error(`Falta ${key}`);
   }
   result.notice = document.querySelector("#owner-notice");
+  result.sort = document.querySelector("#owner-sort");
+  result.direction = document.querySelector("#owner-direction");
+  result.sortButtons = Array.from(document.querySelectorAll("#owners-view [data-sort-field]"));
   result.clear = document.querySelector("#clear-owner-search");
   result.initial = document.querySelector("#owners-initial");
   result.resultCount = document.querySelector("#owners-result-count");
   result.dialogTitle = document.querySelector("#owner-editor-title");
+  result.detailPanel = document.querySelector("#owners-detail-panel");
+  result.detailPlaceholder = document.querySelector("#owners-detail-placeholder");
+  result.detailCard = document.querySelector("#owners-detail-card");
+  result.detailId = document.querySelector("#owners-detail-id");
+  result.detailAvatar = document.querySelector("#owners-detail-avatar");
+  result.detailName = document.querySelector("#owners-detail-name");
+  result.detailDocument = document.querySelector("#owners-detail-document");
+  result.detailPhone = document.querySelector("#owners-detail-phone");
+  result.detailEmail = document.querySelector("#owners-detail-email");
+  result.detailAddress = document.querySelector("#owners-detail-address");
+  result.detailNotifications = document.querySelector("#owners-detail-notifications");
+  result.detailEditButton = document.querySelector("#owners-detail-edit-button");
+  result.detailEditLabel = document.querySelector("#owners-detail-edit-label");
   return result;
 }
 
