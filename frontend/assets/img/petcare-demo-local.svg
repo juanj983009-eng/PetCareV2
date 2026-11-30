@@ -1,122 +1,88 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="860" height="198" viewBox="0 0 860 198" role="img" aria-labelledby="demo-title demo-desc">
-  <title id="demo-title">Demo local de PetCare Enterprise con Docker</title>
-  <desc id="demo-desc">Cuatro pasos para ejecutar la demo local: configurar .env.demo, ejecutar demo-up.ps1, verificar demo-status.ps1 y abrir localhost:18081.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="176" viewBox="0 0 860 176" role="img" aria-labelledby="demo3-title demo3-desc">
+  <title id="demo3-title">Demo local de PetCare Enterprise en tres pasos</title>
+  <desc id="demo3-desc">Paso 1: Configurar el entorno (.env.demo). Paso 2: Iniciar la demo con Docker. Paso 3: Acceder a PetCare en localhost:18081.</desc>
   <defs>
-    <linearGradient id="demo-bg" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+    <linearGradient id="d3-bg" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
       <stop offset="0%" stop-color="#142b61"/>
       <stop offset="100%" stop-color="#101b36"/>
     </linearGradient>
-    <linearGradient id="demo-panel" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
-      <stop offset="0%" stop-color="#1a3166"/>
+    <linearGradient id="d3-card" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop offset="0%" stop-color="#1b346e"/>
       <stop offset="100%" stop-color="#13234a"/>
     </linearGradient>
   </defs>
   <style>
     .sans { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
     .mono { font-family: ui-monospace, Consolas, monospace; }
-    .step-cmd { font-size: 12.5px; font-weight: 700; fill: #ffffff; }
-    .step-desc { font-size: 11.5px; font-weight: 500; fill: #b8ccf6; }
-    .svc-name { font-size: 13px; font-weight: 700; fill: #ffffff; }
-    .svc-port { font-size: 11px; font-weight: 500; fill: #9fb8eb; }
-    .badge-txt { font-size: 10px; font-weight: 700; fill: #101b36; }
+    .step-kicker { font-size: 10.5px; font-weight: 700; fill: #a2ec61; letter-spacing: 0.05em; }
+    .step-title { font-size: 15px; font-weight: 700; fill: #ffffff; }
+    .step-sub { font-size: 12px; font-weight: 500; fill: #b8ccf6; }
 
-    .cursor { animation: cursorBlink 1.1s steps(2, start) infinite; }
-    .h-1 { animation: healthWave 4.8s ease-in-out infinite 0s; }
-    .h-2 { animation: healthWave 4.8s ease-in-out infinite 0.7s; }
-    .h-3 { animation: healthWave 4.8s ease-in-out infinite 1.4s; }
-    .b-1 { animation: barFill 4.8s ease-in-out infinite 0s; }
-    .b-2 { animation: barFill 4.8s ease-in-out infinite 0.7s; }
-    .b-3 { animation: barFill 4.8s ease-in-out infinite 1.4s; }
+    .bar-1 { animation: stepFill 6s ease-in-out infinite 0s; transform-origin: 24px 52px; }
+    .bar-2 { animation: stepFill 6s ease-in-out infinite 2s; transform-origin: 306px 52px; }
+    .bar-3 { animation: stepFill 6s ease-in-out infinite 4s; transform-origin: 588px 52px; }
 
-    @keyframes cursorBlink {
-      0%, 49% { opacity: 1; }
-      50%, 100% { opacity: 0; }
+    .ring-1 { animation: ringPulse 6s ease-in-out infinite 0s; }
+    .ring-2 { animation: ringPulse 6s ease-in-out infinite 2s; }
+    .ring-3 { animation: ringPulse 6s ease-in-out infinite 4s; }
+
+    @keyframes stepFill {
+      0%, 100% { transform: scaleX(0.18); opacity: 0.45; }
+      10%, 28% { transform: scaleX(1); opacity: 1; }
+      40%      { transform: scaleX(0.18); opacity: 0.45; }
     }
-    @keyframes healthWave {
-      0%, 10%  { opacity: 0.35; }
-      25%, 75% { opacity: 1; }
-      90%, 100% { opacity: 0.35; }
-    }
-    @keyframes barFill {
-      0%, 10%  { fill: #4669b5; }
-      25%, 75% { fill: #a2ec61; }
-      90%, 100% { fill: #4669b5; }
+    @keyframes ringPulse {
+      0%, 100% { stroke: #4669b5; }
+      10%, 28% { stroke: #a2ec61; }
+      40%      { stroke: #4669b5; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .cursor, .h-1, .h-2, .h-3, .b-1, .b-2, .b-3 { animation: none; }
-      .h-1, .h-2, .h-3 { opacity: 1; }
-      .b-1, .b-2, .b-3 { fill: #a2ec61; }
+      .bar-1, .bar-2, .bar-3, .ring-1, .ring-2, .ring-3 { animation: none; }
+      .bar-1, .bar-2, .bar-3 { transform: scaleX(1); opacity: 1; }
     }
   </style>
 
   <!-- Marco principal -->
-  <rect x="1" y="1" width="858" height="196" rx="14" fill="url(#demo-bg)" stroke="#34548f" stroke-width="2"/>
+  <rect x="1" y="1" width="858" height="174" rx="14" fill="url(#d3-bg)" stroke="#34548f" stroke-width="2"/>
 
   <!-- Cabecera -->
-  <text x="24" y="25" class="mono" font-size="11" fill="#a2ec61" letter-spacing="0.06em">DEMO LOCAL · DOCKER COMPOSE</text>
-  <text x="836" y="25" class="mono" font-size="11" fill="#8fb0f0" text-anchor="end">VOLUMEN AISLADO (compose.demo.yaml)</text>
+  <text x="24" y="25" class="mono" font-size="11" fill="#a2ec61" letter-spacing="0.06em">DEMO LOCAL · 3 PASOS</text>
+  <text x="836" y="25" class="mono" font-size="11" fill="#8fb0f0" text-anchor="end">DOCKER COMPOSE · VOLUMEN AISLADO</text>
   <line x1="20" y1="36" x2="840" y2="36" stroke="#2c4882" stroke-width="1"/>
 
-  <!-- Panel Izquierdo: Pasos PowerShell -->
-  <rect x="22" y="48" width="424" height="134" rx="10" fill="url(#demo-panel)" stroke="#4669b5" stroke-width="1.5"/>
-  <text x="36" y="67" class="mono" font-size="11" fill="#8fb0f0">PS D:\PetCare&gt;</text>
-  <rect x="134" y="57" width="7" height="12" rx="1" fill="#a2ec61" class="cursor"/>
-
-  <!-- Paso 1 -->
-  <circle cx="42" cy="88" r="8" fill="#1e3c78" stroke="#a2ec61" stroke-width="1.2"/>
-  <text x="42" y="92" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#a2ec61">1</text>
-  <text x="58" y="92" class="mono step-cmd">.env.demo</text>
-  <text x="142" y="92" class="sans step-desc">Copia .env.demo.example y define secretos</text>
-
-  <!-- Paso 2 -->
-  <circle cx="42" cy="113" r="8" fill="#1e3c78" stroke="#a2ec61" stroke-width="1.2"/>
-  <text x="42" y="117" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#a2ec61">2</text>
-  <text x="58" y="117" class="mono step-cmd">.\scripts\demo-up.ps1</text>
-  <text x="234" y="117" class="sans step-desc">Construye y levanta la demo</text>
-
-  <!-- Paso 3 -->
-  <circle cx="42" cy="138" r="8" fill="#1e3c78" stroke="#a2ec61" stroke-width="1.2"/>
-  <text x="42" y="142" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#a2ec61">3</text>
-  <text x="58" y="142" class="mono step-cmd">.\scripts\demo-status.ps1</text>
-  <text x="262" y="142" class="sans step-desc">Verifica estado saludable</text>
-
-  <!-- Paso 4 -->
-  <circle cx="42" cy="163" r="8" fill="#1e3c78" stroke="#a2ec61" stroke-width="1.2"/>
-  <text x="42" y="167" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#a2ec61">4</text>
-  <text x="58" y="167" class="mono step-cmd">localhost:18081</text>
-  <text x="188" y="167" class="sans step-desc">Inicia sesión con tu clínica</text>
-
-  <!-- Panel Derecho: Servicios Docker y Healthcheck -->
-  <rect x="466" y="48" width="372" height="134" rx="10" fill="url(#demo-panel)" stroke="#4669b5" stroke-width="1.5"/>
-  <text x="482" y="67" class="mono" font-size="11" fill="#8fb0f0">SERVICIOS ACTIVOS</text>
-
-  <!-- Servicio 1: PostgreSQL -->
-  <rect x="482" y="77" width="340" height="28" rx="6" fill="#101e40" stroke="#34548f"/>
-  <rect x="490" y="85" width="4" height="12" rx="2" class="b-1"/>
-  <text x="502" y="95" class="mono svc-name">postgres</text>
-  <text x="584" y="95" class="mono svc-port">PostgreSQL 18 · red data</text>
-  <g class="h-1">
-    <rect x="752" y="82" width="62" height="18" rx="9" fill="#a2ec61"/>
-    <text x="783" y="94" text-anchor="middle" class="mono badge-txt">healthy</text>
+  <!-- Paso 1: Configurar el entorno -->
+  <g>
+    <rect x="24" y="50" width="248" height="106" rx="10" fill="url(#d3-card)" stroke="#4669b5" stroke-width="1.5" class="ring-1"/>
+    <rect x="24" y="50" width="248" height="4" rx="2" fill="#a2ec61" class="bar-1"/>
+    <text x="42" y="76" class="mono step-kicker">PASO 01</text>
+    <text x="42" y="100" class="sans step-title">Configurar el entorno</text>
+    <text x="42" y="121" class="mono step-sub">.env.demo</text>
+    <text x="42" y="139" class="sans step-sub">Variables y credenciales locales</text>
   </g>
 
-  <!-- Servicio 2: Backend -->
-  <rect x="482" y="111" width="340" height="28" rx="6" fill="#101e40" stroke="#34548f"/>
-  <rect x="490" y="119" width="4" height="12" rx="2" class="b-2"/>
-  <text x="502" y="129" class="mono svc-name">backend</text>
-  <text x="584" y="129" class="mono svc-port">Spring Boot · :18080</text>
-  <g class="h-2">
-    <rect x="752" y="116" width="62" height="18" rx="9" fill="#a2ec61"/>
-    <text x="783" y="128" text-anchor="middle" class="mono badge-txt">healthy</text>
+  <!-- Conector 1 -> 2 -->
+  <path d="M278 103h20m-5-5 5 5-5 5" fill="none" stroke="#7da3ef" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Paso 2: Iniciar la demo -->
+  <g>
+    <rect x="306" y="50" width="248" height="106" rx="10" fill="url(#d3-card)" stroke="#4669b5" stroke-width="1.5" class="ring-2"/>
+    <rect x="306" y="50" width="248" height="4" rx="2" fill="#a2ec61" class="bar-2"/>
+    <text x="324" y="76" class="mono step-kicker">PASO 02</text>
+    <text x="324" y="100" class="sans step-title">Iniciar la demo</text>
+    <text x="324" y="121" class="mono step-sub">demo-up.ps1 · demo-status.ps1</text>
+    <text x="324" y="139" class="sans step-sub">PostgreSQL, Backend y Nginx</text>
   </g>
 
-  <!-- Servicio 3: Frontend -->
-  <rect x="482" y="145" width="340" height="28" rx="6" fill="#101e40" stroke="#34548f"/>
-  <rect x="490" y="153" width="4" height="12" rx="2" class="b-3"/>
-  <text x="502" y="163" class="mono svc-name">frontend</text>
-  <text x="584" y="163" class="mono svc-port">Nginx SPA · :18081</text>
-  <g class="h-3">
-    <rect x="752" y="150" width="62" height="18" rx="9" fill="#a2ec61"/>
-    <text x="783" y="162" text-anchor="middle" class="mono badge-txt">ready</text>
+  <!-- Conector 2 -> 3 -->
+  <path d="M560 103h20m-5-5 5 5-5 5" fill="none" stroke="#7da3ef" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Paso 3: Acceder a PetCare -->
+  <g>
+    <rect x="588" y="50" width="248" height="106" rx="10" fill="url(#d3-card)" stroke="#4669b5" stroke-width="1.5" class="ring-3"/>
+    <rect x="588" y="50" width="248" height="4" rx="2" fill="#a2ec61" class="bar-3"/>
+    <text x="606" y="76" class="mono step-kicker">PASO 03</text>
+    <text x="606" y="100" class="sans step-title">Acceder a PetCare</text>
+    <text x="606" y="121" class="mono step-sub">http://localhost:18081/</text>
+    <text x="606" y="139" class="sans step-sub">Inicia sesión con tu clínica</text>
   </g>
 </svg>

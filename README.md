@@ -34,8 +34,12 @@ El flujo clínico conecta **Recepción**, **Agenda**, **Consulta**, **Receta** e
 ## Demo local
 
 <div align="center">
-  <img src="frontend/assets/img/petcare-demo-local.svg" width="860" alt="Pasos para ejecutar la demo local de PetCare Enterprise con Docker: configurar .env.demo, ejecutar demo-up.ps1, verificar demo-status.ps1 y abrir localhost:18081.">
+  <img src="frontend/assets/img/petcare-demo-local.svg" width="860" alt="Demo local de PetCare Enterprise en tres pasos: configurar .env.demo, iniciar la demo con Docker y acceder en localhost:18081.">
 </div>
+
+<p align="center">
+  <a href="http://localhost:18081/"><img src="frontend/assets/img/btn-abrir-petcare.svg" height="36" alt="Abrir PetCare en localhost (http://localhost:18081/)"></a>
+</p>
 
 Requiere **Docker Desktop** con Docker Compose. Desde PowerShell, en la raíz del repositorio:
 
@@ -45,14 +49,14 @@ Requiere **Docker Desktop** con Docker Compose. Desde PowerShell, en la raíz de
 Copy-Item .env.demo.example .env.demo
 ```
 
-**2. Inicia la demo y comprueba el estado de los contenedores:**
+**2. Inicia la demo y verifica el estado de los contenedores:**
 
 ```powershell
 .\scripts\demo-up.ps1
 .\scripts\demo-status.ps1
 ```
 
-**3. Accede o detén la demo:** abre [PetCare en localhost](http://localhost:18081/) con la clínica, correo y contraseña configurados. Para detenerla conservando los datos:
+**3. Accede a PetCare o detén la demo:** abre [PetCare en localhost](http://localhost:18081/) con la clínica, correo y contraseña configurados. Para detenerla conservando los datos:
 
 ```powershell
 .\scripts\demo-down.ps1
