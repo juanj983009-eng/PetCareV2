@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="208" viewBox="0 0 860 208" role="img" aria-labelledby="dev-title dev-desc">
+  <title id="dev-title">Entorno de desarrollo y pruebas de PetCare Enterprise</title>
+  <desc id="dev-desc">Entorno Docker Compose, Java 17, Maven Wrapper y suite de pruebas con JUnit 5, ArchUnit y Testcontainers PostgreSQL.</desc>
+  <defs>
+    <linearGradient id="dev-bg" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop offset="0%" stop-color="#142b61"/>
+      <stop offset="100%" stop-color="#101b36"/>
+    </linearGradient>
+    <linearGradient id="dev-card" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop offset="0%" stop-color="#1b3369"/>
+      <stop offset="100%" stop-color="#15264f"/>
+    </linearGradient>
+  </defs>
+  <style>
+    .sans { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+    .mono { font-family: ui-monospace, Consolas, monospace; }
+    .card-title { font-size: 13.5px; font-weight: 700; fill: #ffffff; }
+    .card-sub { font-size: 11.5px; font-weight: 500; fill: #b8ccf6; }
+    .tag { font-size: 10.5px; font-weight: 700; fill: #a2ec61; }
+    .pass-txt { font-size: 10.5px; font-weight: 700; fill: #101b36; }
+
+    .prog-1 { animation: sweep1 5.4s ease-in-out infinite; transform-origin: 576px 86px; }
+    .prog-2 { animation: sweep2 5.4s ease-in-out infinite; transform-origin: 576px 124px; }
+    .prog-3 { animation: sweep3 5.4s ease-in-out infinite; transform-origin: 576px 162px; }
+    .pass-1 { animation: pass1 5.4s ease-in-out infinite; }
+    .pass-2 { animation: pass2 5.4s ease-in-out infinite; }
+    .pass-3 { animation: pass3 5.4s ease-in-out infinite; }
+
+    @keyframes sweep1 {
+      0% { transform: scaleX(0.08); opacity: 0.5; }
+      22%, 90% { transform: scaleX(1); opacity: 1; }
+      100% { transform: scaleX(0.08); opacity: 0.5; }
+    }
+    @keyframes sweep2 {
+      0%, 18% { transform: scaleX(0.08); opacity: 0.5; }
+      44%, 90% { transform: scaleX(1); opacity: 1; }
+      100% { transform: scaleX(0.08); opacity: 0.5; }
+    }
+    @keyframes sweep3 {
+      0%, 38% { transform: scaleX(0.08); opacity: 0.5; }
+      68%, 90% { transform: scaleX(1); opacity: 1; }
+      100% { transform: scaleX(0.08); opacity: 0.5; }
+    }
+    @keyframes pass1 {
+      0%, 16% { opacity: 0.3; }
+      24%, 90% { opacity: 1; }
+      100% { opacity: 0.3; }
+    }
+    @keyframes pass2 {
+      0%, 38% { opacity: 0.3; }
+      46%, 90% { opacity: 1; }
+      100% { opacity: 0.3; }
+    }
+    @keyframes pass3 {
+      0%, 62% { opacity: 0.3; }
+      70%, 90% { opacity: 1; }
+      100% { opacity: 0.3; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .prog-1, .prog-2, .prog-3, .pass-1, .pass-2, .pass-3 { animation: none; }
+      .prog-1, .prog-2, .prog-3 { transform: scaleX(1); opacity: 1; }
+      .pass-1, .pass-2, .pass-3 { opacity: 1; }
+    }
+  </style>
+
+  <!-- Marco principal -->
+  <rect x="1" y="1" width="858" height="206" rx="14" fill="url(#dev-bg)" stroke="#34548f" stroke-width="2"/>
+
+  <!-- Cabecera -->
+  <text x="24" y="25" class="mono" font-size="11" fill="#a2ec61" letter-spacing="0.06em">DESARROLLO Y PRUEBAS</text>
+  <text x="836" y="25" class="mono" font-size="11" fill="#8fb0f0" text-anchor="end">DOCKER COMPOSE · MAVEN WRAPPER</text>
+  <line x1="20" y1="36" x2="840" y2="36" stroke="#2c4882" stroke-width="1"/>
+
+  <!-- Columna Izquierda: Entorno y Compilación -->
+  <g>
+    <rect x="22" y="48" width="248" height="62" rx="10" fill="url(#dev-card)" stroke="#4669b5" stroke-width="1.5"/>
+    <text x="36" y="67" class="mono tag">ENTORNO HABITUAL</text>
+    <text x="36" y="86" class="sans card-title">Docker Compose</text>
+    <text x="36" y="102" class="mono card-sub">.env · interfaz en :8081</text>
+  </g>
+
+  <g>
+    <rect x="22" y="122" width="248" height="66" rx="10" fill="url(#dev-card)" stroke="#4669b5" stroke-width="1.5"/>
+    <text x="36" y="141" class="mono tag">TOOLCHAIN BACKEND</text>
+    <text x="36" y="160" class="sans card-title">Java 17 + .\mvnw.cmd</text>
+    <text x="36" y="176" class="sans card-sub">Spring Boot 3.5 · Respaldos PS1</text>
+  </g>
+
+  <!-- Conector hacia Pipeline -->
+  <path d="M270 155h18m-4-4 4 4-4 4" fill="none" stroke="#a2ec61" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Columna Derecha: Pipeline de Pruebas -->
+  <rect x="294" y="48" width="544" height="140" rx="10" fill="url(#dev-card)" stroke="#4669b5" stroke-width="1.5"/>
+  <text x="310" y="66" class="mono" font-size="11" fill="#8fb0f0">SUITE AUTOMATIZADA (.\mvnw.cmd test)</text>
+
+  <!-- Fila 1: JUnit 5 -->
+  <rect x="310" y="75" width="512" height="30" rx="6" fill="#101e40" stroke="#34548f"/>
+  <text x="322" y="94" class="mono" font-size="12" font-weight="700" fill="#ffffff">JUnit 5 + Spring Test</text>
+  <text x="482" y="94" class="sans" font-size="11" fill="#9fb8eb">Dominio y API</text>
+  <rect x="576" y="86" width="166" height="8" rx="4" fill="#1b3369"/>
+  <rect x="576" y="86" width="166" height="8" rx="4" fill="#a2ec61" class="prog-1"/>
+  <g class="pass-1">
+    <rect x="756" y="81" width="54" height="18" rx="9" fill="#a2ec61"/>
+    <text x="783" y="93" text-anchor="middle" class="mono pass-txt">PASS</text>
+  </g>
+
+  <!-- Fila 2: ArchUnit -->
+  <rect x="310" y="113" width="512" height="30" rx="6" fill="#101e40" stroke="#34548f"/>
+  <text x="322" y="132" class="mono" font-size="12" font-weight="700" fill="#ffffff">ArchUnit 1.4.1</text>
+  <text x="482" y="132" class="sans" font-size="11" fill="#9fb8eb">Límites modulares</text>
+  <rect x="576" y="124" width="166" height="8" rx="4" fill="#1b3369"/>
+  <rect x="576" y="124" width="166" height="8" rx="4" fill="#a2ec61" class="prog-2"/>
+  <g class="pass-2">
+    <rect x="756" y="119" width="54" height="18" rx="9" fill="#a2ec61"/>
+    <text x="783" y="131" text-anchor="middle" class="mono pass-txt">PASS</text>
+  </g>
+
+  <!-- Fila 3: Testcontainers -->
+  <rect x="310" y="151" width="512" height="30" rx="6" fill="#101e40" stroke="#34548f"/>
+  <text x="322" y="170" class="mono" font-size="12" font-weight="700" fill="#ffffff">Testcontainers</text>
+  <text x="482" y="170" class="sans" font-size="11" fill="#9fb8eb">PostgreSQL 18</text>
+  <rect x="576" y="162" width="166" height="8" rx="4" fill="#1b3369"/>
+  <rect x="576" y="162" width="166" height="8" rx="4" fill="#a2ec61" class="prog-3"/>
+  <g class="pass-3">
+    <rect x="756" y="157" width="54" height="18" rx="9" fill="#a2ec61"/>
+    <text x="783" y="169" text-anchor="middle" class="mono pass-txt">PASS</text>
+  </g>
+</svg>

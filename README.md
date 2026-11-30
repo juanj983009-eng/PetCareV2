@@ -5,7 +5,9 @@
 
 ## El recorrido de una cita
 
-`Recepción` → `Agenda` → `Consulta` → `Receta` → `Inventario y auditoría`
+<div align="center">
+  <img src="frontend/assets/img/petcare-appointment-flow.svg" width="860" alt="Flujo de una cita en PetCare Enterprise: Recepción, Agenda, Consulta, Receta e Inventario y auditoría.">
+</div>
 
 | Área | Qué puedes hacer |
 | --- | --- |
@@ -14,7 +16,13 @@
 | **Inventario** | Consultar existencias por sucursal, gestionar lotes y revisar movimientos, stock bajo y vencimientos. |
 | **Administración** | Gestionar usuarios, roles y permisos de la clínica. |
 
+Los avisos internos muestran recordatorios preventivos y cambios de Agenda: llegada del paciente, cancelación y reprogramación. El acceso se controla por permisos y sede.
+
 ## Seguridad
+
+<div align="center">
+  <img src="frontend/assets/img/petcare-security-architecture.svg" width="860" alt="Arquitectura de seguridad de PetCare Enterprise: inicio de sesión y 2FA, validación JWT, roles y permisos, aislamiento por clínica y auditoría.">
+</div>
 
 | Control | Implementación |
 | --- | --- |
@@ -27,6 +35,10 @@
 Configuración de seguridad y expiración del JWT en [`application.yml`](backend/src/main/resources/application.yml).
 
 ## Demo local
+
+<div align="center">
+  <img src="frontend/assets/img/petcare-demo-local.svg" width="860" alt="Pasos para ejecutar la demo local de PetCare Enterprise con Docker: configurar .env.demo, ejecutar demo-up.ps1, verificar demo-status.ps1 y abrir localhost:18081.">
+</div>
 
 Necesitas **Docker Desktop** con Docker Compose. Desde PowerShell, en la raíz del repositorio:
 
@@ -45,10 +57,9 @@ Abre [PetCare en localhost](http://localhost:18081/) e inicia sesión con la cl�
 
 ## Arquitectura
 
-```text
-Navegador → Nginx → API REST /api/v1 → Spring Boot → PostgreSQL
-                                        Spring Security   Flyway
-```
+<div align="center">
+  <img src="frontend/assets/img/petcare-architecture.svg" width="860" alt="Arquitectura de PetCare Enterprise: Navegador, Nginx, Spring Security, API REST en Spring Boot, Flyway y PostgreSQL 18.">
+</div>
 
 El backend es un monolito modular con dominios para identidad, clínicas, agenda, atención clínica, inventario y auditoría. La interfaz usa HTML, Bootstrap y JavaScript, con FullCalendar para la agenda.
 
@@ -59,6 +70,10 @@ El backend es un monolito modular con dominios para identidad, clínicas, agenda
 | [scripts/](scripts/) | Arranque, estado, respaldo y restauración local |
 
 ## Desarrollo y pruebas
+
+<div align="center">
+  <img src="frontend/assets/img/petcare-dev-tests.svg" width="860" alt="Entorno de desarrollo y pruebas de PetCare Enterprise: Docker Compose, Java 17, Maven Wrapper, JUnit 5, ArchUnit y Testcontainers PostgreSQL.">
+</div>
 
 Para el entorno habitual, copia `.env.example` a `.env` y ejecuta `docker compose up -d --build`. La interfaz usa el puerto **8081** por defecto. Los archivos de entorno locales se mantienen fuera de Git.
 
